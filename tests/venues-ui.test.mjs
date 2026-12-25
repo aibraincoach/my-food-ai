@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {createTranslator} from 'next-intl';
 import {englishIntl} from './fixtures/english-intl.mjs';
+import {onError, getMessageFallback} from '../src/i18n/strict.ts';
 import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
 import {parseOwnMapResponse} from '../src/lib/map/map.ts';
 import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
@@ -54,11 +56,47 @@ function mount(file, {fetch, location = null, hooks} = {}) {
 function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Array.isArray(tree)) return tree.flatMap(nodes); return [tree, ...nodes(tree.props?.children)]; }
 function text(tree) { if (tree == null || typeof tree === 'boolean') return ''; if (Array.isArray(tree)) return tree.map(text).join(' '); return typeof tree === 'object' ? text(tree.props?.children) : String(tree); }
 
+test('Japanese venue and day notices use =1 where singular and plural copy differ', () => {
+  const tJaDays = createTranslator({locale: 'ja', messages: ja.days, onError, getMessageFallback});
+  const tJaPlace = createTranslator({locale: 'ja', messages: ja.place, onError, getMessageFallback});
+  assert.equal(tJaPlace('findTheVenueSetsAll', {count: 1}), 'この食事の場所を設定します。');
+  assert.match(tJaPlace('findTheVenueSetsAll', {count: 2}), /ここにある2件の食事すべてに場所を設定します。/);
+  assert.equal(tJaDays('dayOutageBusy', {count: 1}), '食品データベースが混み合っています。この食事はまもなく完了します。');
+  assert.match(tJaDays('dayOutageBusy', {count: 2}), /これらの食事はまもなく完了します。/);
+});
+
+test('ja.json avoids CLDR plural one when count 1 must use the singular branch', () => {
+  const vars = {count: 1, label: 'L', amount: 0, kcal: 0, waiting: 0, unfinished: 0, month: 'm', handle: 'h', query: 'q'};
+  const offenders = [];
+  const walk = (messages, prefix) => {
+    for (const [key, value] of Object.entries(messages)) {
+      const id = prefix ? `${prefix}.${key}` : key;
+      if (typeof value === 'string' && /plural,\s*one\s/.test(value)) {
+        const oneText = value.match(/plural,\s*one\s*\{([^}]*)\}/)?.[1];
+        const otherText = value.match(/other\s*\{([^}]*)\}/)?.[1];
+        if (oneText && otherText && otherText.replace(/\{count\}/g, '1').replace(/#/g, '1') !== oneText) {
+          const t = createTranslator({locale: 'ja', messages, onError, getMessageFallback});
+          const rendered = t(key, vars);
+          const fixed = value.replace(/plural,\s*one\s*\{([^}]*)\}/, 'plural, =1 {$1}');
+          const tf = createTranslator({locale: 'ja', messages: {...messages, [key]: fixed}, onError, getMessageFallback});
+          if (rendered !== tf(key, vars)) offenders.push(id);
+        }
+      } else if (value && typeof value === 'object') walk(value, id);
+    }
+  };
+  walk(ja, '');
+  assert.deepEqual(offenders, []);
+});
+
 test('venue category and distance labels', () => {
-  assert.equal(venueCategoryLabel('coffee_shop'), 'Café');
-  assert.equal(venueCategoryLabel('fast_food_restaurant'), 'Fast food');
-  assert.equal(venueCategoryLabel('some_new_kind'), 'Some New Kind');
-  assert.equal(venueCategoryLabel(null), null);
+  const tEn = createTranslator({locale: 'en', messages: en.place, onError, getMessageFallback});
+  const tJa = createTranslator({locale: 'ja', messages: ja.place, onError, getMessageFallback});
+  assert.equal(venueCategoryLabel('coffee_shop', k => tEn(k)), 'Café');
+  assert.equal(venueCategoryLabel('fast_food_restaurant', k => tEn(k)), 'Fast food');
+  assert.equal(venueCategoryLabel('some_new_kind', k => tEn(k)), 'Place to eat');
+  assert.equal(venueCategoryLabel('ramen_restaurant', k => tEn(k)), 'Ramen Restaurant');
+  assert.equal(venueCategoryLabel('ramen_restaurant', k => tJa(k)), 'ラーメン店');
+  assert.equal(venueCategoryLabel(null, k => tEn(k)), null);
   assert.equal(formatVenueDistance(42), '0.1 km');
   assert.equal(formatVenueDistance(99), '0.1 km');
   assert.equal(formatVenueDistance(149), '0.1 km');
