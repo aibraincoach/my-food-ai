@@ -9,7 +9,6 @@ import { dateInZone } from "@/lib/posts/days";
 import { hydrationSoFar, type DrinkCardData } from "./hydration";
 import {TEA_REFERENCES,isTeaId,teaCaffeine,type TeaId} from "./tea-references";
 import { DRINK_TILES, TILE_SIZES } from "./intake";
-import { renderResultsCard } from "@/lib/pipeline/results-card";
 
 export interface DrinkInput { id: typeof DRINK_TILES[number]["id"] | TeaId; kind: "water" | "caffeine"; label: string; ml: number; caffeineMg: number }
 // The client chooses kind/volume only; caffeine and labels are resolved here.
@@ -77,11 +76,9 @@ export async function postDrink(admin: SupabaseClient, userId: string, input: Dr
   const hydration = await hydrationSoFar(admin, userId, dateInZone(eatenAt, zone), zone, eatenAt);
   drink = { ...hydration, dayCaffeineMg: hydration.caffeineMg,
     ml: input.ml, label: input.label, caffeineMg };
-  // The committed post remains readable with its live card if optional PNG rendering fails.
-  await renderResultsCard(admin, postId, undefined, drink);
   } catch {
     // Do not turn a committed drink into a failed POST; the live card retries the read.
-    console.error("Drink hydration/card rendering failed.", { postId });
+    console.error("Drink hydration could not be read.", { postId });
   }
   return { postId, drink };
 }

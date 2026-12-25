@@ -54,9 +54,9 @@ test('transient auxiliary failures retain known fields and recovery still applie
  const prior={id:'meal',eaten_at:'2026-11-03T00:00:00Z',day:'2026-11-03',status:'ready',items:[],slides:[{id:'photo',url:'https://fixture.invalid/known',kind:'photo'}],photoUrl:'https://fixture.invalid/known',saved_meal_id:'saved',kind:'meal',dayHydration:{totalMl:100}};
  const incomplete={...prior,slides:[],photoUrl:null,saved_meal_id:null,dayHydration:undefined,mediaUnavailable:true,savedStateUnavailable:true,hydrationUnavailable:true};
  const kept=retainCompleteItems(prior,incomplete);
- assert.equal(kept.slides.length,1);assert.equal(kept.saved_meal_id,'saved');assert.equal(kept.dayHydration.totalMl,100);assert.equal(hasUnavailableFields(kept),true);
+ assert.deepEqual(kept.slides.map(slide=>slide.kind),['photo','card']);assert.equal(kept.saved_meal_id,'saved');assert.equal(kept.dayHydration.totalMl,100);assert.equal(hasUnavailableFields(kept),true);
  const changedMedia=retainCompleteItems(prior,{...incomplete,expectedMediaIds:['new-photo']});
- assert.deepEqual(changedMedia.slides,[],'known removal must not revive an old image even when another signing read fails');
+ assert.deepEqual(changedMedia.slides,[{url:'',kind:'card'}],'known removal must not revive an old image even when another signing read fails');
  const recovered=retainCompleteItems(kept,{...prior,slides:[],photoUrl:null,saved_meal_id:null,dayHydration:{totalMl:200},mediaUnavailable:false,savedStateUnavailable:false,hydrationUnavailable:false});
  assert.deepEqual(recovered.slides,[]);assert.equal(recovered.saved_meal_id,null);assert.equal(recovered.dayHydration.totalMl,200);assert.equal(hasUnavailableFields(recovered),false);
 });
@@ -70,10 +70,9 @@ test('feed and refreshed photos keep small owner URLs without signing card bitma
  const db=createClient('https://all-photos.invalid','fixture',{global:{fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.pathname.endsWith('/posts'))return Response.json(posts[0]);
-  if(url.pathname.endsWith('/post_media'))return Response.json(url.searchParams.get('post_id')?.startsWith('eq.')?media.filter(m=>m.post_id===posts[0].id):media);
+  if(url.pathname.endsWith('/post_media')){assert.equal(url.searchParams.get('kind'),'eq.photo');const photos=media.filter(m=>m.kind==='photo');return Response.json(url.searchParams.get('post_id')?.startsWith('eq.')?photos.filter(m=>m.post_id===posts[0].id):photos);}
   if(url.pathname.endsWith('/saved_meals'))return Response.json([]);
   if(url.pathname.endsWith('/object/sign/media')){const body=JSON.parse(init.body);signed.push(...body.paths);return Response.json(body.paths.map(path=>({path,signedURL:'/object/sign/media/'+path+'?token=fixture'})));}
-  if(url.pathname.endsWith('/card.png'))return Response.json({signedURL:'/object/sign/media/'+media[2].storage_path+'?token=fixture'});
   throw Error('Unexpected fixture request '+url.pathname);
  }}});
  // This card-signing fixture uses the authenticated viewer, as the real caller does.
@@ -81,7 +80,8 @@ test('feed and refreshed photos keep small owner URLs without signing card bitma
  const batch=await toFeedPosts(db,posts);
  for(const post of batch)for(const slide of post.slides.filter(s=>s.kind==='photo'))assert.equal(slide.url,`/api/media/feed/${owner}/${post.id}/${slide.id}/sharp-v2-1080.webp`);
  assert.deepEqual(signed,[],'no human card bitmap is signed');
- assert.equal(batch[0].slides.find(slide=>slide.kind==='card').url,'');
+ assert.deepEqual(batch.map(post=>post.slides.filter(slide=>slide.kind==='card').length),[0,0],'an old stored card row is ignored; a meal still being worked out has no numbers slide');
+ assert.deepEqual((await toFeedPosts(db,posts.map(post=>({...post,status:'failed'})))).flatMap(post=>post.slides.filter(slide=>slide.kind==='card')),[],'nor has a failed one');
  const refreshed=await getPostCard(db,posts[0].id);
  assert.deepEqual(refreshed.slides.filter(s=>s.kind==='photo').map(s=>s.url),batch[0].slides.filter(s=>s.kind==='photo').map(s=>s.url),'realtime refresh cannot restore the old large Storage paths');
 });

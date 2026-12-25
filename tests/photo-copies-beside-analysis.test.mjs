@@ -16,7 +16,7 @@ async function withCopies(run){
  try{await run({admin,release,fail,reads:()=>reads});}finally{release();if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
 }
 const job=kind=>({id:'job',kind,post_id:post,payload:{},error:null});
-for(const kind of ['analyze','correct','recompute','remainder','card_backfill'])test(`${kind} starts while the copies are still being made, and ends only after them`,()=>withCopies(async({admin,release,reads})=>{
+for(const kind of ['analyze','correct','recompute','remainder'])test(`${kind} starts while the copies are still being made, and ends only after them`,()=>withCopies(async({admin,release,reads})=>{
  let started=false,ended=false;const run=runJob(admin,job(kind),{[kind]:async()=>{started=true;}}).then(()=>{ended=true;});
  await wait(30);assert.equal(started,true);assert.equal(ended,false,'a meal that stops at a question still waits for its copies');
  release();await run;assert.equal(reads(),1);
