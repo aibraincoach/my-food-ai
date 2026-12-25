@@ -2149,7 +2149,7 @@
   "notices": {
     "title": "Notices and licences",
     "overtureHeading": "Place data: Overture Maps",
-    "overtureBody": "Restaurant and place names come from Overture Maps Places. This data is a filtered subset: only food and drink places with confidence 0.7 or higher in Canada, the United States, Japan, Indonesia, Vietnam, Thailand, Malaysia and Singapore, re-tiled for this app.",
+    "overtureBody": "Restaurant and place names come from Overture Maps Places. This data is a filtered subset: only food and drink places with confidence 0.7 or higher in Japan and Malaysia, re-tiled for this app.",
     "licenceHeading": "Licence texts"
   },
   "howItWorks": {

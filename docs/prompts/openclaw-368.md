@@ -10,7 +10,7 @@ You are testing one thing: when many sign-ups go through the app's own sign-up f
 - A refused request shows an error line under the form (and the page address gains `?error=...`). A successful sign-up opens the app's feed (page title "My Food AI", a "New post" button). There is no e-mail confirmation step.
 
 ## Accounts you may use
-- Only addresses of this exact shape: `clearchoice+mfa368-YYYYMMDD-NN@gmail.com`, where YYYYMMDD is today's date and NN is 01, 02, … 40. Example: `clearchoice+mfa368-20261105-07@gmail.com`. You have access to that inbox; no mail is expected.
+- Only addresses of this exact shape: `<owner mailbox>+mfa368-YYYYMMDD-NN@gmail.com`, where YYYYMMDD is today's date and NN is 01, 02, … 40. Example: `<owner mailbox>+mfa368-20261105-07@gmail.com`. You have access to that inbox; no mail is expected.
 - Handle: `mfa368-NN` (same NN). Password: one password you choose, 12+ characters, the same for every account; keep it in your report.
 - Never use any other address, never sign in to an account you did not create here, never post, upload, comment or delete anything in the app. We delete these accounts afterwards from the list in your report.
 

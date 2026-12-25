@@ -2149,7 +2149,7 @@
   "notices": {
     "title": "通知とライセンス",
     "overtureHeading": "場所データ：Overture Maps",
-    "overtureBody": "レストランや場所の名前は Overture Maps Places のデータです。カナダ、米国、日本、インドネシア、ベトナム、タイ、マレーシア、シンガポールの飲食店のうち信頼度 0.7 以上のデータだけを、このアプリ用に加工しています。",
+    "overtureBody": "レストランや場所の名前は Overture Maps Places のデータです。日本とマレーシアの飲食店のうち信頼度 0.7 以上のデータだけを、このアプリ用に加工しています。",
     "licenceHeading": "ライセンス文"
   },
   "howItWorks": {

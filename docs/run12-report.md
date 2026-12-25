@@ -73,7 +73,7 @@ Only exact-head AGY receipts with completeness PASS/zero blockers count. PPLX in
 - P2 supported locally298ms tile-count read; production unmeasured.
 - P3 local unthrottled skeleton369ms phone/200ms desktop; production Fast4G/CPU4× unmeasured.
 - P4 unmeasured. Local one-page request evidence does not prove under500ms server render cost.
-- 27a production seconds/request counts/bytes unavailable. Local photo request reduction2→1 is measured; emulation/local results do not reproduce the owner’s14s iPhone/XL Axiata report.
+- 27a production seconds/request counts/bytes unavailable. Local photo request reduction2→1 is measured; emulation/local results do not reproduce the owner’s14s iPhone over a 5G phone connection report.
 - 27c no Claude in Chrome tools; required separate dashboard window not opened. No log-ingestion byte/Storage source total invented.
 - 27d no passive x-tick-cold values observed. Vercel project API200; documented runtime-log request timed out before headers in bounded read, not a confirmed permission refusal. No quiet-window wait/cold-start probe.
 - 27e no designated-account2 navigation/minute, so no attributable auth/totals count; global logs not substituted.
