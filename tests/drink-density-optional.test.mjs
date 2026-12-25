@@ -11,7 +11,6 @@ function publication(){
   if(name==='@/lib/intake/sync-item-drinks')return{syncItemDrinks};
   if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>false};
   if(name==='@/lib/trace/batch')return{flushJobTraces:async()=>{}};
-  if(name==='./results-card')return{renderResultsCard:async()=>{throw Error('optional image unavailable');}};
   return real(name.startsWith('./')?'../src/lib/pipeline/'+name.slice(2)+'.ts':name);
  },out,{...console,error(){}});return out.markReady;
 }

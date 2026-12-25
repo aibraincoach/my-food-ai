@@ -1,6 +1,6 @@
 // Fake Realtime, real SDK and card readers. The private fixture controller must
-// own one ledgered synthetic meal: reset -> processing; ready -> atomic card
-// publication via publish_results_card; save -> save_ready_meal. No model calls.
+// own one ledgered synthetic meal: reset -> processing; ready ->
+// mark_post_ready; save -> save_ready_meal. No model calls.
 import fs from 'node:fs/promises';
 const {APP_URL:target,READINESS_CHECK_OUT:out,TEST_SESSION_FILE:sessionFile,
   MFA_PLAYWRIGHT_MODULE:browserModule,READINESS_FIXTURE_CONTROL:controller}=process.env;

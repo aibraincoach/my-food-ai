@@ -68,7 +68,7 @@ export async function shareCardImage(admin: SupabaseClient, {userId, postId, loc
     const nutrition = snapshot.items.map(({item, nutrition}) => ({...requireStoredNutrition(nutrition!), name: item.name}));
     const source = {id: postId, eaten_at: snapshot.eaten_at,
       items: snapshot.items.map(({item}, index) => ({...item, ...nutrition[index]}))};
-    const cardData = await readStoredCardData(admin, userId, source, undefined, locale, true);
+    const cardData = await readStoredCardData(admin, userId, source, locale, true);
     // Share-card pictures cap long meals at the five biggest items by calories.
     const png = new Uint8Array(await renderCardPng({data: cardData, locale, brand: APP_NAME, itemLimit: 5}));
     const upload = await store.put(path, png, {contentType: 'image/png', cacheControl: '3600', upsert: false});

@@ -57,7 +57,7 @@ function loadService(store, snapshots, events) {
     '@/lib/worker/errors': {ioError: (message, cause, status) => Object.assign(new Error(message), {cause, status})},
     '@/lib/nutrition/totals': {requireStoredNutrition: value => value, toNumber: value => Number(value) || 0},
     '@/lib/brand': {APP_NAME: 'No Excuses Food App'},
-    './render-zone': {readStoredCardData: async (admin, userId, source, variant, locale) => {
+    './render-zone': {readStoredCardData: async (admin, userId, source, locale) => {
       events.reads.push({userId, locale, names: source.items.map(item => item.name)});
       return {locale, items: source.items};
     }},
