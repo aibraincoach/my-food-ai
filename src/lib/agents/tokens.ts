@@ -8,7 +8,7 @@ export type AgentAccessKind='token'|'link'|'owner';
 export type AgentMode = 'read_only'|'read_write';
 export type AgentIdentity = { userId: string; tokenId: string; mode:AgentMode };
 export const AGENT_RESPONSE_HEADERS={'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'} as const;
-export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/owner\/k\/[^/?#\s]+/g,'/mcp/owner/k/[redacted]').replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|own)_[A-Za-z0-9]{32}/g,'[redacted]');}
+export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|own)_[A-Za-z0-9]{32}/g,'[redacted]');}
 export function requireAgentWrite(identity:AgentIdentity){if(identity.mode!=='read_write')throw new AgentError('agentReadOnly',403);}
 export class AgentError extends Error { constructor(readonly message_code: ApiMessageCode, public status:number = AGENT_ERROR_STATUS.invalid) { super(machineMessage(message_code)); } }
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -31,7 +31,7 @@ export async function createToken(userId: string, name: string, db: SupabaseClie
   const { data, error } = await db.from('agent_tokens').insert({ user_id: userId, name: name.trim(),mode,access_kind:kind, token_hash: hashToken(token), token_last4: token.slice(-4) }).select('id,name,expires_at').single();
   if (error?.code === 'P4290') throw new AgentError('agentConnectionLimit', 429);
   if (error || !data) throw new AgentError("route_e9844fc0e758", AGENT_ERROR_STATUS.unavailable);
-  if(kind==='link'&&(!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))throw new AgentError('route_e9844fc0e758',503);
+  if((kind==='link'||kind==='owner')&&(!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))throw new AgentError('route_e9844fc0e758',503);
   return { id: data.id as string, name: data.name as string, token,mode,access_kind:kind,expires_at:(data.expires_at??null) as string|null };
 }
 /** Count each JSON-RPC batch entry, rather than allowing a batch to bypass the
@@ -49,12 +49,8 @@ export async function authenticateLinkKey(key:unknown,calls=1,db:SupabaseClient=
  if(typeof key!=='string'||!/^mfa_read_[A-Za-z0-9]{32}$/.test(key))throw new AgentError('route_9ebe5656058e',401);
  return authenticateToken(key,calls,db,true,true);
 }
-/** #1807: the owner connection's address carries an `mfa_own_` key. Only that
- * kind authenticates here; a person's token or link never reaches owner tools. */
-export async function authenticateOwnerKey(key:unknown,calls=1,db:SupabaseClient=createAdminClient()):Promise<AgentIdentity>{
- if(typeof key!=='string'||!/^mfa_own_[A-Za-z0-9]{32}$/.test(key))throw new AgentError('route_9ebe5656058e',401);
- return authenticateToken(key,calls,db,true,false,true);
-}
+/** #1807, #1958: an `mfa_own_` key works only in the request header at /mcp/owner,
+ * never in an address. A person's token or link never reaches owner tools. */
 export async function authenticateOwnerBearer(request:Request,calls=1,db:SupabaseClient=createAdminClient()):Promise<AgentIdentity>{
  const match=/^Bearer (mfa_own_[A-Za-z0-9]{32})$/i.exec(request.headers.get('authorization')??'');
  if(!match)throw new AgentError('route_9ebe5656058e',AGENT_ERROR_STATUS.unauthorized);
@@ -64,7 +60,7 @@ async function authenticateToken(token:string,calls:number,db:SupabaseClient,add
   const { data, error } = await db.from('agent_tokens').select('id,user_id,revoked_at,mode,access_kind,expires_at').eq('token_hash', hashToken(token)).maybeSingle();
   if (error) throw new AgentError("route_eae7adbc54c7", AGENT_ERROR_STATUS.unavailable);
   if (!data || data.revoked_at || (data.expires_at!==null&&Date.parse(data.expires_at)<=Date.now())) throw new AgentError("route_9ebe5656058e", AGENT_ERROR_STATUS.unauthorized);
-  if((data.access_kind!=='token'&&data.access_kind!=='link'&&data.access_kind!=='owner')||(data.access_kind==='link'&&(data.mode!=='read_only'||!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))||(data.access_kind==='token'&&data.expires_at!==null)||(data.access_kind==='owner'&&(data.mode!=='read_only'||data.expires_at!==null)))throw new AgentError('route_eae7adbc54c7',503);
+  if((data.access_kind!=='token'&&data.access_kind!=='link'&&data.access_kind!=='owner')||((data.access_kind==='link'||data.access_kind==='owner')&&(data.mode!=='read_only'||!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))||(data.access_kind==='token'&&data.expires_at!==null))throw new AgentError('route_eae7adbc54c7',503);
   if(data.mode!=='read_only'&&data.mode!=='read_write')throw new AgentError('route_eae7adbc54c7',503);
   const expectedPrefix=data.access_kind==='owner'?'mfa_own_':data.mode==='read_only'?'mfa_read_':'mfa_live_';
   if(!token.startsWith(expectedPrefix))throw new AgentError('route_9ebe5656058e',401);
