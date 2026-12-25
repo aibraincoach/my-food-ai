@@ -12,7 +12,7 @@ import {encodeWav} from '@/lib/audio/wav-encoder';
 import {audioRms,audioLevelBars,hasAudibleAudio} from '@/lib/audio/level';
 import {MAX_RECORDING_SECONDS} from '@/lib/audio/limits';
 type Capture={source:MediaStreamAudioSourceNode;analyser:AnalyserNode;frame:number|null;meterStopped:boolean;context:AudioContext;stream:MediaStream;node:AudioWorkletNode;chunks:Float32Array[];timer:ReturnType<typeof setTimeout>|null};
-export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChange,onError,label}:{postId?:string;label?:string;disabled:boolean;onTranscript:(text:string)=>void;onActiveChange:(active:boolean)=>void;onError?:(message:string)=>void}){
+export default function VoiceRecorder({person:openedBy,postId,disabled,onTranscript,onActiveChange,onError,label}:{/** Who opened the sheet this sits in. Without it, whoever is signed in when recording starts. */person?:string|null;postId?:string;label?:string;disabled:boolean;onTranscript:(text:string)=>void;onActiveChange:(active:boolean)=>void;onError?:(message:string)=>void}){
  const tf=useFailureMessages();
  const t=useTranslations('capture');
  const [state,setState]=useState<'idle'|'starting'|'recording'|'sending'>('idle');const [error,setError]=useState('');const [level,setLevel]=useState(0);
@@ -42,7 +42,7 @@ export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChan
   record.node.port.postMessage('stop');
  };
  const begin=async()=>{
-  if(locked.current||disabled)return;locked.current=true;person.current=storedSessionOwner();onActiveChange(true);setState('starting');setLevel(0);setError('');onError?.('');let stream:MediaStream|null=null;let context:AudioContext|null=null;
+  if(locked.current||disabled)return;locked.current=true;person.current=openedBy??storedSessionOwner();onActiveChange(true);setState('starting');setLevel(0);setError('');onError?.('');let stream:MediaStream|null=null;let context:AudioContext|null=null;
   try{
    if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)throw new DisplayError(t('voiceUnavailable'));
    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}});

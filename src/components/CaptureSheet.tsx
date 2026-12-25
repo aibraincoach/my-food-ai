@@ -423,7 +423,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     setLabelState("reading");setError(null);
     if(packPhotoRef.current)URL.revokeObjectURL(packPhotoRef.current.previewUrl);
     const shot={file,previewUrl:URL.createObjectURL(file)};packPhotoRef.current=shot;setPackPhoto(shot);
-    const owner=storedSessionOwner();
+    const owner=openedBy??storedSessionOwner();
     try{
       if(labelOwnerRef.current!==owner){labelUploadRef.current=null;labelOwnerRef.current=owner;}
       labelUploadRef.current??=new PackPhotoUpload(undefined,(...args)=>fetchAs(owner,...args));
@@ -483,11 +483,11 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           if(attached){pendingFilesRef.current.shift();setPendingCount(pendingFilesRef.current.length);}
           return;
         }
+        if(!stillTheirs())return;
         if(labelForCode){
           pendingFilesRef.current.shift();setPendingCount(pendingFilesRef.current.length);
           await readLabelFile(file);return;
         }
-        if(!stillTheirs())return;
         // Photo keeps the selected file; only the Barcode screen runs its decoder.
         shotsRef.current = [...shotsRef.current, { file, previewUrl: URL.createObjectURL(file) }];
         pendingFilesRef.current.shift(); setPendingCount(pendingFilesRef.current.length);
@@ -676,7 +676,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const audienceSheet=<AudienceSheet open={audienceOpen&&effectiveAudience!==null} title={tsocial('reviewAudienceTitle')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);if(level!=='everyone')setShowOnMap(false);}} onClose={()=>setAudienceOpen(false)}/>;
 
   if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>
-    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} venuePrompt={venuePrompt} showOnMap={showOnMapActive} setShowOnMap={setShowOnMap} mapDisabledReason={!locationEnabled?'location':effectiveAudience!==null&&effectiveAudience!=='everyone'?'audience':effectiveVenue?'venue':null} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} tooMany={tooMany} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} onRetrySelected={()=>{void continueSelected();}} audienceSummary={<div className="border-b border-hairline py-3"><div className="flex min-h-tap items-center justify-between gap-3"><p className="text-detail">{effectiveAudience===null?tsocial('loading'):tsocial('reviewAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</p><button type="button" disabled={posting||cameraBusy||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="min-h-tap underline">{tsocial('changeAudience')}</button></div><p className="text-meta text-muted">{tsocial('defaultBody')}</p></div>} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} uploadFailureText={upload&&upload.state==='failed'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
+    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer person={openedBy} cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} venuePrompt={venuePrompt} showOnMap={showOnMapActive} setShowOnMap={setShowOnMap} mapDisabledReason={!locationEnabled?'location':effectiveAudience!==null&&effectiveAudience!=='everyone'?'audience':effectiveVenue?'venue':null} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} tooMany={tooMany} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} onRetrySelected={()=>{void continueSelected();}} audienceSummary={<div className="border-b border-hairline py-3"><div className="flex min-h-tap items-center justify-between gap-3"><p className="text-detail">{effectiveAudience===null?tsocial('loading'):tsocial('reviewAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</p><button type="button" disabled={posting||cameraBusy||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="min-h-tap underline">{tsocial('changeAudience')}</button></div><p className="text-meta text-muted">{tsocial('defaultBody')}</p></div>} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} uploadFailureText={upload&&upload.state==='failed'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
       searchPanel={searchingFoods?<div className="px-inset"><FoodSearchPanel eatenAt={when===null?null:fromLocalInput(when)} disabled={posting} onQueued={()=>{if(operationRef.current)void uploadManager.remove(operationRef.current);onClose(true);}} onDescribe={text=>{if(text&&!caption.trim())setCaption(text);setSearchingFoods(false);setError(null);}} onError={setError}/></div>:null}>
       <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" disabled={posting||full} onChange={event=>{void addFiles(event.target.files);event.target.value='';}}/>
     </LightComposer>{audienceSheet}{venueSheet}<SavePhotoPrompt open={savePhotoUrl!==null} previewUrl={savePhotoUrl??""} onClose={()=>setSavePhotoUrl(null)}/></div>
@@ -766,7 +766,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           {barcodeState === "idle" && pendingCount > 0 && <button type="button" disabled={posting || cameraBusy} onClick={() => { void continueSelected(); }} className="min-h-tap text-detail underline">{t('continueWithPhotos',{count:pendingCount})}</button>}
           {product && <>
             <div className="flex gap-sheet-top pr-tap">
-              <div className="min-w-0 flex-1"><p className="text-meta text-faint">{t('found')}</p><p className="text-month">{product.name}</p><button type="button" onClick={()=>setCorrecting(true)} className="inline-flex min-h-tap min-w-tap items-center text-detail underline">{t('correct')}</button><p className="text-detail text-faint">{t('per100Label',{unit:product.basisUnit})} · {macros(100)}</p></div>
+              <div className="min-w-0 flex-1"><p className="text-meta text-faint">{t('found')}</p><p className="text-month">{product.name}</p><button type="button" onClick={()=>{if(stillTheirs())setCorrecting(true);}} className="inline-flex min-h-tap min-w-tap items-center text-detail underline">{t('correct')}</button><p className="text-detail text-faint">{t('per100Label',{unit:product.basisUnit})} · {macros(100)}</p></div>
               
               {packPhoto && <img src={packPhoto.previewUrl} alt={t('scanned_pack')} className="shrink-0 rounded-thumb object-cover" style={{ width: tokens.capture.thumbSize, height: tokens.capture.thumbSize }} />}
             </div>
@@ -790,7 +790,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           {searchingFoods ? <FoodSearchPanel eatenAt={when === null ? null : fromLocalInput(when)} disabled={posting}
             onQueued={() => {  onClose(true); }}
             onDescribe={(text) => { if (text && !caption.trim()) setCaption(text); setSearchingFoods(false); setError(null); }} onError={setError} /> : <>
-          <Field variant="camera" id="capture-caption" aria-label={t('caption')} value={caption} onChange={(event) => setCaption(event.target.value)} disabled={posting} placeholder={t('what_did_you_eat')} /><VoiceButton value={caption} onChange={setCaption} max={2000} disabled={posting} onActiveChange={voice.onActiveChange} />
+          <Field variant="camera" id="capture-caption" aria-label={t('caption')} value={caption} onChange={(event) => setCaption(event.target.value)} disabled={posting} placeholder={t('what_did_you_eat')} /><VoiceButton person={openedBy} value={caption} onChange={setCaption} max={2000} disabled={posting} onActiveChange={voice.onActiveChange} />
           <button type="button" disabled={posting||voice.active} onClick={() => { setSearchingFoods(true); setError(null); }} className="min-h-tap self-start px-grid text-detail text-surface disabled:opacity-50">{t('search_foods')}</button>
           <p className="px-grid text-meta text-camera-muted">{t('location_is_saved_with_the_post_and')}</p>
           </>}
@@ -809,7 +809,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           {product && <Button variant="camera" disabled={posting} onClick={() => { void postBarcode(); }}>{posting ? t('posting') : t('postProduct',{name:product.name.charAt(0).toUpperCase()+product.name.slice(1).toLowerCase().slice(0,23),amount:amountLabel(portion)})}</Button>}
         </div>}
       </div>
-      {correcting&&product&&<CorrectProductSheet product={product as ResolvedProduct} onClose={()=>setCorrecting(false)} onSaved={()=>{setCorrecting(false);void fetch(`/api/fdc/barcode?code=${encodeURIComponent(product.gtin)}`).then(r=>r.json()).then(b=>{if(b.product)setProduct(b.product);}).catch(()=>setError(t('error_e3c527d0e169')));}}/>}
+      {correcting&&product&&<CorrectProductSheet person={openedBy} product={product as ResolvedProduct} onClose={()=>setCorrecting(false)} onSaved={()=>{setCorrecting(false);void fetch(`/api/fdc/barcode?code=${encodeURIComponent(product.gtin)}`).then(r=>r.json()).then(b=>{if(b.product)setProduct(b.product);}).catch(()=>setError(t('error_e3c527d0e169')));}}/>}
     </div>
   );
 }
