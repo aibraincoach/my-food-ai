@@ -25,7 +25,7 @@ async function renderFailed(initialized,reason=null,locale='en'){
  if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{await gate;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
  if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
- if(name==='@/components/OwnerMealNotices')return{noticePrimary:''}; if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
+ if(name==='@/components/OwnerMealNotices')return{noticeSecondary:''}; if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
  const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }

@@ -207,7 +207,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
       <div className="mt-2 flex gap-2 overflow-x-auto">{photoOnly.map((entry, index) => entry.id ? <button key={entry.id} type="button" aria-label={t('mealPhotoNumber',{number:formatNumber(locale,index+1,{useGrouping:false})})} aria-current={index===activePhotoOnlyIndex?'true':undefined} onClick={() => { const slideIdx=visibleSlides.findIndex(s=>s.kind==='photo'&&s.id===entry.id); if(slideIdx>=0)setSlide(slideIdx); }} className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-thumb border ${index === activePhotoOnlyIndex ? 'border-text' : 'border-transparent'}`}>
         <img src={entry.previewUrl ?? entry.url} alt="" className="size-full object-cover"/>
         {commented.has(entry.id) && <span className="absolute bottom-0.5 right-0.5 size-2 rounded-circle bg-accent"/>}
-      </button> : null)}</div>
+      {owner&&refusedPhotos.includes(entry.id)&&<span aria-hidden="true" data-refused-dot className="absolute right-0.5 top-0.5 size-3 rounded-full border-2 border-white bg-accent-deep"/>}</button> : null)}</div>
     </div>}
     <PhotoRail count={totalSlides} index={railIndex} onIndexChange={setSlide} locked={drawing} label={t('mealPhotos')}>
     <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{ height, touchAction: drawing ? "none" : "auto" }}
@@ -251,7 +251,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
-    {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
+    {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto number={photoOnly.length>1?photoOnly.findIndex(entry=>entry.id===activeRailMediaId)+1:undefined} postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {owner&&status==='failed'&&!initialized&&<div className="px-inset py-2"><MealFailed page postId={postId} reason={failReason} onRetried={()=>{setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/></div>}
     {showNutrition&&<>

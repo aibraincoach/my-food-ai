@@ -1,6 +1,6 @@
 'use client';
 import {APP_NAME} from '@/lib/brand';
-import {noticePrimary} from '@/components/OwnerMealNotices';
+import {noticeSecondary} from '@/components/OwnerMealNotices';
 import {useDetailSecondary} from '@/components/DetailSecondary';
 import {readWineCorrection} from '@/lib/intake/wine-correction';
 import {readDrinkCorrection} from '@/lib/intake/meal-drink-correction';
@@ -94,7 +94,7 @@ export default function Thread({postId,readOnly:givenReadOnly=false,mealOwner=fa
   {error&&'key'in error&&error.key==='drinkCorrectionNotExact'?<div role="alert" className="my-3 rounded-card bg-text p-4 text-detail text-surface"><p>{t(error.key)}</p><button type="button" disabled={retrying} onClick={retry} className="mt-2 min-h-tap rounded-pill border border-current px-5 text-detail font-semibold">{retrying?tp('retrying'):tp('tryAgain')}</button></div>:error&&!(boxed&&failed&&!('key'in error&&error.key==='loadFailed'))?<p role="status" className={'phrases '+(failed&&mealOwner?'text-detail text-[#4A4741]':'text-meta text-muted')}>{'key'in error?t(error.key):'failureReason'in error?<span>{failureText(error.failureReason)}</span>:tp('retryAttemptFailed')}</p>:null}
   {toast&&<UndoToast key={toast.key} text={t('correctionRemoved')} onUndo={toast.undo} ms={6000}/>}
   <FirstRunHint hint="thread" />
-  {failed&&!boxed&&!(error&&'key'in error&&error.key==='drinkCorrectionNotExact')?<button type="button" disabled={retrying} onClick={retry} className={noticePrimary+' mt-2'}>{retrying?tp('retrying'):tp('tryAgain')}</button>:null}
+  {failed&&!boxed&&!(error&&'key'in error&&error.key==='drinkCorrectionNotExact')?<button type="button" disabled={retrying} onClick={retry} className={noticeSecondary+' mt-2'}>{retrying?tp('retrying'):tp('tryAgain')}</button>:null}
   {desktopActions}
   {secondary&&!secondary.data?null:readOnly ? <p className="text-meta text-muted">{t('drinkRecorded')}</p> : <CommentComposer postId={postId} mediaId={photoOrder.length>1?composerMediaId:undefined} aboutPhotoLabel={(()=>{const n=photoOrder.length>1&&composerMediaId?photoNumber(composerMediaId):null;return n?t('aboutPhoto',{number:formatNumber(locale,n,{useGrouping:false})}):null;})()} onClearMedia={photoOrder.length>1?()=>setComposerMediaId(null):undefined} onPosted={append}/>}
  </section>;

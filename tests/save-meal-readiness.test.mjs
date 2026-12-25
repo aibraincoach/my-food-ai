@@ -58,7 +58,8 @@ function mount(status,saved=false,locale="en"){
    if(id==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390},detail:{}}};
    if(id==='@/components/LocalTime')return{useDeviceTimeZone:()=> 'UTC',useLocalTime:()=>'',useLocalDate:()=>'',LocalTime:()=>null};
    if(id==='@/components/PostHandle')return{usePostHandle:()=> 'test',usePostAuthor:()=>({handle:'test',userId:'owner',avatarMediaId:null}),AgentAttribution:()=>null};
-   if(id==='@/components/OwnerMealNotices')return{useRetryMeal:()=>({retrying:false,error:null,retry(){}}),useFailReason:()=>'',MealFailed:()=>null,RefusedPhoto:()=>null};
+   if(id==='@/components/MealWaiting')return{default:()=>null};
+   if(id==='@/components/OwnerMealNotices')return{useRetryMeal:()=>({retrying:false,error:null,retry(){}}),useUpdateFailReason:()=>'',noticeSecondary:'',MealFailed:()=>null,RefusedPhoto:()=>null};
    if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
    if(id==='@/lib/pipeline/pending-items')return{readPendingItems:()=>[]};
    if(id==='@/lib/posts/feed')return{hasUnavailableFields:()=>false};
