@@ -51,6 +51,8 @@ export interface FeedPost extends Partial<MealEngagement> {
   itemsUnavailable?: boolean;
   /** #2019: the numbers a meal had before the work now running, or before it failed. Never counted as eaten. */
   previousItems?: FeedItem[];
+  /** Not finished, but it had an answer before: its age says nothing about this wait. */
+  answeredBefore?: true;
   /** #2019: photos of mine that others aren't shown. */
   refusedPhotos?: string[];
   revisionUnavailable?: boolean;
@@ -165,7 +167,9 @@ function requiredPhotoUrl(owner:string,post:string,media:string,secret:string|nu
  return url;
 }
 
+const answeredBefore=(row:PostRow)=>row.status!=='ready'&&row.analysis_initialized_at?{answeredBefore:true as const}:{};
 export interface PostRow {
+  analysis_initialized_at?: string | null;
   share_code?:string;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   fail_reason?: string | null;
@@ -245,7 +249,7 @@ export async function toFeedPost(
     slides,
     created_at: row.created_at,
     items,
-    ...(previousItems.length?{previousItems}:{}),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}),
+    ...(previousItems.length?{previousItems}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}),
     count_text: (items[0] as FeedItem & {count_text?:string|null})?.count_text??null,
   };
 }
@@ -315,7 +319,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
       id: row.id, ...(row.visibility?{visibility:row.visibility}:{}),
     ...(row.visibility==='everyone'&&row.user_id===viewerId&&row.share_code?{share_code:row.share_code}:{}),caption: row.caption, eaten_at: row.eaten_at, status: row.status, created_at: row.created_at,
       photoUrl: slides.find(slide=>slide.kind==='photo')?.url ?? null, slides, items, count_text: items[0]?.count_text ?? null,
-      ...(previous.get(row.id)?.length?{previousItems:toFeedItems(previous.get(row.id)!)}:{}),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}) };
+      ...(previous.get(row.id)?.length?{previousItems:toFeedItems(previous.get(row.id)!)}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}) };
   });
 }
 
@@ -331,7 +335,7 @@ export function eatenMicros(value: string): bigint {
 export const VISIBLE_MEAL_FILTER="needs_input.is.null,status.eq.failed";
 
 // Stable keyset pagination by eaten_at (when the meal was eaten): the ID breaks ties between equal timestamps.
-export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)";
+export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,analysis_initialized_at,agent_token_id,agent_tokens(name)";
 
 // One group card: the first photo's post with every photo's foods and slides.
 export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined, byId: Map<string, FeedPost>): FeedPost {

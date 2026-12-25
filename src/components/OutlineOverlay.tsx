@@ -42,6 +42,7 @@ import {usePostAuthor,type PostAuthorRow} from "@/components/PostHandle";
 import PhotoRail from '@/components/PhotoRail';
 import WaitExpectationLines from '@/components/WaitExpectationLines';
 import MealWaiting from '@/components/MealWaiting';
+import {SharedNumbersBox} from '@/components/social/SharedNumbers';
 import type { FeedPost } from '@/lib/posts/feed';
 import type {ReactNode} from "react";
 
@@ -213,6 +214,8 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
   const showNutrition = initialized && (items.length > 0 || status === "ready");
   // Numbers from before a correction stay, dimmed, until the new ones are there.
   const working = waiting || ["queued", "processing"].includes(status);
+  // Why it waits, and that the numbers are old, is for the owner. Others read one word, as on every shared card.
+  const redoing = working && owner;
   const shareCardKey = JSON.stringify([eatenAt, fingerprint, items.map(item => [item.id, item.name, item.portion_grams, item.portion_text, item.calories, item.protein_g, item.carbs_g, item.fat_g]), drink ?? null]);
   const shareCard = owner && status === 'ready' && showNutrition
     ? <ShareCardPicture postId={postId} owner={owner} mealKey={shareCardKey} />
@@ -253,7 +256,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
-      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : waitPost ? t('workingOutNutrition') : null}</div>}
+      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" || (owner && working) ? <div {...(status==='failed'?{role:'status','aria-label':t('loadingMeal')}:{'aria-hidden':true})} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{owner && status === "needs_input" ? t('quickQuestion') : null}</div>}
       {!readOnly&&status==='ready'&&firstSlide?.kind==='photo'&&firstSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={firstSlide.postId??postId} mediaId={firstSlide.id} notEaten={Boolean(firstSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten&&(entry.postId??postId)===(firstSlide.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
     </div>
     {visibleSlides.slice(1).map((entry,i)=><div key={entry.id??entry.url??i} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{height}}>{entry.kind==='photo'?<DetailImage photo={{id:entry.id,url:entry.url,previewUrl:entry.previewUrl,width:entry.width??1,height:entry.height??1,not_eaten:entry.not_eaten}} alt={entry.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,i+2,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/>}{!readOnly&&status==='ready'&&entry.kind==='photo'&&entry.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={entry.postId??postId} mediaId={entry.id} notEaten={Boolean(entry.not_eaten)} foodCount={remainingSlides.filter(e=>e.kind==='photo'&&!e.not_eaten&&(e.postId??postId)===(entry.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}</div>)}
@@ -269,13 +272,13 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     {desktopModal&&shareCard&&<div className="px-inset pt-3"><div className="w-[260px] max-w-full">{shareCard}</div></div>}
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
-    {status==='ready'&&!readOnly?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
+    {canReport?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
     {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto number={photoOnly.length>1?photoOnly.findIndex(entry=>entry.id===activeRailMediaId)+1:undefined} postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {owner&&status==='failed'&&!initialized&&<div className="px-inset py-2"><MealFailed page postId={postId} reason={failReason} onRetried={()=>{setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/></div>}
     {showNutrition&&<>
-    <div className={working?'opacity-50':undefined}>
+    <div className={redoing?'opacity-50':undefined}>
       <NutritionSummary items={items}/>
       <WineDetails items={items}/>
       {items.some(itemAlcoholUnknown)&&<p role="note" className="px-inset py-2 text-detail text-muted">{t('alcoholIncomplete')}</p>}
@@ -283,9 +286,9 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
       {desktopModal&&<ItemRows disabled={!initialized||readOnly} items={items} onSelect={item=>setSelection({item,key:Date.now()})} onAdd={add}/>}
     </div>
       <button type="button" onClick={()=>setExpandedNutrition(value=>!value)} aria-expanded={expandedNutrition} aria-controls={`all-nutrients-${postId}`} className="flex min-h-tap w-full items-center justify-between gap-2 px-inset pt-[10px] text-detail">
-        <span aria-live="polite" className="text-muted">{t(working?'workingOutNew':'consumedAll')}</span><span className="flex items-center gap-1 font-medium">{expandedNutrition?t('showLess'):t('showAll',{count:nutritionTableRows(items,tn,labels,locale).length,amount:formatNumber(locale,nutritionTableRows(items,tn,labels,locale).length,{useGrouping:false})})} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={expandedNutrition?'rotate-180':''} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        <span aria-live="polite" className="text-muted">{t(redoing?'workingOutNew':'consumedAll')}</span><span className="flex items-center gap-1 font-medium">{expandedNutrition?t('showLess'):t('showAll',{count:nutritionTableRows(items,tn,labels,locale).length,amount:formatNumber(locale,nutritionTableRows(items,tn,labels,locale).length,{useGrouping:false})})} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={expandedNutrition?'rotate-180':''} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
       </button>
-    <div className={working?'opacity-50':undefined}>
+    <div className={redoing?'opacity-50':undefined}>
       {children}
       {expandedNutrition&&<div id={`all-nutrients-${postId}`}>
         {drawing&&<div className="flex justify-between px-inset text-comment"><button className="min-h-tap" onClick={()=>{setDrawing(false);setDrawBox(null);setSelection(current=>current?{...current,box:undefined}:null);}}>{t('continueWithoutBox')}</button><button className="min-h-tap text-muted" onClick={()=>{setDrawing(false);setDrawBox(null);}}>{tm('cancel')}</button></div>}
@@ -295,7 +298,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     </div>
     </>}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {waitPost&&owner ? <div className="px-inset py-2">{showNutrition?<WaitExpectationLines again="why" postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting tips post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
+    {waitPost&&owner ? <div className="px-inset py-2">{initialized?<WaitExpectationLines again={showNutrition?'why':'full'} postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting tips post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

@@ -689,7 +689,6 @@
     "showLess": "Show less",
     "showAll": "{count, plural, one {Show all {amount}} other {Show all {amount}}}",
     "continueWithoutBox": "Continue without a box",
-    "updatingNutrition": "Updating nutrition…",
     "editItem": "Edit {name}",
     "addItem": "Add another item",
     "consumedSummary": "Consumed summary",

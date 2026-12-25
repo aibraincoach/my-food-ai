@@ -66,8 +66,8 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     </div>;
     return <p className="text-detail text-muted">{formatConsumed(sumNutrition(post.items),tn,locale)}</p>;
   }
-  if (old) return <div className="flex flex-col gap-0.5" role="status" data-old-numbers>
-    <p className="text-detail text-muted opacity-50">{old}</p>
+  if (old || post.answeredBefore) return <div className="flex flex-col gap-0.5" role="status" data-old-numbers>
+    {old&&<p className="text-detail text-muted opacity-50">{old}</p>}
     <WaitExpectationLines again="full" postId={post.id} post={post as FeedPost}/>
   </div>;
   return <MealWaiting post={post as FeedPost}/>;

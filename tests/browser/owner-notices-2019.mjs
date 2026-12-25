@@ -10,7 +10,7 @@ const entry=`import React from 'react';import {createRoot} from 'react-dom/clien
 import en from './messages/en.json';import ja from './messages/ja.json';import Card from './src/components/PostCard.tsx';import Overlay from './src/components/OutlineOverlay.tsx';import Thread from './src/components/Thread.tsx';
 const q=new URLSearchParams(location.search),locale=q.get('locale')??'en',posts=window.__posts,p=posts[0];window.__events=[];
 for(const name of ['open-entry','post-created'])window.addEventListener(name,event=>window.__events.push([name,event.detail]));
-const page=()=>{const items=p.previousItems??p.items,initialized=items.length>0||p.status==='ready';return <><Overlay owner author={{userId:'me',handle:'mei'}} initialized={initialized} failReason={p.fail_reason} createdAt={p.created_at} refusedPhotos={p.refusedPhotos??[]} readOnly={false} postId={p.id} caption={p.caption} eatenAt={p.eaten_at} status={p.status} slides={p.slides} photo={p.slides[0]??null} items={items}/><Thread mealOwner postId={p.id} status={p.status} initialized={initialized} failReason={p.fail_reason} initialComments={[]}/></>;};
+const page=()=>{const items=p.previousItems??p.items,initialized=items.length>0||p.status==='ready'||Boolean(p.answeredBefore);return <><Overlay owner={!q.get('other')} author={{userId:'me',handle:'mei'}} initialized={initialized} failReason={p.fail_reason} createdAt={p.created_at} refusedPhotos={p.refusedPhotos??[]} readOnly={false} postId={p.id} caption={p.caption} eatenAt={p.eaten_at} status={p.status} slides={p.slides} photo={p.slides[0]??null} items={items}/>{!q.get('other')&&<Thread mealOwner postId={p.id} status={p.status} initialized={initialized} failReason={p.fail_reason} initialComments={[]}/>}</>;};
 createRoot(document.getElementById('app')).render(<NextIntlClientProvider locale={locale} messages={locale==='ja'?ja:en} timeZone="UTC">{q.get('page')?page():posts.map(post=><Card key={post.id} post={post}/>)}</NextIntlClientProvider>);`;
 const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'iife',jsx:'automatic',logLevel:'error',alias:{'@':root+'src'},define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_SUPABASE_URL':'"http://127.0.0.1:1"','process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY':'"test"','process.env':'{}'},
  plugins:[{name:'stand-ins',setup(api){api.onResolve({filter:/^(next\/(link|navigation)|@\/lib\/supabase\/client)$/},({path})=>({path,namespace:'next'}));api.onLoad({filter:/.*/,namespace:'next'},({path})=>({contents:modules[path],loader:'jsx',resolveDir:root}));}}]});
@@ -18,7 +18,9 @@ const css=(await compile(fs.readFileSync(root+'src/app/globals.css','utf8'),{bas
 const item={id:'i1',name:'Fried rice',portion_text:'1 plate',portion_grams:300,calories:520,protein_g:14,carbs_g:70,fat_g:18,fibre_g:3,sugar_g:4,sodium_mg:900,micronutrients:[]},photo=n=>({id:'p'+n,url:'/photo.svg?'+n,kind:'photo',width:800,height:800});
 const make=(id,more)=>({id:'00000000-0000-4000-8000-00000000000'+id,user_id:'me',handle:'mei',caption:'Lunch with Grandma',eaten_at:'2026-12-25T12:00:00Z',created_at:'2026-12-25T12:00:00Z',visibility:'everyone',photoUrl:'/photo.svg',slides:[photo(1)],items:[],status:'ready',...more});
 const states={failed:make(1,{status:'failed',fail_reason:'Unreadable model answer'}),again:make(2,{status:'processing',previousItems:[item]}),failedAgain:make(3,{status:'failed',fail_reason:'Unreadable model answer',previousItems:[item]}),
- refused:make(4,{items:[item],refusedPhotos:['p1']}),refusedFailed:make(5,{status:'failed',refusedPhotos:['p1']}),first:make(6,{status:'processing'}),ready:make(7,{items:[item]}),working:make(9,{status:'processing',refusedPhotos:['p1']}),second:make(8,{items:[item],slides:[photo(1),photo(2)],refusedPhotos:['p2']})};
+ refused:make(4,{items:[item],refusedPhotos:['p1']}),refusedFailed:make(5,{status:'failed',refusedPhotos:['p1']}),first:make(6,{status:'processing'}),ready:make(7,{items:[item]}),working:make(9,{status:'processing',refusedPhotos:['p1']}),typed:make(1,{status:'processing',photoUrl:null,slides:[]}),
+ // Answered long ago, now again: a meal without foods, and a grouped meal, whose parts' old numbers aren't its own.
+ emptyAgain:make(2,{status:'processing',answeredBefore:true}),question:make(3,{status:'needs_input',photoUrl:null,slides:[]}),second:make(8,{items:[item],slides:[photo(1),photo(2)],refusedPhotos:['p2']})};
 let retry=204;const asked=[];
 const server=http.createServer((request,response)=>{
  const url=new URL(request.url,'http://x'),send=(type,body,status=200)=>{response.writeHead(status,{'Content-Type':type});response.end(body);};
@@ -54,6 +56,20 @@ try{
  {// Try again: a refusal says so, a success hands the meal back to Home.
   const {page}=await open('states=failed'),box=page.locator('[data-meal-failed]');retry=409;await box.getByRole('button',{name:'Try again'}).click();await box.getByRole('alert').waitFor();
   retry=204;await box.getByRole('button',{name:'Try again'}).click();await page.waitForFunction(()=>window.__events.some(([name])=>name==='post-created'));assert.equal(asked.length,2);await page.close();
+ }
+ {// A meal that had an answer gets no waiting time, on Home or on its page, however old it is.
+  const long=new RegExp([EN.post.waitTakingLonger,'Usually about',EN.post.waitTurnOn].join('|')),home=await open('states=emptyAgain'),card=home.page.locator('article');
+  assert.ok((await card.innerText()).includes(T.en.again));assert.doesNotMatch(await card.innerText(),long);assert.equal(await home.page.locator('[data-meal-waiting]').count(),0);assert.deepEqual(home.errors,[]);await home.page.close();
+  const own=await open('page=1&states=emptyAgain'),text=await own.page.locator('#app').innerText();assert.equal(text.split(T.en.again).length,2);assert.doesNotMatch(text,long);assert.equal(await own.page.locator('[data-meal-waiting],[data-wait-tip]').count(),0);assert.deepEqual(own.errors,[]);await own.page.close();
+  // A typed meal has no photo above the block, and still says once that it's being worked out.
+  const typed=await open('page=1&states=typed');assert.equal((await typed.page.locator('#app').innerText()).split(T.en.working).length,2,'said once');assert.deepEqual(typed.errors,[]);await shot(typed.page,'page-typed-en');await typed.page.close();
+  // Someone else reads one word, and nothing about why or what is asked of the owner.
+  for(const [state,word] of [['first','coming'],['typed','coming'],['again','updating'],['question',null]]){
+   const {page,errors}=await open('page=1&other=1&states='+state),read=await page.locator('#app').innerText();
+   assert.doesNotMatch(read,/Working out|Updating nutrition|quick question|Usually about/,state);assert.equal(await page.locator('.opacity-50,[data-meal-waiting],[data-wait-tip]').count(),0,state);
+   assert.deepEqual(await page.locator('[data-shared-numbers]').evaluateAll(nodes=>nodes.map(node=>node.dataset.sharedNumbers)),word?[word]:[],state);if(state==='again')assert.match(read,/520/);
+   assert.deepEqual(errors,[],state);await shot(page,'other-'+state);await page.close();
+  }
  }
  for(const [state,locale] of [['failed','en'],['failed','ja'],['again','en'],['again','ja'],['refused','en'],['refused','ja'],['failedAgain','en'],['second','en'],['second','ja'],['working','en'],['working','ja']]){const t=T[locale];
   const {page,errors}=await open(`page=1&states=${state}&locale=${locale}`),text=plain(await page.locator('#app').innerText());

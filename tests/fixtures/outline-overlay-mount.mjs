@@ -62,7 +62,7 @@ export function mountOutlineOverlay(props, modules = {}) {
     '@/components/PhotoRemoval': {default: 'PhotoRemoval'},
     '@/components/EstimateFeedbackRow': {default: 'EstimateFeedbackRow'},
     '@/components/WaitExpectationLines': {default: 'WaitExpectationLines'},
-    '@/components/MealWaiting': {default: 'MealWaiting'},
+    '@/components/social/SharedNumbers':{SharedNumbersBox:()=>null},'@/components/MealWaiting': {default: 'MealWaiting'},
     '@/components/ReportWrongNumber': {default: 'ReportWrongNumber'},
     '@/components/PhotoRail': {default: 'PhotoRail'},
     '@/components/DetailSecondary': {useDetailSecondary: () => null},

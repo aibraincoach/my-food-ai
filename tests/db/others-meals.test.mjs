@@ -9,7 +9,9 @@ const run=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connec
 const WAIT_ADMIN_SERVICE=['meal_wait_stats','admin_feedback_totals'];
 const OWN=['ack_meal_group_auto_join','answer_meal_group_question','apply_my_meal_visibility','cancel_copy_operation','copy_owned_post','copy_owned_saved_meal','day_meal_group_suggestion','delete_post','dismiss_meal_group_suggestion','group_meals','join_meal_group','list_deleted_posts','map_my_places','meal_group_share_details','meal_venue','move_area_meals_to_venue','owner_meal_link_status','owner_remove_post_data','profile_meal_group_count_reduction','publish_copy_operation','read_meal_group_notifications','read_meal_statistics','record_meal_report','remove_meal_from_group','restore_post','save_revision_feedback','set_meal_visibility','set_post_show_on_map','shift_meal_eaten_at','split_meal_group','suggest_meal_group','unlink_meal_venue','unmark_not_eaten',
  // Likes and replies other people left on the caller's meals; taking back one's own reply.
- 'read_meal_activity','delete_meal_reply'];
+ 'read_meal_activity','delete_meal_reply',
+ // The caller's own photos that others don't see (#2019).
+ 'own_refused_photos'];
 const id=randomUUID(),member=randomUUID(),owner=randomUUID(),follower=randomUUID(),stranger=randomUUID(),neighbour=randomUUID(),near=randomUUID(),media=randomUUID(),group=randomUUID(),handle='others_'+owner.slice(0,8),code="current_setting('test.code')";
 const has=(call,text=id)=>`exists(select 1 from ${call} r where r::text like '%${text}%')`;
 const refused=call=>`(select public.others_meals_try($q$${call}$q$))`;
@@ -32,6 +34,7 @@ const OTHERS={
  map_public_areas:[ALL,has(`public.map_public_areas(35,139,36,140)`)],
  public_follow_suggestions:[['stranger'],has(`public.public_follow_suggestions(${code})`,media)],
  social_counts:[JOINED,`(select meals>1 from public.social_counts('${handle}'))`],
+ follow_news:[JOINED,`(select meals>1 from public.follow_news() where handle='${handle}' and kind='asked')`],
  read_public_profile_person:[ALL,`(select meals>1 from public.read_public_profile_person('${handle}'))`],
  read_meal_replies:[JOINED,refused(`select * from public.read_meal_replies('${id}',null,null,30)`)],
  read_meal_reply_media_ids:[JOINED,refused(`select * from public.read_meal_reply_media_ids('${id}')`)],
@@ -40,7 +43,7 @@ const OTHERS={
 };
 test('meal_wait_stats and admin_feedback_totals are service-role wait admin helpers (#1597 D5)',{skip:!process.env.TEST_SQL_DATABASE_URL},()=>{
  assert.deepEqual(WAIT_ADMIN_SERVICE,['meal_wait_stats','admin_feedback_totals']);
- const grants=run(`select p.proname, array_agg(distinct r.rolname order by r.rolname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace join lateral aclexplode(p.proacl) a on true join pg_roles r on r.oid=a.grantee where n.nspname='public' and p.proname=any('{meal_wait_stats,admin_feedback_totals}'::text[]) and a.privilege_type='EXECUTE' group by p.proname order by p.proname;`).trim().split('\n').filter(Boolean);
+ const grants=run(`select p.proname, array_agg(distinct r.rolname order by r.rolname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace join lateral aclexplode(p.proacl) a on true join pg_roles r on r.oid=a.grantee where a.grantee<>p.proowner and n.nspname='public' and p.proname=any('{meal_wait_stats,admin_feedback_totals}'::text[]) and a.privilege_type='EXECUTE' group by p.proname order by p.proname;`).trim().split('\n').filter(Boolean);
  assert.ok(grants.some(line=>line.startsWith('meal_wait_stats|{service_role}')));
  assert.ok(grants.some(line=>line.startsWith('admin_feedback_totals|{service_role}')));
 });
@@ -51,7 +54,7 @@ test('every callable function that touches meals is sorted into own meals or oth
 const setup=`create function public.others_meals_try(body text) returns boolean language plpgsql as $f$begin execute body;return true;exception when insufficient_privilege then return false;end$f$;grant execute on function public.others_meals_try(text) to anon,authenticated;
 insert into auth.users(id) values ${[owner,follower,stranger,neighbour].map(user=>`('${user}')`).join(',')};
 insert into public.profiles(id,handle) values('${owner}','${handle}'),('${follower}','f_${owner.slice(0,8)}'),('${stranger}','s_${owner.slice(0,8)}'),('${neighbour}','n_${owner.slice(0,8)}');
-insert into public.follows(follower_id,followee_id,status) values('${follower}','${owner}','accepted');
+insert into public.follows(follower_id,followee_id,status) values('${follower}','${owner}','accepted'),('${owner}','${follower}','pending'),('${owner}','${stranger}','pending');
 insert into public.posts(id,user_id,caption,visibility,status,eaten_at,show_on_map) values('${id}','${owner}','Fixture','everyone','ready',now()+interval '4 minutes',true),('${member}','${owner}','Second','everyone','ready',now()-interval '1 minute',true),('${near}','${neighbour}','Near','everyone','ready',now(),true);
 select set_config('test.code',share_code,true) from public.posts where id='${id}';
 insert into public.post_locations(post_id,lat,lng) values('${id}',35.6812,139.7671),('${member}',35.6812,139.7671),('${near}',35.6812,139.7671);
