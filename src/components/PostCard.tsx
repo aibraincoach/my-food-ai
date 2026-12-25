@@ -65,7 +65,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     <p className="text-muted">{old}</p>
     <p className="phrases text-[#4A4741]">{why}</p>
     <button type="button" disabled={retrying} onClick={retry} className={noticeSecondary+" mt-1 self-start"}>{retrying?t('retrying'):t('tryAgain')}</button>
-    {error&&<p role="alert">{t(error.key)}</p>}
+    {error&&<p role="alert" className="phrases">{t(error.key)}</p>}
   </div> : <MealFailed postId={post.id} reason={post.fail_reason} onRetried={retried}/>;
   if (post.status === "ready") {
     if (!post.items.length) return <div className="flex flex-col gap-0.5 text-detail">
