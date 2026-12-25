@@ -14,25 +14,30 @@ const draftsOfB=async()=>{const {data,error}=await admin.from('post_upload_draft
 const image=await readFile(new URL('../fixtures/storage-photo.jpg',import.meta.url)),before=await draftsOfB();
 const playwright=await import(process.env.MFA_PLAYWRIGHT_MODULE??'playwright');
 const browser=await playwright[engine].launch({args:engine==='chromium'?['--no-sandbox']:[],...(process.env.TEST_BROWSER_EXECUTABLE?{executablePath:process.env.TEST_BROWSER_EXECUTABLE}:{})});
+const token=cookies=>cookies.filter(cookie=>/auth-token/.test(cookie.name)).sort((x,y)=>x.name.localeCompare(y.name)).map(cookie=>cookie.value).join('');
 const seen={};
 try{
- const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'UTC'});
- const signIn=name=>context.addCookies([...people[name],{name:'lang',value:'en',url:app},{name:'time-zone',value:'UTC',url:app}]);
- await context.addInitScript(()=>{const real=window.fetch;window.fetch=function(input,init){if(String(input?.url??input).endsWith('/api/posts')&&init?.method==='POST')window.sending?.();return real.call(this,input,init);};});
- let armed=false,switching=null;await context.exposeBinding('sending',()=>{if(armed){armed=false;switching=signIn('B');}});
- const page=await context.newPage();page.setDefaultTimeout(20_000);
- const answers=[];page.on('response',response=>{if(response.url().endsWith('/api/posts')&&response.request().method()==='POST')answers.push(response.status());});
- const storage=clear=>page.evaluate(clear=>new Promise(done=>{const ask=indexedDB.open('mfa-uploads');ask.onsuccess=()=>{const db=ask.result,names=[...db.objectStoreNames];if(!names.length){db.close();return done([]);}
-  const tx=db.transaction(names,'readwrite');let rows=[];if(clear)for(const name of names)tx.objectStore(name).clear();else{const all=tx.objectStore('drafts').getAll();all.onsuccess=()=>{rows=all.result.map(row=>row.ownerId);};}
-  tx.oncomplete=()=>{db.close();done(rows);};};}),clear);
- await signIn('A');await page.goto(app,{waitUntil:'load'});
  for(let n=0;n<count;n++){
-  await context.clearCookies();await signIn('A');await storage(true);await page.goto(app,{waitUntil:'load'});answers.length=0;switching=null;
+  // A new browser profile each time: a resend from the last round must not sign B in before A has picked the photo.
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',timezoneId:'UTC'});
+  const signIn=name=>context.addCookies([...people[name],{name:'lang',value:'en',url:app},{name:'time-zone',value:'UTC',url:app}]);
+  const holds=async name=>token(await context.cookies(app))===token(people[name]);
+  await context.addInitScript(()=>{const real=window.fetch;window.fetch=function(input,init){if(String(input?.url??input).endsWith('/api/posts')&&init?.method==='POST')window.sending?.();return real.call(this,input,init);};});
+  let armed=false,switching=null;await context.exposeBinding('sending',()=>{if(armed){armed=false;switching=signIn('B');}});
+  const page=await context.newPage();page.setDefaultTimeout(20_000);
+  const answers=[],named=[];page.on('response',response=>{if(response.url().endsWith('/api/posts')&&response.request().method()==='POST'){answers.push(response.status());named.push(response.request().postDataJSON().owner_id);}});
+  const stored=()=>page.evaluate(()=>new Promise((done,fail)=>{const ask=indexedDB.open('mfa-uploads');ask.onerror=()=>fail(ask.error);ask.onsuccess=()=>{const db=ask.result,all=db.transaction('drafts').objectStore('drafts').getAll();
+   all.onerror=()=>fail(all.error);all.onsuccess=()=>{db.close();done(all.result.map(row=>row.ownerId));};};}));
+  await signIn('A');await page.goto(app,{waitUntil:'load'});
   await page.getByRole('button',{name:'Post a meal',exact:true}).click();await page.getByRole('button',{name:'Camera',exact:true}).click();await page.getByRole('textbox',{name:'Caption',exact:true}).waitFor();
-  armed=true;await page.locator('input[type=file]:not([capture])').first().setInputFiles({name:'meal.jpg',mimeType:'image/jpeg',buffer:image});
-  for(let i=0;i<100&&!answers.length;i++)await page.waitForTimeout(50);await switching;assert.ok(answers.length,'the photo was sent');
-  seen[answers[0]]=(seen[answers[0]]??0)+1;assert.ok([200,403].includes(answers[0]),`answer ${answers[0]}`);
-  assert.deepEqual(await draftsOfB(),before,"nothing of A's is kept under B");assert.deepEqual(await storage(false),[ids.A],'A keeps the draft');
+  assert.ok(await holds('A'),'A picks the photo');armed=true;
+  await page.locator('input[type=file]:not([capture])').first().setInputFiles({name:'meal.jpg',mimeType:'image/jpeg',buffer:image});
+  for(let i=0;i<200&&!(answers.length&&switching);i++)await page.waitForTimeout(50);
+  assert.ok(answers.length&&switching,'the photo was sent and B signed in');await switching;assert.ok(await holds('B'),'B is signed in now');
+  await page.waitForTimeout(n%2?600:0);
+  seen[answers[0]]=(seen[answers[0]]??0)+1;assert.ok([200,403].includes(answers[0]),`answer ${answers[0]}`);assert.deepEqual([...new Set(named)],[ids.A],'every send names A');
+  assert.deepEqual(await draftsOfB(),before,"nothing of A's is kept under B");assert.deepEqual(await stored(),[ids.A],'A keeps the draft');
+  await context.close();
  }
 }finally{await browser.close();}
 console.log(`ok: ${engine}: ${count} sends met a new sign-in; answers ${JSON.stringify(seen)} (403: arrived as B and was refused)`);

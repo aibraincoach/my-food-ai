@@ -1,4 +1,5 @@
 // #2002: a meal photo stays with the person who picked it when someone else signs in on the same open page.
+// photo-owner-race.mjs covers a sign-in at the very instant of a send, against the real server.
 // Needs the disposable stack and its built app (docs/testing.md). No photo reaches the backend: every send is answered 503 here.
 //   ONLY_ENGINE=chromium|firefox MFA_PLAYWRIGHT_MODULE=<playwright/index.mjs> node tests/browser/upload-owner-switch-2002.mjs
 import assert from 'node:assert/strict';
@@ -47,7 +48,8 @@ try {
     await openSheet();
     assert.equal(await caption.inputValue(), '', 'B sees none of A\'s words'); assert.equal(await photos.count(), 0, 'B sees none of A\'s photos');
     await page.waitForTimeout(3000);
-    assert.deepEqual(sends.filter(send => send.who === 'B'), [], 'nothing is sent as B');
+    // A send that was already leaving can still pick up B's sign-in. It names A, so the server refuses it (photo-owner-http.test.mjs).
+    assert.ok(sends.length, 'A\'s photo was on its way'); assert.deepEqual([...new Set(sends.map(send => JSON.parse(send.body).owner_id))], [ids.A], 'every send names A, whoever is signed in');
     assert.deepEqual(await rows(), [{ownerId: ids.A, caption: 'Meal of A', posted: false}], 'A\'s draft is untouched');
     assert.equal(await page.getByText(/couldn.t tell who/i).count(), 0, 'nobody is told their photo went');
     await page.keyboard.press('Escape'); await caption.waitFor({state: 'hidden'});

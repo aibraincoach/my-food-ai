@@ -6,7 +6,7 @@ const app=process.env.APP_URL;for(const address of [app,process.env.NEXT_PUBLIC_
 const admin=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
 const checked=result=>{assert.ifError(result.error);return result.data;};
 const a=(await signInTestClient(1)).user.id,b=(await signInTestClient(2)).user.id,cookieA=await signInAsTestUser(1),cookieB=await signInAsTestUser(2);
-const send=async(path,method,cookie,body)=>{const response=await fetch(app+path,{method,headers:{cookie,'Content-Type':'application/json',origin:app},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});return{status:response.status,body:await response.json().catch(()=>null)};};
+const send=async(path,method,cookie,body,origin={origin:app})=>{const response=await fetch(app+path,{method,headers:{cookie,'Content-Type':'application/json',...origin},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});return{status:response.status,body:await response.json().catch(()=>null)};};
 const meal=id=>({operation_id:id,capture_intent:'photo',caption:'',location:null,eaten_at:new Date().toISOString(),time_zone:'UTC',audience:'only_me',shots:[{position:0,width:10,height:10,phash:'0'}]});
 const draft=async id=>checked(await admin.from('post_upload_drafts').select('user_id').eq('id',id).maybeSingle());
 const refused=(result,what)=>{assert.equal(result.status,403,what);assert.equal(result.body.message_code,'route_0b8ac49fa994',what);};
@@ -44,8 +44,9 @@ test('a page from before this rule names nobody and still saves its meal',async(
 test("A's comment is never published as B",async()=>{
  const id=randomUUID(),path=`/api/social/${id}/replies`;const replies=async()=>checked(await admin.from('post_replies').select('user_id').eq('post_id',id)).map(row=>row.user_id);
  checked(await admin.from('posts').insert({id,user_id:b,caption:'Comment owner fixture',visibility:'everyone',eaten_at:new Date().toISOString(),status:'ready',analysis_initialized_at:new Date().toISOString()}));
+ // Comments also refuse an unknown site with 403, and the test address is one. No origin: only the owner decides here.
  try{
-  assert.equal((await send(path,'POST',cookieB,{body:'words of A',owner_id:a})).status,403);assert.deepEqual(await replies(),[]);
-  const own=await send(path,'POST',cookieA,{body:'words of A',owner_id:a});assert.equal(own.status,201,JSON.stringify(own.body));assert.deepEqual(await replies(),[a]);
+  assert.equal((await send(path,'POST',cookieB,{body:'words of A',owner_id:a},{})).status,403);assert.deepEqual(await replies(),[]);
+  const own=await send(path,'POST',cookieA,{body:'words of A',owner_id:a},{});assert.equal(own.status,201,JSON.stringify(own.body));assert.deepEqual(await replies(),[a]);
  }finally{await admin.from('posts').delete().eq('id',id);}
 });
