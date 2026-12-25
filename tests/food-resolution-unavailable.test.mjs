@@ -1,3 +1,4 @@
+import {withLocalFoods} from './fixtures/local-foods.mjs';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ const {resolveFoodMatchDetailed}=await import('../src/lib/fdc/match.ts');
 async function resolveFixture({foods=[],closest=null,estimate=null,approximate=true,name='ceramic plate'}){
  const original=globalThis.fetch,records=[],schemas=[];
  const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:name.toLowerCase(),payload:{foods}})},error:null}}}}};
+ withLocalFoods(db,foods);
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
@@ -24,7 +26,7 @@ async function resolveFixture({foods=[],closest=null,estimate=null,approximate=t
 
 test('one-search rejection enters closest matching and retains the selected generic food',async()=>{
  const food={fdcId:7,description:'Plain food',dataType:'Foundation',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:100}]};
- const {result,records,schemas}=await resolveFixture({foods:[food],closest:7});
+ const {result,records,schemas}=await resolveFixture({foods:[food],closest:'7'});
  assert.equal(result.food.fdcId,7);assert.equal(result.food.approximation.kind,'closest');assert.equal(result.unavailable,null);
  assert.deepEqual(schemas,['search_query','closest_food']);
  const resolution=records.find(r=>r.kind==='fdc'&&JSON.parse(r.request_text).event==='food_resolution');

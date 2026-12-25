@@ -1,5 +1,6 @@
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
+import {notInTables} from './fixtures/local-foods.mjs';
 import assert from 'node:assert/strict';
 import {resolvePortionNutrition} from '../src/lib/nutrition/portion.ts';
 import {getFoodById} from '../src/lib/fdc/client.ts';
@@ -21,9 +22,9 @@ test('unknown portion becomes known using exact retained food reference',async()
 test('exact identity endpoint validates response and never searches by name',async()=>{
  const original=globalThis.fetch;const key=process.env.FDC_API_KEY;process.env.FDC_API_KEY='fixture';
  try{globalThis.fetch=async url=>{assert.equal(new URL(url).pathname,'/fdc/v1/food/77');return Response.json(detail);};
- assert.equal((await getFoodById(admin({cache:false}),77)).foodNutrients[0].value,200);
+ assert.equal((await getFoodById(notInTables(admin({cache:false})),77)).foodNutrients[0].value,200);
  globalThis.fetch=async()=>Response.json({...detail,fdcId:78});
- await assert.rejects(getFoodById(admin({cache:false}),77),/invalid food detail/);
+ await assert.rejects(getFoodById(notInTables(admin({cache:false})),77),/invalid food detail/);
  }finally{globalThis.fetch=original;if(key===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=key;}
 });
 

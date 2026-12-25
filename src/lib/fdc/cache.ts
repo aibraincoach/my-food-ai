@@ -10,6 +10,7 @@ export function encodeCacheFood(food:FdcFood):CachedFood {
   ...(food.additionalDescriptions!==undefined?{additionalDescriptions:food.additionalDescriptions}:{}),
   ...(food.foodCategory!==undefined?{foodCategory:food.foodCategory}:{}),
   ...(food.brandOwner!==undefined?{brandOwner:food.brandOwner}:{}),
+  ...(food.brandName!==undefined?{brandName:food.brandName}:{}),
   ...(food.householdServingFullText!==undefined?{householdServingFullText:food.householdServingFullText}:{}),
   ...(food.servingSize!==undefined?{servingSize:food.servingSize}:{}),
   ...(food.servingSizeUnit!==undefined?{servingSizeUnit:food.servingSizeUnit}:{}),
@@ -32,6 +33,7 @@ export function decodeCacheFood(value:unknown):FdcFood {
   ...(f.householdServingFullText!==undefined?{householdServingFullText:f.householdServingFullText}:{}),
   servingSize:f.servingSize,servingSizeUnit:f.servingSizeUnit,
   ...(f.brandOwner!==undefined?{brandOwner:f.brandOwner}:{}),
+  ...(typeof f.brandName==='string'?{brandName:f.brandName}:{}),
   ...(f.portions!==undefined?{portions:f.portions}:{}),
   ...(f.declaredPortions!==undefined?{declaredPortions:f.declaredPortions}:{}),foodNutrients:nutrients};
 }

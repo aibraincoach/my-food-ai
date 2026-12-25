@@ -14,7 +14,8 @@ function fixture(names){
  const named={postId:'post',regions:[],captionOnly:names.map((name,i)=>({name,portionGrams:i===0?150:80,portionText:'one serving',confidence:0.9})),summary:'Rice',identification:{model:'fixture',host:'meta',openFailed:false}};
  const code=ts.transpileModule(fs.readFileSync('src/lib/pipeline/persist.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const dependency=id=>{
-  if(id==='@/lib/mext/meal-match'){const matcherExports={};new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/mext/meal-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(dependency,matcherExports);return matcherExports;}
+  if(id==='./match')return dependency('@/lib/fdc/match');if(id==='./nutrients')return real('../src/lib/fdc/nutrients.ts');
+  if(id==='@/lib/fdc/meal-match'){const matcherExports={};new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/fdc/meal-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(dependency,matcherExports);return matcherExports;}
   if(id==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(...args)=>{calls.push(args);await new Promise(resolve=>setImmediate(resolve));return match;},traceNutritionReuse:async(...args)=>reuses.push(args)};
   if(id==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
   if(id==='@/lib/intake/sync-item-drinks')return{syncItemDrinks:async()=>{}};

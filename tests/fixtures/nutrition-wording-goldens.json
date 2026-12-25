@@ -269,8 +269,8 @@
     {
       "kind": "unavailable",
       "input": {"name": "Tofu", "sourceRef": "unavailable:no_match:"},
-      "output": "No USDA record matched “Tofu”.",
-      "ja": "「Tofu」に一致する USDA の記録はありませんでした。"
+      "output": "No food record matched “Tofu”.",
+      "ja": "「Tofu」に一致する食品の記録はありませんでした。"
     },
     {
       "kind": "plain",
@@ -289,14 +289,14 @@
           {"name": "Tofu", "sourceRef": "unavailable:no_match:"}
         ]
       },
-      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu”.",
-      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu”."
+      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu”.",
+      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu”."
     },
     {
       "kind": "unavailable",
       "input": {"name": "Tofu", "sourceRef": "unavailable:no_match:fixture detail"},
-      "output": "No USDA record matched “Tofu”. The matcher said: “fixture detail”",
-      "ja": "「Tofu」に一致する USDA の記録はありませんでした。マッチャーの説明：「fixture detail」"
+      "output": "No food record matched “Tofu”. The matcher said: “fixture detail”",
+      "ja": "「Tofu」に一致する食品の記録はありませんでした。マッチャーの説明：「fixture detail」"
     },
     {
       "kind": "plain",
@@ -315,14 +315,14 @@
           {"name": "Tofu", "sourceRef": "unavailable:no_match:fixture detail"}
         ]
       },
-      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu”.",
-      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu”."
+      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu”.",
+      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu”."
     },
     {
       "kind": "unavailable",
       "input": {"name": "Tofu", "sourceRef": "unavailable:no_estimate:"},
-      "output": "No USDA record matched “Tofu” and the model gave no usable estimate.",
-      "ja": "「Tofu」に一致する USDA の記録がなく、モデルも使用可能な推定値を出しませんでした。"
+      "output": "No food record matched “Tofu” and the model gave no usable estimate.",
+      "ja": "「Tofu」に一致する食品の記録がなく、モデルによる推定値も算出できませんでした。"
     },
     {
       "kind": "plain",
@@ -341,14 +341,14 @@
           {"name": "Tofu", "sourceRef": "unavailable:no_estimate:"}
         ]
       },
-      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu” and the model gave no usable estimate.",
-      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu” and the model gave no usable estimate."
+      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu” and the model gave no usable estimate.",
+      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu” and the model gave no usable estimate."
     },
     {
       "kind": "unavailable",
       "input": {"name": "Tofu", "sourceRef": "unavailable:no_estimate:fixture detail"},
-      "output": "No USDA record matched “Tofu” and the model gave no usable estimate. The matcher said: “fixture detail”",
-      "ja": "「Tofu」に一致する USDA の記録がなく、モデルも使用可能な推定値を出しませんでした。マッチャーの説明：「fixture detail」"
+      "output": "No food record matched “Tofu” and the model gave no usable estimate. The matcher said: “fixture detail”",
+      "ja": "「Tofu」に一致する食品の記録がなく、モデルによる推定値も算出できませんでした。マッチャーの説明：「fixture detail」"
     },
     {
       "kind": "plain",
@@ -367,8 +367,8 @@
           {"name": "Tofu", "sourceRef": "unavailable:no_estimate:fixture detail"}
         ]
       },
-      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu” and the model gave no usable estimate.",
-      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No USDA record matched “Tofu” and the model gave no usable estimate."
+      "output": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu” and the model gave no usable estimate.",
+      "ja": "Consumed: 1,234 kcal · 4 g protein · 5 g carbs · 6 g fat. Calories unavailable for Tofu. No food record matched “Tofu” and the model gave no usable estimate."
     },
     {
       "kind": "plain",

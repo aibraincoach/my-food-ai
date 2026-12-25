@@ -1,3 +1,4 @@
+import {localRow} from './fixtures/local-foods.mjs';
 import {META_API_BASE_URL} from '../src/lib/meta/client.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createClient} from '@supabase/supabase-js';
 import {parseFoodDetail} from '../src/lib/fdc/client.ts';import {encodeCacheFood} from '../src/lib/fdc/cache.ts';import {DECLARED_PORTION_FORMAT,US_FL_OZ_ML} from '../src/lib/nutrition/units.ts';
@@ -10,7 +11,7 @@ for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actua
  if(mode==='native-ml'){food.dataType='Branded';food.servingSizeUnit='ml';food.servingSize=100;food.declaredPortions=[];}
  const current={id:'cola',name:'Cola',portion_grams:330,portion_text:'330 ml',supersedes:null,source:'model'},stored=new Map();let batch,publications=0;
  const original=globalThis.fetch;t.after(()=>{globalThis.fetch=original});
- globalThis.fetch=async(input)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.href,`${META_API_BASE_URL}/responses`,'only the configured model endpoint is scripted; no USDA/provider request');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:food.fdcId,query:null,query_food:null,reason:'scripted captured cola'})}]}],usage:{input_tokens:1,output_tokens:1}})};
+ globalThis.fetch=async(input,init)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.href,`${META_API_BASE_URL}/responses`,'only the configured model endpoint is scripted; no USDA/provider request');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:JSON.parse(JSON.parse(init.body).input[0].content[0].text).candidates.find(row=>row.id===String(food.fdcId))?.id??null,query:null,query_food:null,reason:'scripted captured cola'})}]}],usage:{input_tokens:1,output_tokens:1}})};
  const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
  const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
   const u=new URL(input),path=u.pathname;
@@ -24,6 +25,7 @@ for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actua
    assert.equal(key,`eq.fdc-detail-v2:${food.fdcId}`);
    return reply(init,[{fetched_at:new Date().toISOString(),response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}}]);
   }
+  if(path.endsWith('/rpc/search_reference_foods'))return Response.json(mode==='native-ml'?[]:[localRow({...food,foodPortions:mode==='unknown'?[]:raw.foodPortions})]);
   if(path.endsWith('/rpc/persist_recomputed_quantities')){
    const args=JSON.parse(init.body);assert.equal(args.p_post_id,'post');assert.equal(args.p_job_id,'job');
    assert.equal(args.p_expected[0].portion_grams,330);assert.equal(args.p_expected[0].portion_text,'330 ml');

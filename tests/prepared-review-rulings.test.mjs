@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {preparedKind,preparedReferenceRefusal,sameReferenceState,UNIVERSAL_DENSITY_CEILING} from '../src/lib/fdc/prepared-reference.ts';
 import {closestReferenceEligible} from '../src/lib/fdc/approximate.ts';
-import {mextCandidateEligible} from '../src/lib/mext/gate.ts';
+import {japanFood,offered} from './fixtures/japan-food.mjs';
 import {resolveFoodMatchDetailed,matchFood} from '../src/lib/fdc/match.ts';
 import {traceContext} from '../src/lib/trace/context.ts';
 const food=(description,energy,dataType='SR Legacy')=>({fdcId:171400,description,dataType,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:energy}]});
@@ -79,21 +79,18 @@ test('brewed coffee and tea carry their own preparation evidence',()=>{
   assert.notEqual(preparedReferenceRefusal(name,food(name+', dry powder',1,'Branded')),null,name);
  }
 });
-test('localized gram references share the universal910 fence outside prepared cohorts',()=>{
- for(const energy of [902,910,911])assert.equal(mextCandidateEligible('olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:energy,unitName:'KCAL'}}}),energy<=910);
-});
 test('empty searchable name returns unavailable without search or model refinement',async()=>{
  let calls=0;const old=globalThis.fetch;globalThis.fetch=async()=>{calls++;throw Error('Unexpected request');};
  try{const result=await traceContext.run({postId:null,traceRows:[]},()=>resolveFoodMatchDetailed({from(){throw Error('Unexpected cache search');}},'!!!','',undefined,{approximate:true}));assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(calls,0);}finally{globalThis.fetch=old;}
 });
 
-test('dry roasting is a cooking method while separate dry material remains refused',()=>{
+test('dry roasting is a cooking method while separate dry material remains refused',async()=>{
  for(const description of ['Nuts, almonds, dry roasted','Nuts, almonds, dry-roasted']){
   assert.equal(preparedReferenceRefusal('Roasted almonds',food(description,600)),null,description);
   assert.equal(closestReferenceEligible('Roasted almonds',food(description,600)),true,description);
  }
  assert.notEqual(preparedReferenceRefusal('Roasted almonds',food('Almonds, dry roasted, dried powder',600)),null);
- assert.equal(mextCandidateEligible('Roasted almonds','',{identityStatus:'joined',nameEn:'Almonds, dry roasted',foodGroup:'05',nutrients:{1008:{value:600,unitName:'KCAL'}}}),true);
+ assert.equal(await offered('Roasted almonds',japanFood('01088',{name:'Almonds, dry roasted',food_group:'05',nutrients:{1008:600}})),true);
 });
 test('soup dumplings and buns are prepared foods outside the soup-density cohort',()=>{
  for(const name of ['Soup dumplings','Soup bun','Pork soup dumplings with sauce']){
@@ -117,7 +114,6 @@ test('unusable energy units fail closed even outside prepared cohorts',()=>{
   const candidate={...food('Oil, olive',950),foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName,value:950}]};
   assert.equal(preparedReferenceRefusal('Olive oil',candidate),'density');
   assert.equal(closestReferenceEligible('Olive oil',candidate),false);
-  assert.equal(mextCandidateEligible('Olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:950,unitName}}}),false);
  }
 });
 

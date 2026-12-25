@@ -115,6 +115,17 @@ export function energyFits(name: string, food: Pick<FdcFood,'foodNutrients'>): b
   return /\b(water|tea|coffee|espresso|americano|diet|zero)\b/i.test(name) && !/\b(milk|latte|cappuccino|sugar|sweet|mocha|bubble|boba)\b/i.test(name);
 }
 
+/** A record that doesn't name the food can still be the wrong composition: thin sauce or pure oil for a cooked chilli
+ * paste. `typical` is what the model says the food has per 100 g. A record that names the food is trusted. */
+export function farFromTypical(name: string, food: FdcFood, typical: number | null | undefined): boolean {
+  const energy = kcalPer100g(food);
+  if (typeof typical !== 'number' || !(typical > 0) || energy === null) return false;
+  const words = (text: string) => (text.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(word => word.replace(/(?:es|s)$/, ''));
+  const record = new Set(words(`${food.description} ${food.additionalDescriptions ?? ''}`)), target = words(name);
+  if (target.length && target.every(word => record.has(word))) return false;
+  return Math.abs(energy - typical) > 40 && (energy < typical * 0.6 || energy > typical * 1.7);
+}
+
 export function chooseBestMatch(foods: FdcFood[], query?: string): FdcFood | null {
   const eligible = foods.filter(food => gramBasis(food) && hasNutrition(food));
   if (!query?.trim()) return eligible.sort((a,b) => rankOf(a.dataType)-rankOf(b.dataType))[0] ?? null;
@@ -122,12 +133,15 @@ export function chooseBestMatch(foods: FdcFood[], query?: string): FdcFood | nul
   return ranked[0]?.score >= 0.66 ? ranked[0].food : null;
 }
 
+/** The record itself: USDA's number, or the table and number of any other record. */
+export const foodRef = (food: Pick<FdcFood,'fdcId'|'sourceRef'>): string => food.sourceRef ?? String(food.fdcId);
+
 export function nutritionSourceRef(food:FdcFood|null,unavailable:UnavailableReason|null=null):string {
   if(!food){
     if(!unavailable)throw new Error("An unavailable nutrition reason is required.");
     return unavailableRef(unavailable);
   }
-  return food.approximation?.kind === "estimate" ? `estimate:${food.approximation.basis}` : String(food.fdcId);
+  return food.approximation?.kind === "estimate" ? `estimate:${food.approximation.basis}` : foodRef(food);
 }
 
 // Scale one match in its declared basis only; mass and volume never convert. A null portion leaves every column
@@ -158,12 +172,12 @@ export function scaleNutrition(
   const factor = portionAmount !== null && Number.isFinite(portionAmount) && portionAmount > 0 && nutritionBasis(food) === portionUnit
     ? portionAmount / 100 : null;
   // One current format: provenance once, retained density on each estimate entry.
-  const micronutrients = food.foodNutrients.map((nutrient, index) => ({
+  const micronutrients = [...food.foodNutrients.map((nutrient, index) => ({
     ...nutrient, value: factor === null ? null : nutrient.value * factor,
     basis: "portion" as const,
     ...(food.approximation && index === 0 ? {approximation:{...food.approximation,sourceRef}} : {}),
     ...(food.approximation?.kind === "estimate" ? {per100: nutrient.value} : {}),
-  }));
+  })), ...(food.nutrientMarks ?? []).map(mark => ({...mark, value: null, basis: "portion" as const}))];
   if (factor === null) {
     return {
       calories: null,

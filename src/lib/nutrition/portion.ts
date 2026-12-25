@@ -1,9 +1,7 @@
 import {retainedDrinkVolume} from '@/lib/intake/drink-volume';
 import {readResolution} from './resolution';
-import {readMextFood} from '../mext/client';
-import {mextFoodNumber} from '../mext/record';
-import {retainedMextFood} from '../mext/match';
-import {scaleMextNutrition} from '../mext/nutrients';
+import {readReferenceFood} from '../foods/reference';
+import {isFoodRef,isTableRef} from '../foods/refs';
 import {foodApproximation} from "@/lib/fdc/approximation-metadata";
 import {traceNutritionReuse} from "@/lib/fdc/match";
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -45,18 +43,14 @@ export async function resolvePortionNutrition(admin: SupabaseClient, postId: str
   if(row){
    const nutrition=row as NutritionRow;
    await traceNutritionReuse(name,nutrition,"retained",priorId);
-   if(mextFoodNumber(nutrition.source_ref)!==null){
-    const reference=await readMextFood(admin,nutrition.source_ref!,signal);
-    const food=retainedMextFood(reference,name,nutrition.source_ref!,nutrition.resolution,foodApproximation(nutrition)?.kind==='closest');
-    return {...storedNutrition(scaleMextNutrition(food,grams==null?null:toNumber(grams)),priorId),resolution:nutrition.resolution??null,...(nutrition.name_ja?{name_ja:nutrition.name_ja}:{})};
-   }
    const hasAmounts=[nutrition.calories,nutrition.protein_g,nutrition.carbs_g,nutrition.fat_g,...(Array.isArray(nutrition.micronutrients)?nutrition.micronutrients:[]).map(n=>n.value)].some(n=>n!=null);
    if(prior.portion_grams==null&&grams==null)return rescalePortionNutrition(nutrition,prior.portion_grams,grams,prior.portion_text,portionText);
-   if(nutrition.source_ref && Number.isSafeInteger(Number(nutrition.source_ref)) && Number(nutrition.source_ref)>0 && (toNumber(prior.portion_grams)<=0 || !hasAmounts)) {
-    const id=Number(nutrition.source_ref);
-    const food=await getFoodById(admin,id,signal);
+   const ref=nutrition.source_ref;
+   if(isFoodRef(ref) && (toNumber(prior.portion_grams)<=0 || !hasAmounts)) {
+    const food=isTableRef(ref)?await readReferenceFood(admin,ref,signal):await getFoodById(admin,Number(ref),signal);
+    if(!food)throw new Error('Stored food reference is missing.');
     const approximation=foodApproximation(nutrition);
-    return {...storedNutrition(scaleNutrition(approximation&&food?{...food,approximation}:food,grams==null?null:toNumber(grams)),priorId),resolution:nutrition.resolution??null,...(nutrition.name_ja?{name_ja:nutrition.name_ja}:{})};
+    return {...storedNutrition(scaleNutrition(approximation?{...food,approximation}:food,grams==null?null:toNumber(grams)),priorId),resolution:nutrition.resolution??null,...(nutrition.name_ja?{name_ja:nutrition.name_ja}:{})};
    }
    return rescalePortionNutrition(nutrition,prior.portion_grams,grams,prior.portion_text,portionText);
   }

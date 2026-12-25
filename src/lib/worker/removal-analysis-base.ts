@@ -1,4 +1,4 @@
-import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -24,7 +24,7 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  const candidates=[...named.regions.flatMap(region=>region.item?[{...region.item,box:region.box,mask_path:region.maskPath}]:[]),...named.captionOnly.map(item=>({...item,box:null,mask_path:null}))];
  const budget=nutritionResolutionBudget();
  const {data:post,error,status}=await admin.from('posts').select('caption,author_locale').eq('id',postId).abortSignal(budget).single();if(error)throw ioError('Removal context could not be read.',error,status);
- const matchFood=createMealReferenceMatcher(admin);
+ const matchFood=createMealFoodMatcher(admin);
  const rows=await resolveNutritionItems(candidates,budget,async(item,_index,signal)=>{
   let nutrition:RemovalBaseRow['nutrition'],grams=item.portionGrams;
   if(named.labelNutrition)nutrition=named.labelNutrition as unknown as RemovalBaseRow['nutrition'];

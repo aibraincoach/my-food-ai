@@ -1,7 +1,7 @@
 import {readPhotoSafety,type PhotoSafety} from '@/lib/moderation/photo-safety';
 import {photoInputDigest} from '@/lib/moderation/screened-photo';
 import {recordScreenedPhotoInputs} from '@/lib/moderation/photo-screen-context';
-import {readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
+import {readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/foods/japanese-name';
 import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // Muse Spark 1.3 item naming and portions (item 9). Non-streaming
 // /v1/responses with strict JSON output against the identify schema.
