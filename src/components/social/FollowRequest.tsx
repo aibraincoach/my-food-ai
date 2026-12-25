@@ -10,19 +10,24 @@ import {FollowTime} from './FollowTime';
 import {formatDate} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
 import {declinedNow} from '@/lib/social/declined-now';
+import {fetchAs} from '@/lib/auth/fetch-as';
 import {delayAction} from '@/lib/posts/delayed-action';
 import {isApproveAnswer} from '@/lib/social/visibility';
 import {approvedOutcome,followOffer,type FollowNews,type FollowOutcome} from '@/lib/social/follow-news';
 
 export const followPrimary='flex h-12 items-center justify-center gap-2 rounded-[24px] bg-text px-3 text-[15px] font-semibold text-surface disabled:opacity-45',followSecondary='flex h-12 items-center justify-center rounded-[24px] border border-line bg-white px-3 text-[15px] font-semibold text-text disabled:opacity-45';
-export async function sendFollow(body:{action:string;handle:string;follow_back?:string|null},keepalive=false):Promise<unknown>{
- const response=await fetch('/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive});
+/** `viewer` is the person the page was drawn for: if someone else has signed in since, nothing is written. 'gone': there was nothing left to answer. */
+export async function sendFollow(viewer:string,body:{action:string;handle:string;follow_back?:string|null},keepalive=false):Promise<unknown>{
+ const response=await fetchAs(viewer,'/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive});
+ if(response.status===404)return 'gone';
  if(!response.ok)throw Error('Follow failed');
  return (await response.json()).result;
 }
 
+/** Only one decline can be undone at a time: the next one, or leaving the page, sends the one before. */
+let undoable:ReturnType<typeof delayAction>|null=null;
 /** A waiting follow request (Round 111): the large card on Home, or a row in Notifications. Answers stay on screen until the page is left. */
-export default function FollowRequest({request,large=false,onAnswered}:{request:FollowNews;large?:boolean;onAnswered?:()=>void}){
+export default function FollowRequest({request,viewer,large=false,onAnswered}:{request:FollowNews;viewer:string;large?:boolean;onAnswered?:()=>void}){
  const t=useTranslations('follow'),locale=useLocale() as Locale,router=useRouter(),explains=useId();
  const ready=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
  const {handle}=request,profile='/people/'+encodeURIComponent(handle),name='@'+handle;
@@ -31,27 +36,29 @@ export default function FollowRequest({request,large=false,onAnswered}:{request:
  const busy=useRef(false),declining=useRef<ReturnType<typeof delayAction>|null>(null),result=useRef<HTMLParagraphElement>(null);
  // The button that was pressed is gone, so the result takes the focus.
  useEffect(()=>{if(done)result.current?.focus({preventScroll:true});},[done]);
- // Someone who asks again later counts again.
- useEffect(()=>()=>{if(!declining.current)declinedNow.remove(handle);},[handle]);
+ // Leaving the page takes the Undo away, so the decline is sent then.
+ useEffect(()=>()=>declining.current?.flush(),[]);
  const approve=async()=>{
   if(busy.current)return;busy.current=true;setPhase('sending');
-  try{const answer=await sendFollow({action:'approve',handle,follow_back:back&&offer!=='none'?offer:null});if(!isApproveAnswer(answer))throw Error('Unknown answer');setDone(approvedOutcome(answer,offer));setPhase('ask');onAnswered?.();router.refresh();}
+  try{const answer=await sendFollow(viewer,{action:'approve',handle,follow_back:back&&offer!=='none'?offer:null});if(!isApproveAnswer(answer))throw Error('Unknown answer');setDone(approvedOutcome(answer,offer));setPhase('ask');onAnswered?.();router.refresh();}
   catch{setPhase('failed');}finally{busy.current=false;}
  };
  const decline=()=>{
-  if(busy.current)return;busy.current=true;setDone({now:'declined',offer:'none'});setToast('undo');declinedNow.add(handle);onAnswered?.();
-  declining.current=delayAction(5000,async keepalive=>{
-   declining.current=null;setToast(null);busy.current=false;
-   try{await sendFollow({action:'decline',handle},Boolean(keepalive));router.refresh();}catch{declinedNow.remove(handle);setDone(null);setPhase('kept');}
+  if(busy.current)return;busy.current=true;setDone({now:'declined',offer:'none'});setToast('undo');declinedNow.add(viewer,handle);onAnswered?.();
+  undoable?.flush();
+  const mine=delayAction(5000,async keepalive=>{
+   declining.current=null;if(undoable===mine)undoable=null;setToast(null);busy.current=false;
+   try{if(await sendFollow(viewer,{action:'decline',handle},Boolean(keepalive))==='gone')setDone({now:'gone',offer:'none'});router.refresh();}catch{declinedNow.remove(viewer,handle);setDone(null);setPhase('kept');}
   },{flushOnHidden:true});
+  declining.current=undoable=mine;
  };
  const followBack=async()=>{
   if(busy.current)return;busy.current=true;setLater('busy');
-  try{setDone(await sendFollow({action:'follow_back',handle})==='accepted'?{now:'mutual',offer:'none'}:{now:'only',offer:'request'});setLater('idle');router.refresh();}
+  try{setDone(await sendFollow(viewer,{action:'follow_back',handle})==='accepted'?{now:'mutual',offer:'none'}:{now:'only',offer:'request'});setLater('idle');router.refresh();}
   catch{setLater('failed');}finally{busy.current=false;}
  };
  // Once the decline is sent, nothing can bring the request back, so it is never shown as restored.
- const restore=()=>{if(!declining.current)return;declining.current.undo();declining.current=null;busy.current=false;declinedNow.remove(handle);setDone(null);setPhase('ask');setToast('restored');};
+ const restore=()=>{if(!declining.current)return;declining.current.undo();declining.current=undoable=null;busy.current=false;declinedNow.remove(viewer,handle);setDone(null);setPhase('ask');setToast('restored');};
  const undoToast=toast&&<UndoToast key={toast} placement="follow" text={t(toast==='undo'?'declinedName':'restored',{handle})} ms={toast==='undo'?5000:3000} onUndo={toast==='undo'?restore:undefined}/>;
  const frame=(content:ReactNode,label:string)=><section aria-label={label} data-follow-request={done?.now??phase} className={large?'flex flex-col gap-3 rounded-[20px] bg-white p-4 shadow-[0_0_0_1px_#E3E0DA,0_6px_20px_rgba(26,25,23,.08)]':'flex flex-col gap-2.5 rounded-[16px] p-3.5 '+(done?'':'bg-[#F3F1EC]')}>{content}{undoToast}</section>;
 

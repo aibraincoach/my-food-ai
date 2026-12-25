@@ -215,6 +215,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
    if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
+   if(name==='@/lib/auth/fetch-as')return{fetchAs:(_person,...request)=>send(...request)};if(name==='@/lib/auth/use-drawn-for')return{useDrawnFor:()=>({current:'viewer'})};
    if(name==='@/lib/social/follow-name')return require('../src/lib/social/follow-name.ts');
    if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
@@ -225,8 +226,9 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='./ExampleMark')return{default:'ExampleMark'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
+  const send=async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});};
   const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,queueMicrotask,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
+  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,queueMicrotask,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:send});
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};

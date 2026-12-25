@@ -172,13 +172,13 @@ async function HomeRequest(){
  const result=await homeConnections(),waits=(result?.data??[]).some((row:{direction:string;status:string})=>row.direction==='incoming'&&row.status==='pending');
  const news=waits?await readFollowNews(db).catch(()=>null):null;
  // Always the same element: an answered card stays on screen after the refresh that empties this list.
- return <HomeFollowRequest requests={(news??[]).filter(row=>row.kind==='asked')}/>;
+ return <HomeFollowRequest key={user.id} viewer={user.id} requests={(news??[]).filter(row=>row.kind==='asked')}/>;
 }
 async function HomeBell(){
  await connection();const{user}=await homeReader();if(!user)return null;
  const result=await homeConnections();
  if(!result||result.error){const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
- return <NotificationBell waiting={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').map((r:{handle:string})=>r.handle)}/>;
+ return <NotificationBell viewer={user.id} waiting={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').map((r:{handle:string})=>r.handle)}/>;
 }
 // The choice and Following body share this one request-scoped projection.
 const homeFollowingRead=cache(async()=>{

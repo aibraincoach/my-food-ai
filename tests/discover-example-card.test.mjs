@@ -59,6 +59,7 @@ function fixture(example,{rejectFollow=false,locale,handles=['fixture'],state='n
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/nutrition/totals':{sumNutrition:()=>null,formatTotalEnergy:()=>420},
     '@/lib/social/follow-name':followNames,
+    '@/lib/auth/fetch-as':{fetchAs:(_person,...request)=>fetch(...request)},'@/lib/auth/use-drawn-for':{useDrawnFor:()=>({current:'viewer'})},
     '@/lib/social/follow-onboarding':{followResult:value=>value},
     './MealReactions':{default:'meal-reactions'},
   };
