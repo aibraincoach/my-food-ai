@@ -31,7 +31,7 @@ function ownerAuthDb({row,role='owner',roleError=null,profilePresent=true,limit=
   stats:()=>({hits,lookups})
  };
 }
-const ownerRow={id:'token-id',user_id:'owner-id',revoked_at:null,mode:'read_only',access_kind:'owner',expires_at:null};
+const ownerRow={id:'token-id',user_id:'owner-id',revoked_at:null,mode:'read_only',access_kind:'owner',expires_at:new Date(Date.now()+86_400_000).toISOString()};
 function mockDb(handlers={}){
  const calls=[];
  return {calls,rpc:async(name,args)=>{
@@ -62,16 +62,15 @@ test('owner authentication refuses missing, person, read-write, revoked, role-re
  await assert.rejects(()=>tokens.authenticateOwnerBearer(request(),1,ownerAuthDb({row:ownerRow})),e=>e.status===401);
  for(const credential of[tokens.randomToken('read_only'),tokens.randomToken('read_write')]){
   await assert.rejects(()=>tokens.authenticateOwnerBearer(request(credential),1,ownerAuthDb({row:ownerRow})),e=>e.status===401);
-  await assert.rejects(()=>tokens.authenticateOwnerKey(credential,1,ownerAuthDb({row:ownerRow})),e=>e.status===401);
   await assert.rejects(()=>tokens.authenticateBearer(request(credential.replace(/^mfa_live_/,'mfa_own_')),1,ownerAuthDb({row:ownerRow})),e=>e.status===401);
  }
  await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:{...ownerRow,revoked_at:now}})),e=>e.status===401);
- await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:{...ownerRow,access_kind:'token'}})),e=>e.status===401);
- await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'user'})),e=>e.status===401);
- await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'admin'})),e=>e.status===401);
- await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,profilePresent:false})),e=>e.status===401);
- await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,roleError:Error('down')})),e=>e.status===503);
- assert.deepEqual(await tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'owner'})),{userId:'owner-id',tokenId:'token-id',mode:'read_only'});
+ await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:{...ownerRow,access_kind:'token',expires_at:null}})),e=>e.status===401);
+ await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:ownerRow,role:'user'})),e=>e.status===401);
+ await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:ownerRow,role:'admin'})),e=>e.status===401);
+ await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:ownerRow,profilePresent:false})),e=>e.status===401);
+ await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:ownerRow,roleError:Error('down')})),e=>e.status===503);
+ assert.deepEqual(await tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:ownerRow,role:'owner'})),{userId:'owner-id',tokenId:'token-id',mode:'read_only'});
  // An owner token never works on the person's /mcp bearer path, and a person's key never works on the owner path.
  const before=ownerAuthDb({row:ownerRow});
  await assert.rejects(()=>tokens.authenticateBearer(request(token),1,before),e=>e.status===401);
@@ -79,9 +78,8 @@ test('owner authentication refuses missing, person, read-write, revoked, role-re
  await assert.rejects(()=>tokens.authenticateAddressKey(token,1,before),e=>e.status===401);
  assert.deepEqual(before.stats().lookups,[]);
 });
-test('owner MCP route and address route refuse a person token and missing auth without reading',async()=>{
+test('owner MCP route refuses a person token and missing auth without reading',async()=>{
  const ownerRoute=await import('../src/app/mcp/owner/route.ts');
- const addressRoute=await import('../src/app/mcp/owner/k/[key]/route.ts');
  const mcpRoute=await import('../src/app/mcp/route.ts');
  const body=JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'});
  const person=tokens.randomToken('read_only'),live=tokens.randomToken('read_write');
@@ -89,18 +87,31 @@ test('owner MCP route and address route refuse a person token and missing auth w
  assert.equal((await ownerRoute.POST(requestPost('https://local/mcp/owner'))).status,401);
  assert.equal((await ownerRoute.POST(requestPost('https://local/mcp/owner',{Authorization:'Bearer '+person}))).status,401);
  assert.equal((await ownerRoute.POST(requestPost('https://local/mcp/owner',{Authorization:'Bearer '+live}))).status,401);
- for(const key of[person,live,tokens.randomToken('read_only','owner').replace(/^mfa_own_/,'mfa_own_')+'x']){
-  const response=await addressRoute.POST(requestPost('https://local/mcp/owner/k/'+key),{params:Promise.resolve({key})});
-  assert.equal(response.status,401,key.slice(0,10));
-  assert.equal(response.headers.get('cache-control'),'no-store');
- }
  const owner=ownerToken();
  assert.equal((await mcpRoute.POST(requestPost('https://local/mcp',{Authorization:'Bearer '+owner}))).status,401);
- assert.equal((await addressRoute.POST(requestPost('https://local/mcp/owner/k/'+person),{params:Promise.resolve({key:person})})).status,401);
+});
+test('#1898 an owner key works for 30 days and then answers 401; one without an end date never works',async()=>{
+ const token=ownerToken(),at=days=>ownerAuthDb({row:{...ownerRow,expires_at:new Date(Date.now()+days*86_400_000).toISOString()}});
+ assert.equal((await tokens.authenticateOwnerBearer(request(token),1,at(1))).tokenId,'token-id');
+ const ended=at(-1);await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ended),e=>e.status===401);assert.equal(ended.stats().hits,0);
+ for(const expires_at of[null,'not a date']){const db=ownerAuthDb({row:{...ownerRow,expires_at}});await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,db),e=>e.status===503);assert.equal(db.stats().hits,0);}
+ const made=expires_at=>({from:()=>{const chain={insert:()=>chain,select:()=>chain,single:async()=>({data:{id:uuid,name:'Agent',expires_at},error:null})};return chain;}});
+ await assert.rejects(()=>tokens.createToken('owner-id','Agent',made(null),'read_only','owner'),e=>e.status===503);
+ assert.equal((await tokens.createToken('owner-id','Agent',made(now),'read_only','owner')).expires_at,now);
+});
+test('#1958 no address holds an owner key, and no refusal repeats it',async()=>{
+ assert.equal(fs.existsSync('src/app/mcp/owner/k'),false);
+ for(const file of fs.readdirSync('src',{recursive:true}))if(/\.tsx?$/.test(file))assert.doesNotMatch(fs.readFileSync('src/'+file,'utf8'),/mcp\/owner\/k|ownerConnectionAddress/,file);
+ const token=ownerToken();
+ // A person's address route refuses the owner's key without looking it up.
+ const route=await import('../src/app/mcp/k/[key]/route.ts');
+ const refused=await route.POST(new Request('https://local/mcp/k/'+token,{method:'POST',body:'{}'}),{params:Promise.resolve({key:token})});
+ assert.equal(refused.status,401);assert.equal((await refused.text()).includes(token),false);assert.equal([...refused.headers.values()].join(' ').includes(token),false);
+ for(const text of['GET /mcp/owner/k/'+token+' failed','Authorization: Bearer '+token])assert.equal(tokens.redactAgentSecrets(text).includes(token),false);
 });
 test('the 61st owner call in a minute is refused with 429',async()=>{
  const token=ownerToken(),db=ownerAuthDb({row:ownerRow,role:'owner'});
- for(let i=0;i<60;i++)assert.equal((await tokens.authenticateOwnerKey(token,1,db)).tokenId,'token-id');
+ for(let i=0;i<60;i++)assert.equal((await tokens.authenticateOwnerBearer(request(token),1,db)).tokenId,'token-id');
  await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,db),e=>e.status===429&&e.message_code==='route_802600d12446');
  assert.equal(db.stats().hits,61);
 });
