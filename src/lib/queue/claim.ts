@@ -1,4 +1,4 @@
-import { ioError } from "@/lib/worker/errors";
+import { ioError, isRetriable } from "@/lib/worker/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface JobRow {
@@ -28,10 +28,15 @@ export async function claimJob(admin: SupabaseClient): Promise<JobRow | null> {
   return data as JobRow;
 }
 
-export async function finishJob(admin: SupabaseClient, id: string, superseded = false, traceFailure: string | null = null): Promise<void> {
-  const { error, status } = await admin
-    .from("jobs")
-    .update({ status: "finished", finished_at: new Date().toISOString(), error: superseded ? "Superseded by newer meal work" : traceFailure })
-    .eq("id", id);
-  if (error) throw ioError(`finish_job failed: ${error.message}`, error, status);
+const FINISH_RETRY_MS = 1_000;
+/** Ends this attempt of the job. False means a newer run has the job by now, so its result is not ours to write.
+ * The work is already saved, so a failed write is tried again instead of failing the meal. */
+export async function finishJob(admin: SupabaseClient, job: Pick<JobRow, "id" | "attempts">, superseded = false, note: string | null = null): Promise<boolean> {
+  for (let attempt = 1; ; attempt++) {
+    const { data, error, status } = await admin.rpc("finish_job", { p_job_id: job.id, p_attempt: job.attempts, p_superseded: superseded, p_note: note });
+    if (!error) return data === true;
+    const failure = ioError(`finish_job failed: ${error.message}`, error, status);
+    if (attempt === 3 || !isRetriable(failure)) throw failure;
+    await new Promise((resolve) => setTimeout(resolve, FINISH_RETRY_MS));
+  }
 }

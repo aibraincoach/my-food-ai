@@ -28,12 +28,12 @@ for(const [message,superseded] of [['Not-eaten job no longer owns this meal',tru
  test('worker calls stale operation once and '+(superseded?'finishes superseded work':'records a visible failure'),async()=>{
   let calls=0;const rpc=[],updates=[];
   const job={id:'old-job',kind:'remainder',post_id:'meal',attempts:1};
-  const admin={rpc:(name,args)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};rpc.push({name,args});return name==='claim_owned_job'?{data:job,error:null}:{error:null};},from:table=>({update:values=>({eq:async(key,id)=>{updates.push({table,values,key,id});return{error:null};}})})};
+  const admin={rpc:(name,args)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};rpc.push({name,args});return name==='claim_owned_job'?{data:job,error:null}:{data:true,error:null};},from:table=>({update:values=>({eq:async(key,id)=>{updates.push({table,values,key,id});return{error:null};}})})};
   const handlers={remainder:async()=>{calls++;throw ioError('Persistence refused',{code:'PT409',message},409);}};
   const result=await drainOnce(admin,handlers);
   assert.equal(calls,1);assert.equal(result.failed,!superseded);assert.equal(result.processed,1);
-  if(superseded){assert.deepEqual(rpc.map(x=>x.name),['claim_owned_job']);assert.equal(updates.length,1);assert.equal(updates[0].values.status,'finished');assert.match(updates[0].values.error,/Superseded/);}
-  else{assert.equal(updates.length,0);assert.deepEqual(rpc.map(x=>x.name),['claim_owned_job','fail_job']);assert.equal(rpc[1].args.p_retriable,false);}
+  if(superseded){assert.deepEqual(rpc.map(x=>x.name),['claim_owned_job','finish_job']);assert.deepEqual(rpc[1].args,{p_job_id:'old-job',p_attempt:1,p_superseded:true,p_note:null});assert.equal(updates.length,0);}
+  else{assert.equal(updates.length,0);assert.deepEqual(rpc.map(x=>x.name),['claim_owned_job','fail_job']);assert.equal(rpc[1].args.p_retriable,false);assert.equal(rpc[1].args.p_attempt,1);}
  });
 }
 

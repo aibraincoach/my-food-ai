@@ -11,6 +11,8 @@ test('live renewal extends the lease past its original expiry and rejects wrong/
  lock table public.worker_lease in exclusive mode;
  insert into public.worker_lease(id,holder,expires_at) values(1,'run7-renew-fixture',clock_timestamp()+interval '2 seconds')
  on conflict(id) do update set holder=excluded.holder,expires_at=excluded.expires_at;
+ insert into public.worker_lease(id,holder,expires_at) values(2,'second-worker',clock_timestamp()+interval '1 minute')
+ on conflict(id) do update set holder=excluded.holder,expires_at=excluded.expires_at;
  do $test$ begin
   if public.renew_worker_lease('other-holder',10) then raise exception 'Other holder renewed';end if;
   if not public.renew_worker_lease('run7-renew-fixture',10) then raise exception 'Renewal failed';end if;
