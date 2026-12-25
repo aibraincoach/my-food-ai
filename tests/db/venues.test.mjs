@@ -19,7 +19,7 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
   set local lock_timeout='5s';set local statement_timeout='20s';
   do $test$ declare
     u1 uuid:=gen_random_uuid(); u2 uuid:=gen_random_uuid();
-    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); p5 uuid:=gen_random_uuid(); p6 uuid:=gen_random_uuid();
+    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); p5 uuid:=gen_random_uuid(); p6 uuid:=gen_random_uuid(); p7 uuid:=gen_random_uuid();
     lat double precision:=35.6595; lng double precision:=139.7005;
     mlat double precision; mlng double precision; macc real;
     area text; moved int; n int; m jsonb; row public.post_locations; mv record; vname text; vdist real; vcount int;
@@ -77,6 +77,15 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    perform public.unlink_meal_venue(p1);
    select * into row from public.post_locations where post_id=p1;
    if row.lat<>mlat or row.lng<>mlng or row.accuracy_m is distinct from macc then raise exception 'idempotent unlink deleted meal coordinates: % % %',row.lat,row.lng,row.accuracy_m; end if;
+   perform public.unlink_meal_venue(p1);
+   select * into row from public.post_locations where post_id=p1;
+   if row.lat<>mlat or row.lng<>mlng then raise exception 'third unlink changed coords: % %',row.lat,row.lng; end if;
+   -- Meal GPS with no venue: unlink is a no-op.
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values(p7,u1,'gps only','2026-12-24T12:00:00Z','ready','everyone',true);
+   insert into public.post_locations(post_id,lat,lng,accuracy_m) values(p7,mlat+0.001,mlng+0.001,8);
+   perform public.unlink_meal_venue(p7);
+   select * into row from public.post_locations where post_id=p7;
+   if row.lat<>(mlat+0.001) or row.lng<>(mlng+0.001) or row.accuracy_m is distinct from 8 then raise exception 'unlink without venue changed row: % %',row.lat,row.lng; end if;
    -- Venue A then venue B: remove still restores the original meal position.
    perform public.move_meal_to_venue(p1,'gers-spillstone');
    perform public.move_meal_to_venue(p1,'gers-bannock');

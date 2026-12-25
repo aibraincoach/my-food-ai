@@ -48,7 +48,8 @@ begin
   select l.lat, l.lng, l.accuracy_m, l.place_id, l.owner_lat, l.owner_lng, l.owner_accuracy_m
     into prev
     from public.post_locations l
-    where l.post_id = p_post;
+    where l.post_id = p_post
+    for update;
 
   from_lat := coalesce(p_from_lat, prev.lat);
   from_lng := coalesce(p_from_lng, prev.lng);
