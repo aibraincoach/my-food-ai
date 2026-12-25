@@ -56,9 +56,9 @@ globalThis.fetch=async(input,init={})=>{
 };
 const proof={mode,post,liveMatcher:live,usdaScripted:true,started:new Date().toISOString(),calls,pass:false};
 try{
- const module=mode==='base'?process.env.HOT_POT_BASE_MODULE:'../../src/lib/worker/jobs/recompute.ts';
- if(mode==='base'&&(!module||!module.startsWith('/tmp/')))throw Error('Explicit local base worktree required');
- const {default:recompute}=await import(module),{traceContext}=await import('../../src/lib/trace/context.ts');
+ const recomputeModule=mode==='base'?process.env.HOT_POT_BASE_MODULE:'../../src/lib/worker/jobs/recompute.ts';
+ if(mode==='base'&&(!recomputeModule||!recomputeModule.startsWith('/tmp/')))throw Error('Explicit local base worktree required');
+ const {default:recompute}=await import(recomputeModule),{traceContext}=await import('../../src/lib/trace/context.ts');
  const start=performance.now();await traceContext.run({postId:post,deadlineAt:Date.now()+180000},()=>recompute(admin,job));proof.wallMs=Math.round(performance.now()-start);
  const current=JSON.parse(sql("select json_agg(json_build_object('id',i.id,'name',i.name,'portion_grams',i.portion_grams,'nutrition',to_jsonb(n)))from current_post_items i join item_nutrition n on n.post_item_id=i.id where i.post_id="+quote(post)));
  await fs.writeFile(out+'/'+stem+'-after.json',JSON.stringify(current,null,2),{mode:0o600});
