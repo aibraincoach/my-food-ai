@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import type { BarcodeNutrition, ResolvedProduct } from "@/lib/fdc/barcode-product";
 const fields:[keyof BarcodeNutrition,'caloriesField'|'proteinField'|'carbsField'|'fatField'|'fibreField'|'sugarField'|'sodiumField',string][]=[["calories",'caloriesField',"kcal"],["protein_g",'proteinField',"g"],["carbs_g",'carbsField',"g"],["fat_g",'fatField',"g"],["fibre_g",'fibreField',"g"],["sugar_g",'sugarField',"g"],["sodium_mg",'sodiumField',"mg"]];
-export default function CorrectProductSheet({product,onClose,onSaved}:{product:ResolvedProduct;onClose:()=>void;onSaved:()=>void}){
+export default function CorrectProductSheet({person:openedBy,product,onClose,onSaved}:{person?:string|null;product:ResolvedProduct;onClose:()=>void;onSaved:()=>void}){
  const apiError=useApiFailureText();
  const t=useTranslations('postMenu');
  const [name,setName]=useState(product.name);const [pack,setPack]=useState(product.packageWeight?.match(/^[\d.]+/)?.[0]??"");
  const [serving,setServing]=useState(String(product.servingSize??""));const [unit,setUnit]=useState<"g"|"ml">(product.basisUnit);
- const [nutrition,setNutrition]=useState(product.per100g);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [person]=useState(()=>storedSessionOwner());
+ const [nutrition,setNutrition]=useState(product.per100g);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [person]=useState(()=>openedBy??storedSessionOwner());
  async function save(){if(busy)return;setBusy(true);setError("");try{
   const correction={name,pack_amount:pack?Number(pack):null,pack_unit:unit,serving_amount:serving?Number(serving):null,serving_unit:unit,per_100:nutrition};
   const response=await fetchAs(person,`/api/barcode/${encodeURIComponent(product.gtin)}/correction`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(correction)});const result=await response.json();if(!response.ok)throw new DisplayError(apiError(result,"route_f050ad5fac73"));onSaved();

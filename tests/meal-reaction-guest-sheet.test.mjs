@@ -13,7 +13,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,media,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
+function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,media,fetch=()=>assert.fail('Guest engagement must never send a write'),person=()=>'a',fetchAs=(_person,...request)=>fetch(...request)}={}){
   const exports={},states=[];
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')).discover;
   let index=0;
@@ -24,7 +24,7 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,
       createContext:()=>({Provider:'like-provider'}),
       useCallback:fn=>fn,
       useSyncExternalStore:(_subscribe,getSnapshot)=>getSnapshot(),
-      useEffect(){},
+      useEffect(run,deps){const i=index++;if(!(i in states)||!deps||deps.some((value,at)=>value!==states[i][at])){states[i]=deps??[];run();}},
       useRef(current){const i=index++;return states[i]??={current};},
       useState(initial){
         const i=index++;
@@ -40,8 +40,8 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,
     '@/components/ui/Sheet':{Sheet:'sheet'},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/shared-return':{withSharedReturn},
-    '@/lib/auth/fetch-as':{fetchAs:(_person,...request)=>fetch(...request)},
-    '@/lib/auth/stored-session-owner':{storedSessionOwner:()=>'a'},
+    '@/lib/auth/fetch-as':{fetchAs},
+    '@/lib/auth/stored-session-owner':{storedSessionOwner:person},
     '@/lib/social/comment-count':{commentCountDelta:()=>0,resetCommentCountDelta:()=>{},subscribeCommentCount:()=>()=>{}},
   };
   vm.runInNewContext(source,{exports,fetch,
@@ -166,4 +166,16 @@ test('an owner sees both counts and only comments has an action',()=>{
   assert.equal(tree.filter(node=>node.type==='button').length,0);
   const comment=tree.find(node=>node.props['aria-label']==='comments:3');
   assert.equal(comment.props.href,path);
+});
+
+// #2002: a page left open belongs to the person it was drawn for.
+test('a like on a page drawn for someone else names them, is refused once, and the next tap is the new person\'s',async()=>{
+  let signedIn='A';const sent=[];
+  const render=fixture('en',undefined,{signedIn:true,person:()=>signedIn,fetchAs:async who=>{sent.push(who);return who===signedIn?{ok:true,status:200,json:async()=>({liked:true})}:{ok:false,status:403};}});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  heart();signedIn='B';
+  heart().props.onClick();await new Promise(setImmediate);
+  assert.deepEqual(sent,['A']);assert.equal(heart().props['aria-pressed'],false);assert.ok(render().some(node=>node.props.role==='alert'));
+  heart().props.onClick();await new Promise(setImmediate);
+  assert.deepEqual(sent,['A','B']);assert.equal(heart().props['aria-pressed'],true);
 });
