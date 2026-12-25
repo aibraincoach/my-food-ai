@@ -47,3 +47,17 @@ test('meal page still exposes Report a wrong number for #1926', () => {
   assert.match(overlay, /ReportWrongNumber/);
   assert.match(overlay, /canReport/);
 });
+
+test('thumbs-up path shows saved thanks and does not open the estimate sheet', () => {
+  const thumbs = readFileSync(new URL('../src/components/ThumbsFeedback.tsx', import.meta.url), 'utf8');
+  assert.match(thumbs, /if\(value==='up'\)setThanks\(true\)/);
+  assert.match(thumbs, /if\(value==='down'\)setSheetOpen\(true\)/);
+  assert.match(thumbs, /thanks&&verdict==='up'/);
+});
+
+test('failed estimate send keeps form phase and request id for retry', () => {
+  const sheet = readFileSync(new URL('../src/components/EstimateFeedbackSheet.tsx', import.meta.url), 'utf8');
+  assert.match(sheet, /phase !== 'form' && phase !== 'failed'/);
+  assert.match(sheet, /setPhase\('failed'\)/);
+  assert.match(sheet, /requestId\.current = crypto\.randomUUID\(\)/);
+});
