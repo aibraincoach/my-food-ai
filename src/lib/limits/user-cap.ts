@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type CapRoute = "label" | "transcribe" | "fdc_search" | "fdc_barcode" | "post" | "correct";
+export type CapRoute = "label" | "transcribe" | "fdc_search" | "fdc_barcode" | "post" | "correct" | "search" | "sign_upload" | "agent_connection";
 
 /** The owner chose availability when the counter itself is unavailable. */
 export async function capUser(userId: string, route: CapRoute, db = createAdminClient(), options:{anonymous?:boolean}={}): Promise<NextResponse | null> {
@@ -16,7 +16,7 @@ export async function capUser(userId: string, route: CapRoute, db = createAdminC
       if(options.anonymous)return NextResponse.json({message_code:"anonymousJoinRequired"},{status:403,headers:{"Cache-Control":"private, no-store"}});
       const now = Date.now();
       const seconds = Math.max(1, Math.ceil((Math.floor(now / 3_600_000) * 3_600_000 + 3_600_000 - now) / 1000));
-      return NextResponse.json({ message_code: "route_e4b3b1ea79cb" }, {
+      return NextResponse.json({ message_code: route === "search" ? "searchLimitReached" : "route_e4b3b1ea79cb" }, {
         status: 429,
         headers: { "Retry-After": String(seconds), "Cache-Control": "private, no-store" },
       });

@@ -10,7 +10,7 @@ for(const locale of ['en','ja'])test('actual desktop search formats new/legacy a
  new Function('require','exports',code)(name=>{
   if(name==='react')return{useState:value=>[state++===1?[post]:typeof value==='function'?value():value,()=>{}],useEffect(){},useCallback:fn=>fn,useRef:()=>({current:null})};
   if(name==='@/lib/search/client')return{readMealSearch:async()=>{throw Error('Search effect not used by presentation fixture');}};
-  if(name==='react/jsx-runtime')return jsx;if(name==='next-intl')return intl;if(name==='@/i18n/format')return format;
+  if(name==='react/jsx-runtime')return jsx;if(name==='next-intl')return intl;if(name==='@/i18n/api-error-text')return{useApiFailureText:()=>()=>''};if(name==='@/i18n/format')return format;
   if(name==='@/lib/nutrition/totals')return totals;if(name==='@/lib/nutrition/app-name')return appNames;if(name==='@/lib/intake/drink-volume')return{photoDrinkVolume};if(name==='@/lib/posts/summary-line')return{summaryLine};if(name==='@/lib/theme/tokens')return{tokens};
   if(name==='next/link'||name.startsWith('@/components/')||name.startsWith('./'))return{default:()=>null,Icon:()=>null};throw Error('Unexpected search dependency '+name);
  },out);

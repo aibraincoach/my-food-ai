@@ -29,8 +29,10 @@ export async function GET(request: Request) {
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
+    // Public address: the real error goes to the log only.
+    console.error("drain failed", e instanceof Error ? e.message : "error");
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : machineMessage("route_938bb7a3785c") },
+      { error: machineMessage("route_938bb7a3785c") },
       { status: 500 }
     );
   }

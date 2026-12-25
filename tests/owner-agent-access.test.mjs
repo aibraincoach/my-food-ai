@@ -54,6 +54,7 @@ function loadServerAction({owner=true,row={id},dbError=null,revokeResult=null}={
    revokeOwnerToken:async(dbArg,args)=>{calls.push(['revokeOwnerToken',args.userId,args.tokenId]);if(revokeResult)return revokeResult;return row&&args.tokenId===row.id&&args.userId==='owner-id'?{ok:true}:{ok:false,reason:'not_found'};},
    AgentError:class extends Error{constructor(code,status=400){super(code);this.message_code=code;this.status=status;}},
   },
+  '@/lib/limits/user-cap':{capUser:async(id,route)=>{calls.push(['cap',id,route]);return null;}},
   '@/lib/posts/items':{isUuid:v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)},
  };
  const source=ts.transpileModule(fs.readFileSync('src/app/admin/access/owner-agents-actions.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -69,9 +70,10 @@ test('owner connection actions require the owner and create only read-only owner
  const created=await allowed.exports.createOwnerAgentAction('Research agent');
  assert.equal(created.token,key);
  assert.deepEqual(allowed.calls[0],['guard']);
- assert.deepEqual(allowed.calls[1],['db']);
- assert.deepEqual(allowed.calls[2],['createToken','owner-id','Research agent',allowed.calls[2][3],'read_only','owner']);
- assert.deepEqual(allowed.calls[3],['revalidate','/admin/access']);
+ assert.deepEqual(allowed.calls[1],['cap','owner-id','agent_connection']);
+ assert.deepEqual(allowed.calls[2],['db']);
+ assert.deepEqual(allowed.calls[3],['createToken','owner-id','Research agent',allowed.calls[3][3],'read_only','owner']);
+ assert.deepEqual(allowed.calls[4],['revalidate','/admin/access']);
 });
 test('owner revoke action is scoped to the signed-in owner and owner-kind tokens',async()=>{
  const allowed=loadServerAction({owner:true,row:{id}});
