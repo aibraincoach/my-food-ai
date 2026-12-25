@@ -1,6 +1,6 @@
--- #990: remove one food of a meal that is demonstrably counted twice (the PM's ruling of 2026-11-17 19:35Z): meal
--- 1c4f16bf holds "sweetened condensed milk" beside a coffee matched to "Beverages, coffee, ready to drink, milk based,
--- sweetened" (171880), which already holds the milk and sugar. Every other current food is copied with its nutrition
+-- #990: remove one food of a meal that is demonstrably counted twice (the PM's ruling of 2026-11-17 19:35Z): e.g. a
+-- sweetened condensed milk beside a coffee matched to a milk-based sweetened beverage record that already holds milk and
+-- sugar. Every other current food is copied with its nutrition
 -- kept (each copy supersedes its original, so recompute keeps the complete row and looks nothing up), the removed food
 -- stays as a superseded row, and an operator recompute sums the meal again and rewrites its summary. The operator
 -- records the removed food, its values and the reason in a private ledger, with the meal's snapshot (08) taken first;

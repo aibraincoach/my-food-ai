@@ -2,7 +2,7 @@
 
 **Shipped and production-checked.** The eight planned feature PRs and two measured defect follow-ups merged at their exact externally cleared heads, in ascending PR number. Final production is **`6996817cec6aaf865357e9fee6550abf27cdfd0f`**, deployment **`dpl_5MSzBuvUASua8KwcQvjGEdcGJgnV`**, READY with canonical health 200 and both database/model probes healthy. Docs PR **#333 stays open for the owner**; no docs merge is authorized here.
 
-The [Part 1 report](run8-part1-report.md) preserves checks, false premises and the original merge list. [Owner exact-head review receipts](reviews/run8-watch-receipts.md), [follow-up review](reviews/run8-egress-followup-receipt.md), and [sanitized complete observations](evidence/run8-production/receipt.md) provide the source evidence. The plan’s later one-second measurement override superseded its idle-gap schedule; no fifteen-minute wait was launched.
+The [Part 1 report](run8-part1-report.md) preserves checks, false premises and the original merge list. [Owner exact-head review receipts](reviews/run8-watch-receipts.md), [follow-up review](reviews/run8-egress-followup-receipt.md), and sanitized complete observations provide the source evidence. The plan’s later one-second measurement override superseded its idle-gap schedule; no fifteen-minute wait was launched.
 
 ## Results by item
 

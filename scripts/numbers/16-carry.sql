@@ -1,5 +1,5 @@
 -- #990: add micronutrient entries that a run's new nutrition row lacks, taken from the same food's old row, so a
--- re-match that finds a fuller record loses nothing (the butter of f08e2e86 gained energy and protein but had no
+-- re-match that finds a fuller record loses nothing (example meal: butter gained energy and protein but had no
 -- iodine). Only reanalyse.mjs runs it, after its own checks: the food has the same name and weight before and after,
 -- and the entry is not water, caffeine or alcohol, which feed the day's totals. An entry for the same nutrient that
 -- the new row holds with no value is replaced; every other entry stays as it is. Nothing else in the row changes.

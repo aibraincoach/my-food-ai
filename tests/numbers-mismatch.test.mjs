@@ -90,25 +90,25 @@ test('the record check flags each known absurd match and none of the right ones'
 
 test('the detector ranks strong flags first, skips estimates and own figures, and scores labels', () => {
   const rows = [
-    { kind: 'meal', meal: 'd4971e89', item: 'aaaaaaaa', name: 'Japanese curry sauce', kcal: 822, kcal_per_100g: 274, how: 'match', category: 'fruits and fruit juices', description: 'Persimmons, japanese, dried' },
-    { kind: 'meal', meal: '20512311', item: 'bbbbbbbb', name: 'Papaya', kcal: 90, kcal_per_100g: 43, how: 'match', category: 'fruits and fruit juices', description: 'Papayas, raw' },
+    { kind: 'meal', meal: 'a0000003', item: 'aaaaaaaa', name: 'Japanese curry sauce', kcal: 822, kcal_per_100g: 274, how: 'match', category: 'fruits and fruit juices', description: 'Persimmons, japanese, dried' },
+    { kind: 'meal', meal: 'a0000004', item: 'bbbbbbbb', name: 'Papaya', kcal: 90, kcal_per_100g: 43, how: 'match', category: 'fruits and fruit juices', description: 'Papayas, raw' },
     { kind: 'meal', meal: '11111111', item: 'cccccccc', name: 'Rendang', kcal: 300, how: 'estimate', description: null },
     { kind: 'saved', meal: '22222222', item: null, name: 'Mixed green salad', kcal: 213, kcal_per_100g: 427, how: 'match', category: 'salad dressings and vegetable oils', description: 'Salad dressing, green goddess' },
   ];
   const { checked, flagged, skipped } = rank(rows);
   assert.equal(checked.length, 3); assert.deepEqual(skipped, { estimate: 1 });
-  assert.deepEqual(flagged.map(r => r.meal), ['22222222', 'd4971e89']);
-  const s = score(flagged, checked, [{ meal: 'd4971e89', name: 'Japanese curry sauce', label: 'absurd' }, { meal: '20512311', name: 'papaya', label: 'right' }]);
+  assert.deepEqual(flagged.map(r => r.meal), ['22222222', 'a0000003']);
+  const s = score(flagged, checked, [{ meal: 'a0000003', name: 'Japanese curry sauce', label: 'absurd' }, { meal: 'a0000004', name: 'papaya', label: 'right' }]);
   assert.equal(s.precision, 1); assert.equal(s.recall, 1); assert.deepEqual(s.false_flags, []);
 });
 
 test('a recheck reads only strong meal flags, and keeps a meal whose new record passes', () => {
   const file = [
-    JSON.stringify({ kind: 'meal', meal: 'd4971e89', item: 'aaaaaaaa', name: 'Japanese curry sauce', strong: ['kind'] }),
+    JSON.stringify({ kind: 'meal', meal: 'a0000003', item: 'aaaaaaaa', name: 'Japanese curry sauce', strong: ['kind'] }),
     JSON.stringify({ kind: 'meal', meal: '33333333', item: 'dddddddd', name: 'Chicken and rice', strong: [], weak: ['part', 'density'] }),
     JSON.stringify({ kind: 'saved', meal: '22222222', item: null, name: 'Mixed green salad', strong: ['kind'] }),
   ].join('\n');
-  assert.deepEqual([...parseFoodsFile(file)], [['d4971e89', [{ item: 'aaaaaaaa', name: 'Japanese curry sauce' }]]]);
+  assert.deepEqual([...parseFoodsFile(file)], [['a0000003', [{ item: 'aaaaaaaa', name: 'Japanese curry sauce' }]]]);
   assert.throws(() => parseFoodsFile(JSON.stringify({ kind: 'saved', meal: '22222222', strong: ['kind'] })), UsageError);
   const before = { items: [{ name: 'Tonkatsu', superseded_at: null }, { name: 'Japanese curry sauce', superseded_at: null }] };
   const fixed = recheckOutcome(['food 2: nutrient 1092', 'food 1: nutrient 1092'], before, ['Japanese curry sauce'],

@@ -2,9 +2,9 @@
 
 ## Fleet14 first-frame work — November 4, 2026
 
-Fleet14 adds remembered post frames and preserves desktop modal navigation. Six later native Chrome151 CPU4×/Fast3G photo-entry trials on a24587a rendered frames23.3–45.4ms with zero photo-top shift; full items rendered1162.3–2443.4ms, including two above2seconds. These observations do not explain the owner’s14second phone report or establish all other entry paths. [After receipt](evidence/run14/native-cpu-summary.json), [current scope and remaining gaps](run14-report.md).
+Fleet14 adds remembered post frames and preserves desktop modal navigation. Six later native Chrome151 CPU4×/Fast3G photo-entry trials on a24587a rendered frames23.3–45.4ms with zero photo-top shift; full items rendered1162.3–2443.4ms, including two above2seconds. These observations do not explain the owner’s14second phone report or establish all other entry paths. After receipt, [current scope and remaining gaps](run14-report.md).
 
-Measured 2026-11-04 UTC against current main and production `ca07be7014431d492039dafdda80186a2c697fb7`; [deployment receipt](evidence/run11-detail-audit/production-head.json). The older read-only audit was at `618cf7e8bbadf4e020b9590eeb66e6368591f8db` (#460), before #462 and Fleet11. All source findings below were checked again on current main. **No product fix, deployment, data fixture, or backlog-status closure was made for this audit.**
+Measured 2026-11-04 UTC against current main and production `ca07be7014431d492039dafdda80186a2c697fb7`; deployment receipt. The older read-only audit was at `618cf7e8bbadf4e020b9590eeb66e6368591f8db` (#460), before #462 and Fleet11. All source findings below were checked again on current main. **No product fix, deployment, data fixture, or backlog-status closure was made for this audit.**
 
 ## Owner report and limits
 
@@ -24,7 +24,7 @@ The same existing photo meal was opened by a real touch tap; no new meal/model c
 | Repeat in same browser context |Same synthetic throttle, HTTP cache retained |4.2ms |0.938s |1.915s |0.977s |
 | Focused follow-up |Unthrottled network/CPU |10.0ms |0.931s |1.193s |0.262s |
 
-[Four initial traces](evidence/run11-detail-audit/browser.json), [focused trace](evidence/run11-detail-audit/focused-browser.json), and screenshots in the same directory. The first unthrottled open being slower than throttled later opens is real; warm caches/service/module state differ. It does not show that throttling improves performance. No median/p95 is inferred from five opens.
+Four initial traces, focused trace, and screenshots in the same directory. The first unthrottled open being slower than throttled later opens is real; warm caches/service/module state differ. It does not show that throttling improves performance. No median/p95 is inferred from five opens.
 
 ### Suspect1: no loading screen — confirmed, with a distinction
 
@@ -47,7 +47,7 @@ Three **read-only instrumented replays from OCI of the exact current helper func
 |1 |82.5ms |837.0ms |1,069.1ms |1,152ms |24 |
 |2 |48.9ms |756.2ms |917.9ms |967ms |24 |
 
-[Per-request starts, headers, body completion, query shapes and branch labels](evidence/run11-detail-audit/read-replay.json). These are not spans captured inside the actual Vercel render and must not be presented as such. The branches run concurrently: **do not add their durations** or claim deleting duplication saves their sum.
+Per-request starts, headers, body completion, query shapes and branch labels. These are not spans captured inside the actual Vercel render and must not be presented as such. The branches run concurrently: **do not add their durations** or claim deleting duplication saves their sum.
 
 The warm replay has11detail requests,12card requests and1auth request. Eight request signatures repeat exactly: main current-item read, item nutrition, four day-hydration reads, its day-item read, and the two revision checks. Some other post/media reads overlap in purpose but request different fields. Both hydration branches fetch the selected day’s other meal items as well. The trace therefore confirms redundant work and serial dependency chains, not a measured14-second database stall. First replay has one additional signed card-URL request.
 
@@ -55,7 +55,7 @@ An additional source-correlated observation: browser windows contained5–19 Ser
 
 ### Suspect3: original fetched after small copy — confirmed in the controlled browser
 
-The feed image was already decoded at503×512 through `/api/media/feed/.../v1.webp`. Detail then used a different signed Storage URL for the960×977 original `0.jpg`. Object metadata reports142,087B; CDP records roughly142.8KB including transfer overhead, plus about14KB for a mask. [Object-size sample](evidence/run11-detail-audit/photo-sizes.json). This was a full original, not reuse of the displayed feed representation.
+The feed image was already decoded at503×512 through `/api/media/feed/.../v1.webp`. Detail then used a different signed Storage URL for the960×977 original `0.jpg`. Object metadata reports142,087B; CDP records roughly142.8KB including transfer overhead, plus about14KB for a mask. Object-size sample. This was a full original, not reuse of the displayed feed representation.
 
 On the synthetic throttle, original-image requests took approximately0.89–1.48s from request start to completion; they began only after the detail response could expose their URL. The repeat in the same context also transferred the original with `fromDiskCache=false`. Signed URLs can differ on later renders. This is a browser-HTTP-cache observation with service workers blocked; the app service worker has its own owner-bound media cache, so it does **not** establish that every installed-PWA reopen downloads the original again.
 

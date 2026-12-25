@@ -15,28 +15,28 @@ const snapshot = (id, status = 'ready', extra = {}) => ({ post: { id, status, an
   comments: [{ id: 'cccccccc-0000-4000-8000-000000000001', author: 'user', body: 'mine' }, { id: 'cccccccc-0000-4000-8000-000000000002', author: 'model', body: 'Consumed: 50 kcal' }, { id: 'cccccccc-0000-4000-8000-000000000003', author: 'model', body: 'later' }], ...extra });
 
 test('run arguments are parsed with their defaults and limits', () => {
-  assert.deepEqual(parseArgs(['run', '--mode=rematch', '--meals=1E5F8815, 8e7033dd', '--ledger=/private/l']),
-    { command: 'run', mode: 'rematch', meals: ['1e5f8815', '8e7033dd'], ledger: '/private/l', dryRun: false, waitSeconds: 300, maxMeals: 10, maxMinutes: 45 });
-  const fromFile = parseArgs(['run', '--mode=reanalyse', '--meals-file=list', '--ledger=/l', '--max-meals=3', '--max-minutes=5', '--wait-seconds=600', '--dry-run'], (file) => { assert.equal(file, 'list'); return '# first\n1e5f8815\n\n 8e7033dd \n'; });
-  assert.deepEqual(fromFile, { command: 'run', mode: 'reanalyse', meals: ['1e5f8815', '8e7033dd'], ledger: '/l', dryRun: true, waitSeconds: 600, maxMeals: 3, maxMinutes: 5 });
-  assert.deepEqual(parseMealsFile('1e5f8815\n# no\n'), ['1e5f8815']);
+  assert.deepEqual(parseArgs(['run', '--mode=rematch', '--meals=A0000001, a0000002', '--ledger=/private/l']),
+    { command: 'run', mode: 'rematch', meals: ['a0000001', 'a0000002'], ledger: '/private/l', dryRun: false, waitSeconds: 300, maxMeals: 10, maxMinutes: 45 });
+  const fromFile = parseArgs(['run', '--mode=reanalyse', '--meals-file=list', '--ledger=/l', '--max-meals=3', '--max-minutes=5', '--wait-seconds=600', '--dry-run'], (file) => { assert.equal(file, 'list'); return '# first\na0000001\n\n a0000002 \n'; });
+  assert.deepEqual(fromFile, { command: 'run', mode: 'reanalyse', meals: ['a0000001', 'a0000002'], ledger: '/l', dryRun: true, waitSeconds: 600, maxMeals: 3, maxMinutes: 5 });
+  assert.deepEqual(parseMealsFile('a0000001\n# no\n'), ['a0000001']);
   assert.deepEqual(parseArgs(['--help']), { command: 'help' });
 });
 
 test('wrong run arguments are refused as usage errors', () => {
   const bad = [
-    [], ['again'], ['run', '--mode=rematch', '--meals=1e5f8815'], ['run', '--meals=1e5f8815', '--ledger=/l'], ['run', '--mode=both', '--meals=1e5f8815', '--ledger=/l'],
-    ['run', '--mode=rematch', '--ledger=/l'], ['run', '--mode=rematch', '--meals=1e5f8815', '--meals-file=x', '--ledger=/l'],
-    ['run', '--mode=rematch', '--meals=1e5f881', '--ledger=/l'], ['run', '--mode=rematch', '--meals=1e5f8815-a836-4c46-a933-d903fe443122', '--ledger=/l'],
-    ['run', '--mode=rematch', '--meals=1e5f8815,1e5f8815', '--ledger=/l'], ['run', '--mode=rematch', '--meals=', '--ledger=/l'],
-    ['run', '--mode=rematch', '--meals=1e5f8815', '--ledger=/l', '--wait-seconds=601'], ['run', '--mode=rematch', '--meals=1e5f8815', '--ledger=/l', '--max-meals=0'],
-    ['run', '--mode=rematch', '--meals=1e5f8815', '--ledger=/l', '--max-minutes=1.5'], ['run', '--mode=rematch', '--meals=1e5f8815', '--ledger=/l', '--force'],
-    ['run', '--mode=rematch', '--meals=1e5f8815', '--ledger=/l', '--meal=1e5f8815'], ['restore', '--ledger=/l'], ['restore', '--meal=1e5f8815'],
-    ['restore', '--meal=1e5f8815,8e7033dd', '--ledger=/l'], ['restore', '--meal=1e5f8815', '--ledger=/l', '--mode=rematch'], ['restore', '--meal=1e5f8815', '--ledger=/l', '--snapshot=middle'],
+    [], ['again'], ['run', '--mode=rematch', '--meals=a0000001'], ['run', '--meals=a0000001', '--ledger=/l'], ['run', '--mode=both', '--meals=a0000001', '--ledger=/l'],
+    ['run', '--mode=rematch', '--ledger=/l'], ['run', '--mode=rematch', '--meals=a0000001', '--meals-file=x', '--ledger=/l'],
+    ['run', '--mode=rematch', '--meals=1e5f881', '--ledger=/l'], ['run', '--mode=rematch', '--meals=a0000001-a836-4c46-a933-d903fe443122', '--ledger=/l'],
+    ['run', '--mode=rematch', '--meals=a0000001,a0000001', '--ledger=/l'], ['run', '--mode=rematch', '--meals=', '--ledger=/l'],
+    ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--wait-seconds=601'], ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--max-meals=0'],
+    ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--max-minutes=1.5'], ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--force'],
+    ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--meal=a0000001'], ['restore', '--ledger=/l'], ['restore', '--meal=a0000001'],
+    ['restore', '--meal=a0000001,a0000002', '--ledger=/l'], ['restore', '--meal=a0000001', '--ledger=/l', '--mode=rematch'], ['restore', '--meal=a0000001', '--ledger=/l', '--snapshot=middle'],
   ];
-  for (const argv of bad) assert.throws(() => parseArgs(argv, () => '1e5f8815'), UsageError, argv.join(' '));
+  for (const argv of bad) assert.throws(() => parseArgs(argv, () => 'a0000001'), UsageError, argv.join(' '));
   assert.throws(() => parseArgs(['run', '--mode=rematch', '--meals-file=x', '--ledger=/l'], () => { throw Error('missing'); }), UsageError);
-  assert.deepEqual(parseArgs(['restore', '--meal=1e5f8815', '--ledger=/l']), { command: 'restore', meal: '1e5f8815', ledger: '/l', snapshot: 'last', waitSeconds: 300 });
+  assert.deepEqual(parseArgs(['restore', '--meal=a0000001', '--ledger=/l']), { command: 'restore', meal: 'a0000001', ledger: '/l', snapshot: 'last', waitSeconds: 300 });
 });
 
 test('a ledger directory inside the repository is refused', () => {
@@ -113,11 +113,11 @@ test('the command line answers --help and refuses bad usage without a database',
   const help = run('--help');
   assert.equal(help.status, EXIT.ok);
   assert.equal(help.stdout.trim(), HELP);
-  assert.equal(run('run', '--mode=rematch', '--meals=1e5f8815').status, EXIT.usage);
-  const inside = run('run', '--mode=rematch', '--meals=1e5f8815', '--dry-run', '--ledger=' + fileURLToPath(new URL('../uploads/ledger', import.meta.url)));
+  assert.equal(run('run', '--mode=rematch', '--meals=a0000001').status, EXIT.usage);
+  const inside = run('run', '--mode=rematch', '--meals=a0000001', '--dry-run', '--ledger=' + fileURLToPath(new URL('../uploads/ledger', import.meta.url)));
   assert.equal(inside.status, EXIT.usage);
   assert.match(inside.stderr, /inside the repository/);
-  const outside = run('run', '--mode=rematch', '--meals=1e5f8815', '--dry-run', '--ledger=/nonexistent-private/ledger');
+  const outside = run('run', '--mode=rematch', '--meals=a0000001', '--dry-run', '--ledger=/nonexistent-private/ledger');
   assert.equal(outside.status, EXIT.usage);
   assert.match(outside.stderr, /Set SUPABASE_DB_URL/);
 });

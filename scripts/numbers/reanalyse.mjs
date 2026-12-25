@@ -336,7 +336,7 @@ export const NOT_CARRIED = new Set([1018, 1051, 1057]);
 // Pure: #990. When every value a run lost is a micronutrient of a food still there under the same name and weight,
 // the steps that add the old entries to that food's new row with 16-carry.sql, as [{ item, entries, lost }]; null
 // when any lost value cannot be carried so (then the meal is put back). A re-match that finds a fuller record keeps
-// both: the butter of f08e2e86 gained energy, protein and 98 micronutrients from 173430 but had lost iodine (1100).
+// both: example butter food gained energy, protein and micronutrients from 173430 but had lost iodine (1100).
 // A meal with a saved meal is never carried: the saved copy would not get the entries.
 export function carryPlan(before, after) {
   const lost = lostValues(before, after);

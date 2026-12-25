@@ -65,11 +65,11 @@ Only exact-head AGY receipts with completeness PASS/zero blockers count. PPLX in
 | #540 | run12/drink-cap | OPEN | `54a8c65a93eefd46e8bb90f0846f91a06d7878e6` | `—` |
 | #541 | run12/detail-open | OPEN | `fc2dcb14504e3e75d388c146d6700209aea852ab` | `—` |
 
-[Machine ledger](evidence/run12-measurements/pr-ledger.json). [Preserved receipt index](reviews/run12-receipt-index.json); historical heads do not authorize changed heads. Main refresh conflicts kept both changes: Capture labels+flex sizing; Leftovers wording+number formatting; owner-cache guard+nonempty cache guard.
+Machine ledger. [Preserved receipt index](reviews/run12-receipt-index.json); historical heads do not authorize changed heads. Main refresh conflicts kept both changes: Capture labels+flex sizing; Leftovers wording+number formatting; owner-cache guard+nonempty cache guard.
 
 ## Premises and measurement limits
 
-- P1 confirmed by production index inspection. [Before](evidence/run12-measurements/indexes-before.json), [0048 apply/read-back/plans](evidence/run12-measurements/0048-production.json).
+- P1 confirmed by production index inspection. Before, 0048 apply/read-back/plans.
 - P2 supported locally298ms tile-count read; production unmeasured.
 - P3 local unthrottled skeleton369ms phone/200ms desktop; production Fast4G/CPU4× unmeasured.
 - P4 unmeasured. Local one-page request evidence does not prove under500ms server render cost.
@@ -86,7 +86,7 @@ Only exact-head AGY receipts with completeness PASS/zero blockers count. PPLX in
 - Home verifies SSR owner and clears owner-bound state/cache on change; cached slides re-evaluate time without changing unchanged snapshot identity.
 - Drink cap follows second cache lookup; capped claims cleaned. Log-again sent assignment follows date/time validation.
 - Calendar ref update precedes observer and uses stable hasOlder dependency.
-- Three full named suites each pass573/0/6existing skips on their feature runtime; final combined suite still pending. [A/H checks](evidence/run12-measurements/ah-validation.txt), [J/Q checks](evidence/run12-measurements/jq-summary.md).
+- Three full named suites each pass573/0/6existing skips on their feature runtime; final combined suite still pending. A/H checks, J/Q checks.
 - Local read-counter, real-label, isolated-cap and UI evidence files are text only. No screenshots stored.
 
 ## Left unfixed / backlog

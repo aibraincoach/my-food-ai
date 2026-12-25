@@ -20,11 +20,11 @@ Neither merged PR automatically closed any issues: their GitHub closing-issue re
 
 ## Evidence available to the next fleet
 
-#461 records 567 passing tests, zero failures and six existing optional integration skips; the separate database gate passes 32/32 and the SQL batch passes 38/38. Lint has zero errors and six warnings. The SQL database identity, historical failing check and all changed test names/assertions are preserved in [the test repair audit](evidence/test-lint-repairs/README.md). Production build and TypeScript passed before merge.
+#461 records 567 passing tests, zero failures and six existing optional integration skips; the separate database gate passes 32/32 and the SQL batch passes 38/38. Lint has zero errors and six warnings. The SQL database identity, historical failing check and all changed test names/assertions were recorded in a private test-repair audit (removed from the public tree with other evidence). Production build and TypeScript passed before merge.
 
-#462 contains the owner's desktop kcal grouping, narrow Home, short capture window, no-webcam attachment picker and Profile preservation fixes. Its browser evidence is on its branch in `docs/evidence/desktop-followup/`; these fixes are not on deployed main. Conflict resolution is pushed at the new head above; it requires fresh review and an order naming that head before it can merge.
+#462 contains the owner's desktop kcal grouping, narrow Home, short capture window, no-webcam attachment picker and Profile preservation fixes. Its browser evidence lived on its branch only; these fixes are not on deployed main. Conflict resolution is pushed at the new head above; it requires fresh review and an order naming that head before it can merge.
 
-The older #460 layout, phone comparison and keyboard evidence is [on main](evidence/desktop-round6/README.md). It does not turn emulated checks into physical-phone acceptance.
+The older #460 layout, phone comparison and keyboard evidence was removed from the public tree with other historical receipts. It does not turn emulated checks into physical-phone acceptance.
 
 ## Inputs required before execution
 

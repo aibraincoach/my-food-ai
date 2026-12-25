@@ -1,7 +1,7 @@
 /**
  * AGY review invocation: complete delivery and deterministic coverage check.
  * Guards the failure recorded in aibraintrust-io
- * docs/evidence/agy-coverage-root-cause-2026-09-12.md (imported finding):
+ * agy-coverage-root-cause finding (imported):
  * content clipped by shell output capture and paths dropped before review.
  */
 import assert from 'node:assert/strict';

@@ -6,7 +6,7 @@ Sanitized production observations. Portion amounts are estimates.
 [
   {
     "name": "breakfast",
-    "postId": "eed95180-7361-4e2b-ac99-1e3e244f9ba9",
+    "postId": "00000000-0000-4000-8000-000000000301",
     "status": "ready",
     "job": {
       "status": "finished",
@@ -70,7 +70,7 @@ Sanitized production observations. Portion amounts are estimates.
   },
   {
     "name": "curry",
-    "postId": "3b9b5bac-33a5-4959-bf54-4b1613a93c32",
+    "postId": "00000000-0000-4000-8000-000000000302",
     "status": "ready",
     "job": {
       "status": "finished",
@@ -133,7 +133,7 @@ Sanitized production observations. Portion amounts are estimates.
   },
   {
     "name": "busy-photo",
-    "postId": "d9410a54-8168-4f82-8c61-3f61dd6bd712",
+    "postId": "00000000-0000-4000-8000-000000000303",
     "status": "ready",
     "job": {
       "status": "finished",
@@ -205,7 +205,7 @@ Sanitized production observations. Portion amounts are estimates.
   },
   {
     "name": "breakfast",
-    "postId": "af17c93d-abc8-4b40-9939-13d3ee09d98c",
+    "postId": "00000000-0000-4000-8000-000000000304",
     "status": "ready",
     "job": {
       "status": "finished",
@@ -269,7 +269,7 @@ Sanitized production observations. Portion amounts are estimates.
   },
   {
     "name": "curry",
-    "postId": "b0f44479-904d-406b-add2-e28edeb71442",
+    "postId": "00000000-0000-4000-8000-000000000305",
     "status": "ready",
     "job": {
       "status": "finished",
@@ -331,7 +331,7 @@ Sanitized production observations. Portion amounts are estimates.
   },
   {
     "name": "busy-photo",
-    "postId": "7b093288-f6b7-4d61-ae08-dc7deaa4f5be",
+    "postId": "00000000-0000-4000-8000-000000000306",
     "status": "ready",
     "job": {
       "status": "finished",

@@ -3,8 +3,7 @@
  * AGY review invocation with enforced complete-coverage delivery and check.
  *
  * Why this exists (imported finding from aibraintrust-io
- * docs/evidence/agy-coverage-root-cause-2026-09-12.md and
- * docs/evidence/agy-input-delivery-test-2026-09-12.md, adopted into this repo
+ * agy-coverage-root-cause and agy-input-delivery-test findings (2026-09-12), adopted into this repo
  * 2026-09-18; lifted into burn-centre-translator from
  * ~/Projects/loadedbakedpotato/scripts/review/agy-review.mjs on 2026-10-06):
  * AGY's run_command tool clips output to an 8,192-byte tail, so diffs piped

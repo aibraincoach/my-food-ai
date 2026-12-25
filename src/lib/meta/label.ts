@@ -69,7 +69,7 @@ export async function readNutritionLabel(image:Uint8Array,mime="image/jpeg"):Pro
  }
  return reading;
 }
-// #990: a meal can show its nutrition panel on more than one photo (1c18b87e has three; its first lacks protein and
+// #990: a meal can show its nutrition panel on more than one photo (e.g. three; the first may lack protein and
 // carbohydrate). When the first reading is a label with a value missing, up to two more photos are read, and a value
 // is filled only where it is missing and only from a reading of the same serving. Nothing read already is replaced.
 export const LABEL_KEYS = ["kcal", "protein_g", "carbs_g", "fat_g", "fibre_g", "sugar_g", "sodium_mg"] as const;

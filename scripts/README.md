@@ -24,6 +24,7 @@ Most files in this folder are run by `package.json`, by a test or by another scr
 | `real-correction-smoke.mjs` | Paid check of the correction answer's shape | As above |
 | `real-remainder-smoke.mjs` | Paid check of the leftovers step | As above |
 | `real-vision-quality-smoke.mjs` | Paid check on the ten licensed photos | As above |
+| `run-1917-public-meal-ids-explain.mjs` | Writes a disposable-stack EXPLAIN receipt for `public_meal_ids` | Retains the operator recipe for grouped-public id performance checks without keeping SQL output under `docs/evidence/` |
 
 The paid checks call the real model with the key in `.env.local`. Run one only when a change touches the step it checks.
 

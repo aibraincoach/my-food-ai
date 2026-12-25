@@ -611,11 +611,6 @@
         "sha256": "c9d8bd704cfabece24f3c9727c05a205d13ed9f6581ebeec2147965cd6627345"
       },
       {
-        "file": "scripts/numbers/07-four-meals.sql",
-        "sourceRefLines": 1,
-        "sha256": "a26a732d4479db856088d09fda974402d605b58af17769b6c097faa77fa9d691"
-      },
-      {
         "file": "scripts/numbers/11-rematch.sql",
         "sourceRefLines": 2,
         "sha256": "41ff64ffdf87cc26a693a12e20780fc245f31a3ade6d8ca4608f69bd9aeaaeef"

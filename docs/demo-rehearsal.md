@@ -19,9 +19,9 @@ There were no edits, accelerated waits, fabricated responses, seeded outcomes, d
 | 46.354 | Genuine needs-input strip for that new post visible |
 | 51.282 | Days shown after a visible hold; recording stopped at 51.287 |
 
-Initial post `c069f60e-5ef8-4082-89b1-a199cc23f2d6` retained the original estimated 200 g row, superseded it with 150 g, and kept all three thread entries. Its initial analysis finished in 14.229 seconds and correction in 4.678 seconds, each on attempt one with no error. Display rounding changed 314 kcal to 236 kcal. Portions are estimates; this does not establish nutritional ground truth.
+Initial post `00000000-0000-4000-8000-000000000301` retained the original estimated 200 g row, superseded it with 150 g, and kept all three thread entries. Its initial analysis finished in 14.229 seconds and correction in 4.678 seconds, each on attempt one with no error. Display rounding changed 314 kcal to 236 kcal. Portions are estimates; this does not establish nutritional ground truth.
 
-Question post `e43ac7dc-128a-4032-b530-f5463a37618b` finished its analysis job on attempt one, stored no invented meal items, and actually asked whether the user ate the caption’s grilled salmon or the photographed pancakes. This was a newly generated question, not an older strip already on the account. The script shows the strip as the submission outline requires; answering and discarding were exercised in the [earlier functional runs](demo.md), not counted as extra features inside this short rehearsal.
+Question post `00000000-0000-4000-8000-000000000302` finished its analysis job on attempt one, stored no invented meal items, and actually asked whether the user ate the caption’s grilled salmon or the photographed pancakes. This was a newly generated question, not an older strip already on the account. The script shows the strip as the submission outline requires; answering and discarding were exercised in the [earlier functional runs](demo.md), not counted as extra features inside this short rehearsal.
 
 ## Recording verification and limits
 

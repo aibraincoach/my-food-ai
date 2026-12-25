@@ -116,7 +116,7 @@ Read-only production measurements and designated test-account actions only. Unkn
 
 **Method** — Baseline three each actual production Photo Post, Barcode Post and food-search result taps, account1, Chromium131390×844 CPU4×, genuine Fast4G165ms/1,012,500 B/s down/168,750 B/s up. Capture-phase click clock through next animation frame after CaptureDialog removal; Blob upload bodies measured without altering requests. Canvas MediaStream supplied meal JPEG or synthetic UPC016000275683; no physical camera claim. Photo baseline10:49UTC atade5269; barcode10:52UTC atad8bf79; search10:54UTC atadf3d71, last search crossed deployment to6f6fe5f. Each actual trial's before/after full SHA is retained privately. Separately, #409 isolated shutter→visible frozen-pixel comparison used custom150ms/200000/93750network CPU4 with identical1280×960 source frames; Post publication blocked to isolate rendering.
 
-Final production follow-up used stable READY789c2b7 with before/after guards on every trial. Posting browser156; actual compositor camera browser131. GenuineFast4G+CPU4; allownedfixtures/receipts removed and prefs restored. [Final receipts, five real compositor PNGs and limits](evidence/run10-final7g/README.md).
+Final production follow-up used stable READY789c2b7 with before/after guards on every trial. Posting browser156; actual compositor camera browser131. GenuineFast4G+CPU4; allownedfixtures/receipts removed and prefs restored. Final receipts, five real compositor PNGs and limits.
 
 **Result**
 
@@ -174,7 +174,7 @@ Final production follow-up used stable READY789c2b7 with before/after guards on 
 
 **Answer** — Controlled opening was reliable, but it repeated identity/day reads and used about801KB of first-five JPEG body data. #414 fixes legacy photo routing, #428 shares verified browser Auth reads, and #429 reuses verified per-post day contributions while preserving mutation/readiness refreshes.
 
-**Unknown** — Photo body bytes are not total billed egress; page transfer0 does not establish zero worker traffic, and the worker observer can miss pre-attach traffic. Browser cold cache does not prove a cold function instance; runtime correlation was refused. The separate tick pair was not immediate post-READY and does not prove a cold instance. Final natural repeat is preserved in [the production receipt](evidence/run10-final-7h/README.md). Initial viewport is text-only, so it does not prove initial-photo latency; firstphoto5762.9–5973.6ms includes intentional5s wait before scrolling. Tick pair was first observed47s afterREADY and does not prove a cold function. The separate12:42 natural session-refresh check passed3/3 memorycache0bytes. The baseline intercepted tick and must not be represented as an unmodified production opening.
+**Unknown** — Photo body bytes are not total billed egress; page transfer0 does not establish zero worker traffic, and the worker observer can miss pre-attach traffic. Browser cold cache does not prove a cold function instance; runtime correlation was refused. The separate tick pair was not immediate post-READY and does not prove a cold instance. Final natural repeat is preserved in the production receipt. Initial viewport is text-only, so it does not prove initial-photo latency; firstphoto5762.9–5973.6ms includes intentional5s wait before scrolling. Tick pair was first observed47s afterREADY and does not prove a cold function. The separate12:42 natural session-refresh check passed3/3 memorycache0bytes. The baseline intercepted tick and must not be represented as an unmodified production opening.
 
 ## 7i. Last feed (#304)
 
@@ -196,7 +196,7 @@ Final production follow-up used stable READY789c2b7 with before/after guards on 
 
 **Answer** — Ordinary fresh-feed opens were below2s, and logout/account separation passed, but the cached last-feed path first appeared at2660ms under held-root conditions. That does not satisfy the literal last-feed-within2s condition; #437 startup/in-place reconciliation fix has merged; local installed Slow4G cached1721/1716/1700ms→fresh2302/2290/2285ms passes deadline and actual compositor no-gap/no-jump checks. Production repeat passed on stable READYafbb18efe317d6a0981b45a160dc9dc015642bbe; #304 closed.
 
-**Unknown** — The protected pre-#397 deployment loaded its authenticated feed but Chrome PWA.install could not fetch install info; protection as cause is an inference, and no tab timing substitutes for installed baseline. Production repeat is preserved in [the receipt](evidence/run10-fix304-production/README.md); this is not physical-phone or full-process cold-boot evidence. Raw summary `/tmp/run10-thumbs-pwa-acceptance.json` preserves each assertion separately.
+**Unknown** — The protected pre-#397 deployment loaded its authenticated feed but Chrome PWA.install could not fetch install info; protection as cause is an inference, and no tab timing substitutes for installed baseline. Production repeat is preserved in the receipt; this is not physical-phone or full-process cold-boot evidence. Raw summary `/tmp/run10-thumbs-pwa-acceptance.json` preserves each assertion separately.
 
 ## 7j. Drink backfill (#377)
 
@@ -322,7 +322,7 @@ Final production follow-up (same columns; baseline failures above remain visible
 
 **Answer** — A supplied compatible generic reference was discarded across searches and a distinct retry refinement ignored; #424 retains eligible candidates and honors that refinement. Separately portionable steak/butter and spinach/corn now resolve as separate estimated components with genuine USDA references, preserving the rule against guessing missing nutrients.
 
-**Unknown** — Five consistent repeats do not guarantee deterministic future model decisions. Exact designated-account production meals passed12:51–12:53UTC on READY6f857ac: steak180g2705841+butter10g2710154 and spinach90g2709618+corn40g2709917, every component has an actual reference. [Receipt and actual detail images](evidence/run10-matcher-production/README.md). Fixtures cleaned with0issues; #272closed. This does not guarantee future model decisions.
+**Unknown** — Five consistent repeats do not guarantee deterministic future model decisions. Exact designated-account production meals passed12:51–12:53UTC on READY6f857ac: steak180g2705841+butter10g2710154 and spinach90g2709618+corn40g2709917, every component has an actual reference. Receipt and actual detail images. Fixtures cleaned with0issues; #272closed. This does not guarantee future model decisions.
 
 ## 7o. Terms (#294)
 
@@ -344,7 +344,7 @@ Final production follow-up (same columns; baseline failures above remain visible
 
 **Method** — At11:01 UTC inspected `gh issue list --state all --limit200 --json number,title,state`, file lists for Fleet9 PRs345/346/347/352, and `git show origin/run9/docs:docs/design/visual-pass.md`. The latter is explicitly a partial pre-Fleet9 rendered comparison; changed paths below do not prove a rendered fix. Each Fleet10 fix/reconciliation has its own PR with reference/current evidence.
 
-Final named-phone reconciliation used41 rendered reference frames and actual production phone views at390×844 on789c2b7 (13:18–13:19UTC), genuine barcode/label states13:03–13:13 and subsequent contrast/label fixes on5681c3e/7de5107. [Per-issue current view, accepted later authority, exact cleanup and limits](evidence/run10-coffee-final/phone-reconciliation.md). GitHub issue states below refreshed after eligible closures at13:55UTC.
+Final named-phone reconciliation used41 rendered reference frames and actual production phone views at390×844 on789c2b7 (13:18–13:19UTC), genuine barcode/label states13:03–13:13 and subsequent contrast/label fixes on5681c3e/7de5107. Per-issue current view, accepted later authority, exact cleanup and limits. GitHub issue states below refreshed after eligible closures at13:55UTC.
 
 **Result**
 

@@ -64,9 +64,9 @@ These are included so no plan row silently disappears. Fleet11 did not acquire o
 ## Evidence and handoff
 
 - [Original item0–18 execution report and complete reviewed-head/merge ledger](run11-report.md).
-- [Frozen issue titles, bodies and states](evidence/run11-detail-audit/issue-snapshot.json); [closure-context comments](evidence/run11-detail-audit/closure-context.json) distinguish coder closures from owner sign-off.
-- [573-test /34-database verification](evidence/run11-final-checks/verification.json) is **local**, with six existing optional skips, not production fault injection.
-- Production receipts: [eight uploads](evidence/run11-eight-photos/session.json), [independent drink cap](evidence/run11-drink-bucket/session.json), [barcodes](evidence/run11-barcodes/checks.json), [label cards](evidence/run11-labels/cards.json), [calendar/keyboard](evidence/run11-phone-production/checks.json), [saving](evidence/run11-saving/other-saves.json), [offline saving](evidence/run11-saving/offline-production.json), [settled Bookmark](evidence/run11-saving/bookmark-settled.json), [typed alcohol/Today](evidence/run11-typed-alcohol-settled/session.json), [final cocktail](evidence/run11-alcohol-photo-final/session.json).
+- Frozen issue titles, bodies and states; closure-context comments distinguish coder closures from owner sign-off.
+- 573-test /34-database verification is **local**, with six existing optional skips, not production fault injection.
+- Production receipts: eight uploads, independent drink cap, barcodes, label cards, calendar/keyboard, saving, offline saving, settled Bookmark, typed alcohol/Today, final cocktail.
 - [Detail-open latency audit](detail-open-audit.md) records the new owner defect separately. It is future-fleet backlog [#500](https://github.com/aibraincoach/my-food-ai/issues/500), not a Fleet11 fix.
 
 For the PM: keep remaining conditions visible even where the issue is currently closed. This report intentionally does not silently rewrite the backlog or infer missing owner sign-off.

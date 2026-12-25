@@ -87,7 +87,7 @@ rollback;
 `;
 
 const out = psql(seed + explain);
-const docPath = path.join(root, 'docs/evidence/1917-full-groups-explain.md');
+const docPath = path.join(root, 'docs/reviews/1917-public-meal-ids-explain.md');
 const head = spawnSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).stdout?.trim() ?? 'unknown';
 const planMatch = out.match(/Execution Time: ([0-9.]+) ms/);
 const bufferMatch = out.match(/Buffers: shared hit=(\d+)/);
