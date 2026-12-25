@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createUpdateSafety,hasUnsentText} from '../src/lib/sw-update-safety.ts';
+import {createUpdateSafety} from '../src/lib/sw-update-safety.ts';
 
 test('update notification never reloads immediately; next safe point reloads once',async()=>{
  let reloads=0,blocked=false,pending=false;
@@ -40,7 +40,10 @@ function pageFixture() {
  const exports={};vm.runInNewContext(code,{exports,require:name=>{
   if(name==='@/lib/diagnostics/recorder')return {record:()=>Promise.resolve()};
   if(name==='react')return react;if(name==='next/navigation')return {usePathname:()=>'/'};
-  if(name==='@/lib/sw-update-safety')return {createUpdateSafety,hasUnsentText};
+  if(name==='@/lib/sw-update-safety'){
+   const safety={},source=fs.readFileSync(new URL('../src/lib/sw-update-safety.ts',import.meta.url),'utf8');
+   vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:safety,document,MediaStream});return safety;
+  }
   if(name.endsWith('/upload-presence'))return {hasMemoryUploads:()=>pending};
   if(name.endsWith('/upload-store'))return {uploadStore:{hasPending:async()=>stored}};
   throw Error(name);

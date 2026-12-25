@@ -11,6 +11,8 @@ import SavedMealsButton from '@/components/SavedMealsButton';
 import {useDeviceTimeZone} from '@/components/LocalTime';
 import {createClient} from '@/lib/supabase/client';
 import {dateInZone} from '@/lib/posts/days';
+import {unsavedWork} from '@/lib/sw-update-safety';
+import {hasMemoryUploads} from '@/lib/posts/upload-presence';
 
 const emptyDays:[]=[];
 const subscribeDay=(listener:()=>void)=>{const timer=setInterval(listener,60000);window.addEventListener('focus',listener);return()=>{clearInterval(timer);window.removeEventListener('focus',listener);};};
@@ -21,7 +23,15 @@ export default function ShellHome(){
  const desktop=useDesktop();
  // On desktop, leave a service-worker shell for the network Home once. The
  // underscore makes the worker bypass its navigation timeout for that request.
- useEffect(()=>{if(!desktop||!navigator.onLine)return;const url=new URL(window.location.href);if(url.searchParams.has('_'))return;url.searchParams.set('_',String(Date.now()));window.location.replace(url.toString());},[desktop]);
+ // A draft being written stays: the page then changes once the entry closes.
+ useEffect(()=>{
+  if(!desktop||new URL(window.location.href).searchParams.has('_'))return;
+  let frame=0;
+  const leave=()=>{if(!navigator.onLine||unsavedWork(hasMemoryUploads))return;const url=new URL(window.location.href);url.searchParams.set('_',String(Date.now()));window.location.replace(url.toString());};
+  const closed=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(leave);};
+  leave();window.addEventListener('entry-closed',closed);
+  return()=>{cancelAnimationFrame(frame);window.removeEventListener('entry-closed',closed);};
+ },[desktop]);
  const today=useSyncExternalStore(subscribeDay,()=>zone?dateInZone(new Date(),zone):'',()=> '');
  const [owner,setOwner]=useState<string|null>(null);
  useEffect(()=>{

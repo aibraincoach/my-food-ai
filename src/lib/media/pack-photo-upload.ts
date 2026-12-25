@@ -17,7 +17,7 @@ export const PHOTO_PUT_LIMIT_MS = 120_000;
 export async function uploadedMatches(path: string, expected: Blob): Promise<boolean> {
   try {
     const store = await sessionMediaStore(createClient());
-    const { data, error } = await store.download(path, { maxBytes: expected.size, signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
+    const { data, error } = await store.download(path, { maxBytes: expected.size, signal: abortSignals.timeout(PHOTO_PUT_LIMIT_MS) });
     if (error || !data || data.size !== expected.size) return false;
     const [actual, original] = await Promise.all([data.arrayBuffer(), expected.arrayBuffer()]);
     const bytes = new Uint8Array(original);
