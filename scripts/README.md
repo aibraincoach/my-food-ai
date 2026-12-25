@@ -10,7 +10,7 @@ Most files in this folder are run by `package.json`, by a test or by another scr
 | `check-photo-barcode-loading.mjs` | Measures cold photo/barcode loading with a synthetic EAN photo | Retains real first-decode timing before a stubbed product lookup; local only |
 | `check-readiness-subscribe.mjs` | Checks readiness with fake Realtime and real readers | Retains the SDK/browser subscription regression on a ledgered synthetic meal |
 | `generate-api-message-codes.mjs` | Regenerates src/i18n/api-codes.ts from English message keys | Keeps the generated API code/namespace identities reproducible without storing locale text |
-| `seed-week.mjs` | Seeds a test account with a week of caption-only meals | `docs/plan-run2.md` search acceptance and `docs/auth-protection.md` name this supported fixture command; it is not a production operation |
+| `seed-week.mjs` | Seeds a test account with a week of caption-only meals | plan-run2 search acceptance and `docs/auth-protection.md` name this supported fixture command; it is not a production operation |
 | `auth-hammer.mjs` | Sends sign-ups and sign-ins as fast as a script can | `docs/auth-protection.md` uses it, and #279 is done only when a hammer is refused |
 | `feed-probe.mjs` | Repeated read-only feed and Home reads on the test accounts | The only tool that measures how often the feed fails to open (#222) |
 | `font-codepoints.mjs` | Lists the characters the font subset must keep | `docs/media-loading.md` describes how the subset was built with it |

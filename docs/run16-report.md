@@ -2,7 +2,7 @@
 
 The Fleet 16 plan was executed and its ten code PRs (#605–#614) are merged. The owner declared Fleet 16 finished and ordered remaining defects onto the backlog for proper investigation and execution in a new fleet. I expanded scope after the plan by adding worker follow-up #616; that scope overrun is already merged and is recorded here, not presented as part of the original plan. Every merged head has a counting independent review and green preview checks. Production is commit `3677332317058a742284fba99fa806f074529632`; the final deployed build marker and worker acceptance are recorded below. Docs PR #604 remains open; #577 and #558 are untouched.
 
-The source plan in [plan-run16.md](plan-run16.md) is unchanged: 94,513 bytes, exactly the attachment from the Fleet 16 heading through EOF. The owner-supplied backlog and concurrent Wall entries were preserved. Fleet 15's four held merges landed before the overlapping Fleet 16 work shipped. This run performed no Fleet 15 merges, migration, admin-role update or new production post.
+The source plan in the removed plan-run16.md attachment is unchanged: 94,513 bytes, exactly the attachment from the Fleet 16 heading through EOF. The owner-supplied backlog and concurrent Wall entries were preserved. Fleet 15's four held merges landed before the overlapping Fleet 16 work shipped. This run performed no Fleet 15 merges, migration, admin-role update or new production post.
 
 ## Work and issue state
 

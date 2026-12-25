@@ -1,12 +1,12 @@
 # Run 5 build and verification report — historical pre-merge record
 
-**Current outcome:** #259–#265 and #267–#269 merged; migrations0025–0027 are applied; docs #266 merged last. See [merge and production acceptance](run5-merge-and-acceptance.md) and [the owner report](post-run5-owner-report.md). The text below preserves the earlier pre-merge report and its limits; its awaiting-order status is historical.
+**Current outcome:** #259–#265 and #267–#269 merged; migrations0025–0027 are applied; docs #266 merged last. See [merge and production acceptance](run5-merge-and-acceptance.md) and the removed post-run5-owner-report.md attachment. The text below preserves the earlier pre-merge report and its limits; its awaiting-order status is historical.
 
 The build/review stage is finished. Seven code PRs are open against `main`, and each has a Gemini 3.8 Flash receipt stating **BLOCKERS: NONE** on its exact current head. All seven heads have successful Vercel checks and were mergeable against the observed `main` (`1510ed8f199adf8cad8241b61a8fa5f2e1744544`). Mergeability must be checked again after each preceding merge.
 
 **Full Run 5 acceptance is not complete.** No Run 5 PR has been merged, migrations 0025–0027 have not been applied, and item 7's production sequence has not run. New-schema UI/API flows remain unproven end to end. The supplied plan requires explicit PR-and-SHA orders before migrations and merges; this report is not such an order. No issue was closed and no scope item was cut.
 
-The supplied text is preserved byte-for-byte in [plan.md](plan.md); Run 3 is archived in [plan-run3.md](plan-run3.md). The earlier owner-supplied backlog is separately open in [PR #258](https://github.com/aibraincoach/my-food-ai/pull/258).
+The supplied text is preserved byte-for-byte in [plan.md](plan.md); Run 3 is archived in the removed plan-run3.md attachment. The earlier owner-supplied backlog is separately open in [PR #258](https://github.com/aibraincoach/my-food-ai/pull/258).
 
 ## Items 0–7
 

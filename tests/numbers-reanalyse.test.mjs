@@ -27,7 +27,7 @@ test('wrong run arguments are refused as usage errors', () => {
   const bad = [
     [], ['again'], ['run', '--mode=rematch', '--meals=a0000001'], ['run', '--meals=a0000001', '--ledger=/l'], ['run', '--mode=both', '--meals=a0000001', '--ledger=/l'],
     ['run', '--mode=rematch', '--ledger=/l'], ['run', '--mode=rematch', '--meals=a0000001', '--meals-file=x', '--ledger=/l'],
-    ['run', '--mode=rematch', '--meals=1e5f881', '--ledger=/l'], ['run', '--mode=rematch', '--meals=a0000001-a836-4c46-a933-d903fe443122', '--ledger=/l'],
+    ['run', '--mode=rematch', '--meals=a00000f', '--ledger=/l'], ['run', '--mode=rematch', '--meals=a0000001-0000-4000-8000-000000000099', '--ledger=/l'],
     ['run', '--mode=rematch', '--meals=a0000001,a0000001', '--ledger=/l'], ['run', '--mode=rematch', '--meals=', '--ledger=/l'],
     ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--wait-seconds=601'], ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--max-meals=0'],
     ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--max-minutes=1.5'], ['run', '--mode=rematch', '--meals=a0000001', '--ledger=/l', '--force'],
@@ -235,7 +235,7 @@ test('a meal is put back when it failed, lost a value or moved its calories by m
   assert.match(restoreReason({ outcome: 'changed', values_lost: ['food 1: nutrient 1089'], before: {}, after: {} }), /1 nutrition value\(s\) lost: food 1: nutrient 1089/);
   assert.match(restoreReason({ outcome: 'changed', values_lost: [], before: { calories: 140 }, after: { calories: null }, calories_change: null }), /unavailable/);
   assert.match(restoreReason({ outcome: 'changed', values_lost: [], before: { calories: 63.7 }, after: { calories: 98 }, calories_change: 0.5383 }), /53\.8%/);
-  assert.deepEqual(parseArgs(['run', '--mode=repair', '--meals=38de279e', '--ledger=/l']).mode, 'repair');
+  assert.deepEqual(parseArgs(['run', '--mode=repair', '--meals=a00000ab', '--ledger=/l']).mode, 'repair');
 });
 
 test('the CLI puts back a re-matched meal that lost a value, and says why', t => {

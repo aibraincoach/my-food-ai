@@ -11,13 +11,24 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const ALLOWED_EIGHT = new Set([
   '00000000', '00000001', '00000002', '00000003', '11111111', '22222222', '33333333',
   'aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd', 'deadbeef',
-  'a0000001', 'a0000002', 'a0000003', 'a0000004', 'a0000099',
+  'a0000001', 'a0000002', 'a0000003', 'a0000004', 'a0000099', 'a00000f',
 ]);
+
+/** Known fragments from redacted production meals; never ship these literals again. */
+const FORBIDDEN_LITERALS = [
+  '1e5f881',
+  'a836-4c46-a933',
+  'd903fe443122',
+  '376e1cae',
+  '7184bd65',
+  '38de279e',
+];
 
 const UUID =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const EIGHT = /\b[0-9a-f]{8}\b/gi;
 const POST_PATH = /\/posts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+const GLUED_MEAL_ID = /(?<=(?:posts?|meals?))([0-9a-f]{8})(?![0-9a-f])/gi;
 
 function trackedFiles() {
   return execFileSync('git', ['ls-files'], {cwd: ROOT, encoding: 'utf8'})
@@ -34,7 +45,6 @@ function allowedEight(hex, file) {
   const lower = hex.toLowerCase();
   if (lower === '00000000' || isRepeatedEight(lower)) return true;
   if (ALLOWED_EIGHT.has(lower)) return true;
-  // Sequential fixture meals in the photo-study harness.
   if (/^0{7}[0-9a-f]$/.test(lower)) return true;
   return false;
 }
@@ -67,14 +77,33 @@ function scanFile(file) {
     return hits;
   }
 
+  const lower = text.toLowerCase();
+  for (const frag of FORBIDDEN_LITERALS) {
+    if (lower.includes(frag)) hits.push('forbidden literal');
+  }
+
   if (file.endsWith('.md') && !file.startsWith('docs/reviews/')) {
     const nutritionFigure = /\d+\s*(?:kcal|g)\b|(?:\d+\.\d+\s*(?:kcal|g)\b)/i;
     for (const line of text.split('\n')) {
-      if (!nutritionFigure.test(line)) continue;
-      if (/ars\.usda\.gov|ARSUserFiles/i.test(line)) continue;
-      for (const m of line.matchAll(EIGHT)) {
-        if (!allowedEight(m[0], file)) hits.push('markdown nutrition line');
+      if (nutritionFigure.test(line)) {
+        if (/ars\.usda\.gov|ARSUserFiles/i.test(line)) continue;
+        for (const m of line.matchAll(EIGHT)) {
+          if (!allowedEight(m[0], file)) hits.push('markdown nutrition line');
+        }
       }
+      for (const m of line.matchAll(GLUED_MEAL_ID)) {
+        if (!allowedEight(m[1], file)) hits.push('glued meal id');
+      }
+    }
+  }
+
+  if (file.startsWith('docs/reviews/') && file.endsWith('.md')) {
+    for (const m of text.matchAll(POST_PATH)) {
+      if (!allowedUuid(m[1], file)) hits.push('post path');
+    }
+    for (const m of text.matchAll(UUID)) {
+      if (lineHasBenignUuid(text, m[0])) continue;
+      if (!allowedUuid(m[0], file)) hits.push('uuid in review');
     }
   }
 
@@ -83,7 +112,7 @@ function scanFile(file) {
       if (!allowedUuid(m[1], file)) hits.push('post path');
     }
     for (const m of text.matchAll(UUID)) {
-      if (lineHasPerplexityOnly(text, m[0])) continue;
+      if (lineHasBenignUuid(text, m[0])) continue;
       if (!allowedUuid(m[0], file)) hits.push('uuid in doc');
     }
   }
@@ -91,9 +120,30 @@ function scanFile(file) {
   return [...new Set(hits)];
 }
 
-function lineHasPerplexityOnly(text, uuid) {
+function lineHasBenignUuid(text, uuid) {
   const lines = text.split('\n').filter((line) => line.includes(uuid));
-  return lines.length > 0 && lines.every((line) => /perplexity\.ai\/search\//i.test(line));
+  return (
+    lines.length > 0
+    && lines.every((line) => /perplexity\.ai\/(?:search|session)\//i.test(line) || /github\.com/i.test(line))
+  );
+}
+
+function keptDocMarkdownFiles() {
+  return trackedFiles().filter(
+    (file) => file.startsWith('docs/') && file.endsWith('.md') && !file.startsWith('docs/reviews/'),
+  );
+}
+
+function deadRelativeLinks(file) {
+  const text = readFileSync(path.join(ROOT, file), 'utf8');
+  const dead = [];
+  for (const m of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    let target = m[1].split('#')[0].trim();
+    if (!target || /^https?:/i.test(target) || target.startsWith('mailto:')) continue;
+    const resolved = path.normalize(path.join(ROOT, path.dirname(file), target));
+    if (!existsSync(resolved)) dead.push(target);
+  }
+  return dead;
 }
 
 test('no repository backlog copies or real meal identifiers in public tracked files', () => {
@@ -110,8 +160,18 @@ test('no repository backlog copies or real meal identifiers in public tracked fi
 });
 
 test('guard fails on a synthetic backlog path and nutrition-line meal prefix', () => {
-  assert.ok(existsSync(path.join(ROOT, 'scripts/numbers/photo-rubric.md')));
+  assert.deepEqual(scanFile('BACKLOG.md'), ['forbidden path']);
+  assert.deepEqual(scanFile('docs/backlog-snapshots/example.md'), ['forbidden path']);
   const sampleLine = 'prefix abcd1234 on the same line as 420 kcal and 12 g protein';
   const bad = sampleLine.match(EIGHT).filter((h) => !allowedEight(h, 'docs/example.md'));
   assert.deepEqual(bad, ['abcd1234']);
+});
+
+test('no dead relative links in kept docs', () => {
+  const offenders = [];
+  for (const file of keptDocMarkdownFiles()) {
+    const dead = deadRelativeLinks(file);
+    if (dead.length) offenders.push(file);
+  }
+  assert.deepEqual(offenders, [], `dead doc link: ${offenders.join(', ')}`);
 });

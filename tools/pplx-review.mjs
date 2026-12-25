@@ -16,6 +16,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
 import { geminiReceiptMatchesHead, PPLX_REVIEW_MODEL, sameGeminiModel } from "./pplx-model.mjs";
+import { buildReviewPrompt, preparePublicReviewText } from "./pplx-review-sanitize.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -138,15 +139,17 @@ function postReceipt(tab, header, text) {
     throw new ReviewPreflightError("head moved before receipt posting", 6);
   }
   const modelProof = (header.match(/Model proof: .*/) || ["Model proof: MISSING"])[0];
+  const safeText = preparePublicReviewText(text, "PR comment body");
+  const safeHeader = preparePublicReviewText(header, "PR comment header");
   const body = [
     `Reviewer: ${tab.modelLabel || "Perplexity offered model"} via Perplexity (PPLX); version reviewed: ${tab.headAt}`,
     `Head reviewed: ${tab.headAt}`,
     `Head after answer: ${headNow}`,
     modelProof,
     "",
-    header,
+    safeHeader,
     "",
-    text,
+    safeText,
   ].join("\n");
   if (!geminiReceiptMatchesHead(body, tab.headAt)) {
     throw new ReviewPreflightError("Gemini receipt attestation incomplete", 4);
@@ -271,11 +274,13 @@ async function shutdownAll(code) {
 }
 
 function writeCapture(outPath, header, body) {
-  writeFileSync(outPath, `${header}\n\n${body}`);
+  const safeHeader = preparePublicReviewText(header, "capture header");
+  const safeBody = preparePublicReviewText(body, "capture body");
+  writeFileSync(outPath, `${safeHeader}\n\n${safeBody}`);
 }
 
 function makeTabState({ context, prUrl, headAt, outPath }) {
-  const prompt = `code review ${prUrl}`;
+  const prompt = buildReviewPrompt(prUrl);
   const tab = {
     context,
     tabOpenedAt: Date.now(),

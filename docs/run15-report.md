@@ -58,7 +58,7 @@ Protected/unowned exceptions: the main project checkout is now the planner's run
 The following sections retain their earlier observation cutoffs. Their unmerged/migration-pending/owner-ruling statements are superseded by the closeout above.
 
 
-Updated 2026-11-04T13:49:35.672Z for PM replacement. All nine code PRs are open. No Fleet 15 PR has merged, no production migration or role update has run, and no production-after acceptance or issue closure is claimed. The supplied plan is preserved byte-for-byte in [plan-run15.md](plan-run15.md). This docs PR is the final-step push and remains unmerged.
+Updated 2026-11-04T13:49:35.672Z for PM replacement. All nine code PRs are open. No Fleet 15 PR has merged, no production migration or role update has run, and no production-after acceptance or issue closure is claimed. The supplied plan is preserved byte-for-byte in the removed plan-run15.md attachment. This docs PR is the final-step push and remains unmerged.
 
 ## Reconciliation with deployed Fleet 14 work
 

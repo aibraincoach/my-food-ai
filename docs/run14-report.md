@@ -8,7 +8,7 @@ Owner-directed final delivery,10:30:29UTC: resource collection is **three of sev
 
 Fleet14’s seven code PRs merged and deployed at15:38WIB on November4; post-deployment acceptance gaps remain open.
 
-Observation cutoff: 2026-11-04T08:51:05.475040+00:00. All seven feature PRs are merged and READY on production main a24587a1ec3b57a7b2bdfb5f69cce4e0e73602db. Acceptance measurements and the six-hour memory series remain in progress; deployment is not physical-phone acceptance. The supplied plan, with the owner’s explicit amendment preserving bypass access, is [plan-run14.md](plan-run14.md). `run13/docs` and PR #558 remain untouched. Four active-agent slots required scheduling eight lanes across three agents plus the coordinator; eight simultaneous coders were not available.
+Observation cutoff: 2026-11-04T08:51:05.475040+00:00. All seven feature PRs are merged and READY on production main a24587a1ec3b57a7b2bdfb5f69cce4e0e73602db. Acceptance measurements and the six-hour memory series remain in progress; deployment is not physical-phone acceptance. The supplied plan, with the owner’s explicit amendment preserving bypass access, is preserved in the removed plan-run14.md attachment. `run13/docs` and PR #558 remain untouched. Four active-agent slots required scheduling eight lanes across three agents plus the coordinator; eight simultaneous coders were not available.
 
 ## Items 1–8
 
@@ -78,7 +78,7 @@ The first memory sample measured950,153,216 B total,484,290,560 B available and4
 
 ### Existing caffeine and wording
 
-Read-only caffeine receipt: posts376e1cae and7184bd65 each retain32 mg for330 ml. Follow-up found both are soft-deleted. Their retained raw64mg contributes zero to the visible November3 America/Edmonton day:0 visible posts,0mg caffeine and0ml hydration under the actual shared day readers. This is not evidence of a live-day64mg total or an owner visual card check. Day totals and tombstone receipt.
+Read-only caffeine receipt: two soft-deleted posts each retain32 mg for330 ml in the database snapshot. Follow-up found both are soft-deleted. Their retained raw64mg contributes zero to the visible November3 America/Edmonton day:0 visible posts,0mg caffeine and0ml hydration under the actual shared day readers. This is not evidence of a live-day64mg total or an owner visual card check. Day totals and tombstone receipt.
 
 The wording search at observed main299f13a4 found stored/schema/regex uses of "Clarification needed", with the visible NeedsInputStrip mapping to "A question about this meal". No hit for the other three searched obsolete phrases. Repeat against final main before closing#294. Installed Next16.4.3's `app-segment-config.js:152` parses `case 'instant'`;#499's premise is false and exports remain.
 

@@ -1,6 +1,6 @@
 # Fleet 10 execution report — reconciled handoff
 
-Reconciled 2026-11-03 after the 14:37 UTC handoff. This report separates completed implementation from incomplete acceptance. The full supplied scope remains [the plan](plan-run10.md). Physical-phone acceptance and owner-only settings remain with RT.
+Reconciled 2026-11-03 after the 14:37 UTC handoff. This report separates completed implementation from incomplete acceptance. The full supplied scope remains the removed plan-run10.md attachment. Physical-phone acceptance and owner-only settings remain with RT.
 
 Latest user scope clarification: **#413 and Round6 belong to the next design fleet and are excluded. Only phone differences from #353–#367 remain in Fleet10; superseded desktop-frame differences are skipped.** Desktop changes already merged before this clarification are recorded for handoff and will not be expanded or rolled back as part of this run.
 
@@ -27,7 +27,7 @@ Latest user scope clarification: **#413 and Round6 belong to the next design fle
 | 11 | #397 and#437 merged. The latter fixes measured cached-startup delay and blank transition: local installed Slow4G cached1721/1716/1700ms→fresh2302/2290/2285ms, compositor no gap/jump and privacy checks pass. Production installed repeat passed1880/1860/1770ms cached→fresh2996/2855/2737ms, no-gap/privacy; #304closed. |
 | 12 | #394 merged; #424 follow-up real matcher/reference integrity+identify components merged. Real report trials and costUS$0.62730425 documented; exact two production caption meals passed12:51–12:53UTC, both2components each with actual USDA source refs, cleanup0; #272closed. |
 | 13 | #401 backfill executed; 25 matching item gaps became 10. Every remaining post is explicitly reported; broad name query includes non-drinks and existing atomic tiles. |
-| 14 | #419 combined photographed drinks merged after disposable runtime proof; production migration0040 applied11:15:58UTC with PT409 conflicts verified. Actual production water/cola composer+201/storedintake passed12:58–12:59UTC with cachedreadingreuse and cleanup0; hydrated DRANK150/330ml output verified; screenshots overshot the second slide, so visible selected drink-card acceptance remains unproven . |
+| 14 | #419 combined photographed drinks merged after disposable runtime proof; production migration0040 applied11:15:58UTC with PT409 conflicts verified. Actual production water/cola composer+201/storedintake passed12:58–12:59UTC with cachedreadingreuse and cleanup0; hydrated DRANK150/330ml output verified; screenshots overshot the second slide, so visible selected drink-card acceptance remains unproven. |
 | 15 | #402 merged; production0038applied10:47:59UTC, owner/privilege readback passed. LocalDBtest1/1 and combinedintegration checks passed; productionReplace attachesnewbeforeoldDELETE; Unmark retainsphoto andrealreanalysis100g eaten; cleanup0; #349closed. |
 | 16 | #399 delays destructive requests for six seconds and flushes once on pagehide; timer/undo/pagehide regression passes. Production photoUndo418ms/correctionUndo154ms, wait>6s zero destructiveHTTP, rowsunchanged, cleanup0; #350closed. |
 | 17 | #396 implements allowed sizes, hold, usage order and usual size; local HTTP/gesture acceptance passed. |

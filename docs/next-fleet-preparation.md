@@ -45,7 +45,7 @@ The archived 22:48 snapshot preserves the supplied text, including four unnumber
 | On desktop, adding a photo to an existing post has no file picker | #466 |
 | The recording account can hit the hourly model cap on camera | #467 |
 
-The first three relate to unmerged #462 and remain open. The recording-cap issue is recorded for planning; no production limit was changed. Existing #348/#351 and other historical entries were not reopened or treated as new execution orders. The fresh-main #450 acceptance result is [recorded separately](evidence/issue450-main/README.md): 567 passed / 0 failed / 6 existing skips, DB 32/32 and lint 0 errors / 6 warnings, all matching README. #450 is now closed. Its historical backlog text remains verbatim as the owner requested.
+The first three relate to unmerged #462 and remain open. The recording-cap issue is recorded for planning; no production limit was changed. Existing #348/#351 and other historical entries were not reopened or treated as new execution orders. The fresh-main #450 acceptance result is recorded separately in the removed issue450-main evidence tree: 567 passed / 0 failed / 6 existing skips, DB 32/32 and lint 0 errors / 6 warnings, all matching README. #450 is now closed. Its historical backlog text remains verbatim as the owner requested.
 
 ### Concurrent update preserved
 
