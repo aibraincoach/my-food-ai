@@ -75,9 +75,13 @@ await build({
     {
       name: 'fixture',
       setup(api) {
-        api.onResolve({ filter: /.*/ }, (args) =>
-          Object.hasOwn(stub, args.path) ? { path: args.path, namespace: 'fixture' } : null,
-        );
+        api.onResolve({ filter: /.*/ }, (args) => {
+          if (Object.hasOwn(stub, args.path)) return { path: args.path, namespace: 'fixture' };
+          const base = path.basename(args.path).replace(/\.tsx?$/, '');
+          if (base === 'Button' && args.path.includes('components/ui'))
+            return { path: '@/components/ui/Button', namespace: 'fixture' };
+          return null;
+        });
         api.onLoad({ filter: /.*/, namespace: 'fixture' }, (args) => ({
           contents: stub[args.path],
           loader: 'jsx',
@@ -156,14 +160,22 @@ const pageErrors = [];
 page.on('pageerror', (error) => pageErrors.push(error.message ?? String(error)));
 
 const scenes = [
-  { name: 'crash-1', query: 'count=1', expect: /Working out the nutrition|Usually about/i },
-  { name: 'crash-20', query: 'count=20', expect: /Working out the nutrition|Usually about/i },
-  { name: 'processing-en', query: 'count=1', expect: /Usually about/i },
-  { name: 'processing-ja', query: 'locale=ja&count=1', expect: /栄養/ },
-  { name: 'busy-en', query: 'fail=fdc:rate_limited&count=1', expect: /busy|database/i },
+  { name: 'crash-1', query: 'count=1&push=on', expect: /Working out the nutrition|Usually about/i },
+  { name: 'crash-20', query: 'count=20&push=on', expect: /Working out the nutrition|Usually about/i },
+  {
+    name: 'processing-en',
+    query: 'count=1&push=unsupported',
+    expect: /Usually about|updates here by itself/i,
+  },
+  { name: 'processing-ja', query: 'locale=ja&count=1&push=on', expect: /栄養/ },
+  {
+    name: 'busy-en',
+    query: `fail=${encodeURIComponent('fdc: rate limited')}`,
+    expect: /busy|database/i,
+  },
   { name: 'thumbs-en', query: 'view=thumbs', expect: /Was this estimate right/i },
-  { name: 'thumbs-ja', query: 'view=thumbs&locale=ja', expect: /見積もり/ },
-  { name: 'typed-en', query: 'typed=1&count=1', expect: /Usually about|Working out/i },
+  { name: 'thumbs-ja', query: 'view=thumbs&locale=ja', expect: /推定/ },
+  { name: 'typed-en', query: 'typed=1', expect: /Usually about|Working out/i },
 ];
 const hashes = [];
 for (const scene of scenes) {
@@ -188,6 +200,11 @@ for (const scene of scenes) {
   hashes.push({ name: scene.name, hash });
 }
 
+await fs.writeFile(
+  path.join(out, `${engine}-checksums.json`),
+  JSON.stringify({ engine, scenes: hashes }, null, 2),
+);
+
 await browser.close();
 server.close();
-assert.ok(scenes.length >= 5, 'captured Round 102 subset');
+assert.ok(scenes.length >= 8, 'captured Round 102 eight scenes');

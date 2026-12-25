@@ -62,16 +62,13 @@ export default function WaitExpectationLines({ post, postId }: { post: WaitingPo
         </p>
       )}
       {!lines.takingLonger && lines.leaveLine && (
-        <p>
-          {t(lines.leaveLine)}
-          {lines.showTurnOn && (
-            <>
-              {' '}
-              <Button type="button" variant="secondary" className="inline-flex min-h-tap px-2 py-1 text-detail" onClick={openPushPrompt}>
-                {t('waitTurnOn')}
-              </Button>
-            </>
-          )}
+        <p className="flex flex-wrap items-center gap-x-1 gap-y-1">
+          <span>{t(lines.leaveLine)}</span>
+          {lines.showTurnOn ? (
+            <Button type="button" variant="secondary" className="inline-flex min-h-tap px-2 py-1 text-detail" onClick={openPushPrompt}>
+              {t('waitTurnOn')}
+            </Button>
+          ) : null}
         </p>
       )}
       {lines.takingLonger && lines.showTurnOn && (
