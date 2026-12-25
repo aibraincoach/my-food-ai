@@ -10,7 +10,7 @@ import { usePushPermissionView } from '@/lib/push/use-push-permission-view';
 import type { FeedPost } from '@/lib/posts/feed';
 import WaitTips from '@/components/WaitTips';
 import { Button } from '@/components/ui/Button';
-import { FOREVER_TIP_BAR_EVENT } from '@/lib/posts/wait-tips-sync';
+import { FOREVER_TIP_BAR_EVENT, claimForeverTipBarToast } from '@/lib/posts/wait-tips-sync';
 
 type WaitingPost = Pick<
   FeedPost,
@@ -22,7 +22,9 @@ export default function WaitExpectationLines({ post, postId }: { post: WaitingPo
   const tFeed = useTranslations('feed');
   const [foreverBar, setForeverBar] = useState(false);
   useEffect(() => {
-    const show = () => setForeverBar(true);
+    const show = () => {
+      if (claimForeverTipBarToast()) setForeverBar(true);
+    };
     window.addEventListener(FOREVER_TIP_BAR_EVENT, show);
     return () => window.removeEventListener(FOREVER_TIP_BAR_EVENT, show);
   }, []);

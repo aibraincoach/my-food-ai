@@ -35,7 +35,7 @@ async function resolveView(): Promise<PushPermissionView> {
 
 /** Browser permission plus this device's push registration for the signed-in account (#1597 A6). */
 export function usePushPermissionView(): PushPermissionView {
-  const [view, setView] = useState<PushPermissionView>(() => syncPushPermissionView());
+  const [view, setView] = useState<PushPermissionView>('unsupported');
 
   useEffect(() => {
     let cancelled = false;

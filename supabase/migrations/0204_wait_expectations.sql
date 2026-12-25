@@ -114,7 +114,7 @@ create or replace function public.record_meal_report(
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare r jsonb; shown jsonb; out_id uuid; report_id uuid; previous public.meal_reports;
   resolved_reason text; resolved_reasons text[];
-  duration_ms int; meal_kind text;
+  duration_ms bigint; meal_kind text;
 begin
   perform 1 from public.posts where id=p_post_id and user_id=auth.uid() and deleted_at is null and status='ready' for update;
   if not found then raise exception 'Meal unavailable' using errcode='42501';end if;
@@ -164,15 +164,16 @@ begin
   end if;
 
   select case when exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo') then 'photo' else 'typed' end,
-    round(extract(epoch from (
-      coalesce(
-        (select min(j.finished_at) from public.jobs j where j.post_id = p.id and j.kind = 'analyze' and j.status = 'finished'
-           and j.finished_at >= p.created_at),
-        clock_timestamp()
-      ) - p.created_at
-    )) * 1000)::int
+    (
+      select round(extract(epoch from (min(j.finished_at) - p.created_at)) * 1000)::bigint
+      from public.jobs j
+      where j.post_id = p.id and j.kind = 'analyze' and j.status = 'finished' and j.finished_at >= p.created_at
+    )
   into meal_kind, duration_ms
   from public.posts p where p.id = p_post_id;
+  if duration_ms is null or duration_ms < 0 or duration_ms > 86400000 then
+    duration_ms := null;
+  end if;
 
   select jsonb_build_object(
     'items',coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',i.name,'portion',i.portion_text,
@@ -321,7 +322,15 @@ begin
     'mail_attempts', o.attempts,
     'completed_at', o.completed_at,
     'opened_at', r.opened_at,
-    'analysis_duration_ms', nullif(r.snapshot->>'analysis_duration_ms', '')::int,
+    'analysis_duration_ms', (
+      case
+        when r.snapshot ? 'analysis_duration_ms'
+          and (r.snapshot->>'analysis_duration_ms') ~ '^[0-9]+$'
+          and (r.snapshot->>'analysis_duration_ms')::bigint between 0 and 86400000
+        then (r.snapshot->>'analysis_duration_ms')::int
+        else null
+      end
+    ),
     'meal_kind', r.snapshot->>'meal_kind',
     'meal_caption', coalesce(p.caption, ''),
     'meal_deleted', (p.id is null or p.deleted_at is not null)

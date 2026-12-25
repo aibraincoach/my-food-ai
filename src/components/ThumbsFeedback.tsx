@@ -17,13 +17,14 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint}:{post
  const t=useTranslations('postMenu');
  const router=useRouter();const [selection,setSelection]=useState<{revision:string;value:Verdict|null}|null>(null);const [pressed,setPressed]=useState<Verdict|null>(null);const [error,setError]=useState<{revision:string|null;message?:string}|null>(null); const [sheetOpen,setSheetOpen]=useState(false);const [thanks,setThanks]=useState(false);const [savedBar,setSavedBar]=useState<{showCorrect:boolean}|null>(null);
  useEffect(()=>{if(!savedBar)return;const timer=setTimeout(()=>setSavedBar(null),8000);return()=>clearTimeout(timer);},[savedBar]);
+ useEffect(()=>{if(!thanks)return;const timer=setTimeout(()=>setThanks(false),8000);return()=>clearTimeout(timer);},[thanks]);
  const saving=useRef<symbol|null>(null);const revision=JSON.stringify([postId,modelCommentId,fingerprint]);const revisionRef=useRef(revision);const busy=useSyncExternalStore(subscribeFeedbackErrors,()=>feedbackSavePending(revision),()=>false);
  const verdict=selection?.revision===revision?selection.value:null;
  const currentRevision=useRef({revision,modelCommentId,fingerprint});
  const translator=useRef(t);
  useLayoutEffect(()=>{translator.current=t;},[t]);
  const storedError=useSyncExternalStore(subscribeFeedbackErrors,()=>hasFeedbackError(revision),()=>false);
- useLayoutEffect(()=>{saving.current=null;revisionRef.current=revision;currentRevision.current={revision,modelCommentId,fingerprint};return()=>{saving.current=null;revisionRef.current='';};},[revision,modelCommentId,fingerprint]);
+ useLayoutEffect(()=>{saving.current=null;revisionRef.current=revision;currentRevision.current={revision,modelCommentId,fingerprint};return()=>{saving.current=null;revisionRef.current='';setThanks(false);};},[revision,modelCommentId,fingerprint]);
  useEffect(()=>{let live=true;
   const refresh=()=>{const displayed=currentRevision.current;void requestFeedback(postId).catch(()=>null).then(data=>{if(live&&revisionRef.current===displayed.revision&&!saving.current)setSelection({revision:displayed.revision,value:data?.model_comment_id===displayed.modelCommentId&&data?.item_fingerprint===displayed.fingerprint?data?.verdict??null:null});});};
   const onFeedback=(event:Event)=>{const detail=(event as CustomEvent).detail,current=currentRevision.current;if(detail?.postId===postId&&revisionRef.current===current.revision&&!saving.current&&detail.modelCommentId===current.modelCommentId&&detail.fingerprint===current.fingerprint){setSelection({revision:current.revision,value:detail.verdict});setError(null);}};

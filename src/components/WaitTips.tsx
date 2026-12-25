@@ -56,7 +56,7 @@ export default function WaitTips({ postId, hintsSeen }: { postId: string; hintsS
         <button
           type="button"
           aria-label={t('waitTipCloseMeal')}
-          className="absolute right-2 top-2 flex size-8 items-center justify-center text-muted"
+          className="absolute right-2 top-2 flex min-h-tap min-w-tap items-center justify-center text-muted"
           onClick={dismissMeal}
         >
           <Icon name="close" size={16} />

@@ -4,6 +4,21 @@ export const MEAL_TIP_DISMISS_EVENT = 'wait-tip-meal-dismiss';
 export const FOREVER_TIP_DISMISS_EVENT = 'wait-tips-forever';
 export const FOREVER_TIP_BAR_EVENT = 'wait-tips-forever-bar';
 
+let foreverTipBarClaimed = false;
+let foreverTipBarTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** One fixed toast for the whole app when several meals are waiting (#1597). */
+export function claimForeverTipBarToast(): boolean {
+  if (foreverTipBarClaimed) return false;
+  foreverTipBarClaimed = true;
+  if (foreverTipBarTimer) clearTimeout(foreverTipBarTimer);
+  foreverTipBarTimer = setTimeout(() => {
+    foreverTipBarClaimed = false;
+    foreverTipBarTimer = null;
+  }, 5000);
+  return true;
+}
+
 export function mealTipDismissStorageKey(postId: string) {
   return `wait-tip-dismissed:${postId}`;
 }
