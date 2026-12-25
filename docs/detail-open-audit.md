@@ -8,7 +8,7 @@ Measured 2026-11-04 UTC against current main and production `ca07be7014431d49203
 
 ## Owner report and limits
 
-Owner reports about14 seconds after tapping Details in the installed website on an iPhone using XL Axiata Prioritas5G in Indonesia. The installed app exposes no address bar, so the exact meal URL was unavailable. Owner explicitly requests documentation for a future fleet, not a fix now.
+Owner reports about14 seconds after tapping Details in the installed website on an iPhone using a 5G phone connection in Indonesia. The installed app exposes no address bar, so the exact meal URL was unavailable. Owner explicitly requests documentation for a future fleet, not a fix now.
 
 The14-second observation was not reproduced or traced on that device. We cannot honestly allocate its14 seconds to individual causes or attribute the reported500GB egress to this route. Tests below use an existing designated test-account meal, Chromium390×844, and synthetic network settings from OCI. They are not measurements of Indonesian5G, Safari, iOS installed-app behavior, or the owner’s exact meal/account. Service workers were blocked to expose network transfers; installed-PWA caching remains unmeasured.
 
