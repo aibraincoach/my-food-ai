@@ -39,7 +39,9 @@ def load_notice_country_codes():
 
 def format_filtered_notice(codes):
     names = [EN_COUNTRY_NAMES.get(code, code) for code in sorted(codes)]
-    if len(names) == 1:
+    if not names:
+        country_text = 'the selected region'
+    elif len(names) == 1:
         country_text = names[0]
     elif len(names) == 2:
         country_text = f'{names[0]} and {names[1]}'

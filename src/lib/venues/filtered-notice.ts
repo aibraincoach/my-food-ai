@@ -13,14 +13,18 @@ const EN_NAMES: Record<string, string> = {
 };
 
 const JA_NAMES: Record<string, string> = {
+  CA: 'カナダ',
+  US: 'アメリカ',
   JP: '日本',
+  ID: 'インドネシア',
+  VN: 'ベトナム',
+  TH: 'タイ',
   MY: 'マレーシア',
+  SG: 'シンガポール',
 };
 
 function sortedCodes(): string[] {
-  const codes = [...countryCodes];
-  codes.sort();
-  return codes;
+  return [...new Set(countryCodes)].sort();
 }
 
 function formatEnglishList(names: string[]): string {
