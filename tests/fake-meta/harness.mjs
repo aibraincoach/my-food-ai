@@ -9,7 +9,7 @@ import {createClient} from '@supabase/supabase-js';
 import {listFixtureObjects} from './storage-cleanup.mjs';
 import {startFakeMeta} from './server.mjs';
 export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
- // This harness takes the global worker lease of the shared database for the whole run, which stops every
+ // This harness takes both worker slots of the shared database for the whole run, which stops every
  // deployed worker. It refuses to start unless that is explicitly accepted, and releases the lease in finally.
  if(process.env.ALLOW_SHARED_DB_TESTS!=='1')throw new Error('Refusing to run: this harness holds the global worker lease of the shared database and pauses live workers. Set ALLOW_SHARED_DB_TESTS=1 to run it (never during a demo).');
  for(const key of ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY','TEST_USER_EMAIL','TEST_USER_PASSWORD'])assert.ok(process.env[key],`${key} is required`);
@@ -20,7 +20,7 @@ export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
  const originalFetch=globalThis.fetch;
  const previousEnv=Object.fromEntries(['MODEL_API_BASE_URL','MODEL_API_KEY','FDC_API_KEY'].map(key=>[key,process.env[key]]));
  const fake=await startFakeMeta(modelResponses);const allowed=new Set([new URL(fake.origin).origin,supabaseOrigin]);
- const violations=[];let ownerId,leaseHolder=null,leaseKeepalive=null,leaseLost=false;const created=[],paths=[],cacheInserted=[];const fixtureJobs=new Set();
+ const violations=[];let ownerId,leaseKeepalive=null,leaseLost=false;const leaseHolders=[];const created=[],paths=[],cacheInserted=[];const fixtureJobs=new Set();
  const cleanup=async()=>{
   const problems=[];
   // Every step runs on its own, so one failure never skips the rest. Releasing the worker lease and the
@@ -38,7 +38,7 @@ export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
    await step('fixture cache',async()=>{if(cacheInserted.length){const {error}=await admin.from('fdc_cache').delete().in('query',cacheInserted);if(error)throw error;}});
   } finally {
    clearInterval(leaseKeepalive);
-   await step('worker lease',async()=>{if(leaseHolder){const {error}=await admin.rpc('release_worker_lease',{p_holder:leaseHolder});if(error)throw error;}});
+   await step('worker lease',async()=>{for(const holder of leaseHolders){const {error}=await admin.rpc('release_worker_lease',{p_holder:holder});if(error)throw error;}});
    await step('session',()=>user.auth.signOut({scope:'local'}));
    try { await fake.close(); } finally {
     globalThis.fetch=originalFetch;
@@ -63,19 +63,19 @@ export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
   assert.equal(correctionProbe?.code,'42501','Pipeline requires item16 migration0007b persist RPC visible through PostgREST');
   const {error:ownershipProbe}=await admin.rpc('post_work_matches',{p_post_id:missingPost,p_job_id:null});
   assert.equal(ownershipProbe,null,'Pipeline requires execution-ownership migration0007b visible through PostgREST');
-  // Hold the global worker lease for the whole run. Production workers only claim jobs while they
-  // hold it, so a requeued fixture job is never claimable by them, whatever its run_after says.
-  const holder=`fixture-${randomUUID()}`;
-  for(let waited=0;;waited+=2000){
+  // Hold both worker slots for the whole run. Production workers only claim jobs while they
+  // hold one, so a requeued fixture job is never claimable by them, whatever its run_after says.
+  for(let waited=0;leaseHolders.length<2;waited+=2000){
+   const holder=`fixture-${randomUUID()}`;
    const {data:got,error:leaseError}=await admin.rpc('try_acquire_worker_lease',{p_holder:holder,ttl_seconds:120});
    assert.equal(leaseError,null);
-   if(got){leaseHolder=holder;break;}
+   if(got){leaseHolders.push(holder);continue;}
    assert.ok(waited<60000,'The worker lease stayed held by another worker; refusing to run fixtures beside a live worker');
    await new Promise(resolve=>setTimeout(resolve,2000));
   }
   // A short lease kept alive here (try_acquire_worker_lease cannot extend a lease its own holder still has, so the
   // row is updated directly). If it is ever lost the run stops at the next drain instead of racing live workers.
-  leaseKeepalive=setInterval(()=>{admin.from('worker_lease').update({expires_at:new Date(Date.now()+120_000).toISOString()}).eq('id',1).eq('holder',leaseHolder).select('id').then(({data,error})=>{if(error||!data?.length)leaseLost=true;},()=>{leaseLost=true;});},30_000);
+  leaseKeepalive=setInterval(()=>{admin.from('worker_lease').update({expires_at:new Date(Date.now()+120_000).toISOString()}).in('holder',leaseHolders).select('id').then(({data,error})=>{if(error||data?.length!==2)leaseLost=true;},()=>{leaseLost=true;});},30_000);
   leaseKeepalive.unref?.();
   const fdc={...JSON.parse(await readFile(new URL('./fixtures/fdc.json',import.meta.url),'utf8')),...searchFixtures};
   for(const [term,payload]of Object.entries(fdc)){

@@ -36,15 +36,14 @@ export async function renewLease(
   if (data !== true) throw ioError("Worker lease is no longer held.", null);
 }
 
-/** True when this holder owns the singleton worker lease and it has not expired. */
-export async function holdsActiveLease(admin: SupabaseClient, holder: string): Promise<boolean> {
+/** The worker slot (1 or 2) this holder has and that has not expired, or null. */
+export async function activeLeaseSlot(admin: SupabaseClient, holder: string): Promise<number | null> {
   const { data, error, status } = await admin
     .from("worker_lease")
-    .select("holder")
-    .eq("id", 1)
+    .select("id")
     .eq("holder", holder)
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
   if (error) throw ioError(`read lease failed: ${error.message}`, error, status);
-  return data?.holder === holder;
+  return data?.id ?? null;
 }

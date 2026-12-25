@@ -1,3 +1,4 @@
+import { fdcOutageOpen } from "./outage";
 import {freshFdcCache} from './cache-age';
 import {abortSignals} from '@/lib/cancellation';
 import {encodeCacheFood,decodeCacheFood} from './cache';
@@ -20,6 +21,11 @@ import { setTimeout as wait } from "node:timers/promises";
 /** USDA's data service answered its generic 400 for a valid request: an outage, not a bad query. */
 export class FdcUnavailable extends ApiError {
   constructor() { super(503, "", "fdc: unavailable"); this.name = "FdcUnavailable"; }
+}
+
+/** A search has no "not found": no match is a 200 with an empty list. So a 404 is the service being down (#1906). */
+export function fdcSearchDown(status: number, body: string): boolean {
+  return status === 404 || fdcGatewayBadRequest(status, body);
 }
 
 /** True only for the gateway's generic 400 body; a validation 400 naming a field stays final. */
@@ -214,7 +220,7 @@ function sharedSearchCandidates(query: string, signal?: AbortSignal): Promise<[F
       });
       if (!response.ok) {
         const body = await response.text();
-        if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+        if (fdcSearchDown(response.status, body)) throw new FdcUnavailable();
         throw new ApiError(response.status, body, `fdc: search failed with ${response.status}.`);
       }
       try { return asFoods(await response.json()); }
@@ -320,7 +326,8 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal: signal?abortSignals.any([signal,abortSignals.timeout(30000)]):abortSignals.timeout(30000)});
   if (!response.ok) {
     const body = await response.text();
-    if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+    // A food id answers 404 when it was withdrawn, and also while the service is down (seen Dec 20).
+    if (fdcGatewayBadRequest(response.status, body) || response.status === 404 && await fdcOutageOpen(admin)) throw new FdcUnavailable();
     throw new ApiError(response.status, body, "fdc: retained food could not be loaded.");
   }
   const payload: unknown = await response.json();
