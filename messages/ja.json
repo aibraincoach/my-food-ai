@@ -2067,7 +2067,8 @@
     "zoomOut": "縮小",
     "close": "閉じる",
     "openMeal": "食事を開く",
-    "attributionProtomaps": "Protomaps"
+    "attributionProtomaps": "Protomaps",
+    "mergedPlaces": "場所を選ぶ"
   },
   "push": {
     "fallbackTitle": "食事",

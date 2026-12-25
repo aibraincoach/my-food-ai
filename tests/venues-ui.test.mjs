@@ -9,7 +9,7 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 import {onError, getMessageFallback} from '../src/i18n/strict.ts';
 import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
 import {displayVenueName} from '../src/lib/venues/display.ts';
-import {mergeMarkersForScreen, parseOwnMapResponse} from '../src/lib/map/map.ts';
+import {mergeMarkersForScreen, mergedPinSelected, mergedPinTapAction, parseOwnMapResponse} from '../src/lib/map/map.ts';
 import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
 
 const jsx = (type, props) => ({type, props});
@@ -153,6 +153,57 @@ test('mergeMarkersForScreen sums counts and greys when any pin is unnamed', () =
   assert.equal(merged.length, 1);
   assert.equal(merged[0].count, 3);
   assert.equal(merged[0].kind, 'unnamed');
+  assert.deepEqual(merged[0].memberIds, ['a', 'b']);
+});
+
+test('Discover area pins never merge with each other or with places', () => {
+  const markers = [
+    {id: 'area-1', lat: 1, lng: 1, count: 3, kind: 'area', label: 'Area 1'},
+    {id: 'area-2', lat: 1, lng: 1, count: 2, kind: 'area', label: 'Area 2'},
+    {id: 'p-1', lat: 1, lng: 1, count: 1, kind: 'named', label: 'Place'},
+  ];
+  const close = {x: 50, y: 50};
+  const merged = mergeMarkersForScreen(markers, {'area-1': close, 'area-2': close, 'p-1': close}, 40);
+  const areas = merged.filter(pin => pin.kind === 'area');
+  assert.equal(areas.length, 2);
+  assert.ok(merged.some(pin => pin.memberIds.length === 1 && pin.memberIds[0] === 'p-1'));
+});
+
+test('merge order is stable when marker input order changes', () => {
+  const positions = {alpha: {x: 0, y: 0}, beta: {x: 10, y: 0}};
+  const forward = mergeMarkersForScreen(
+    [{id: 'beta', lat: 0, lng: 0, count: 1, kind: 'named', label: 'B'}, {id: 'alpha', lat: 0, lng: 0, count: 1, kind: 'named', label: 'A'}],
+    positions,
+  );
+  const backward = mergeMarkersForScreen(
+    [{id: 'alpha', lat: 0, lng: 0, count: 1, kind: 'named', label: 'A'}, {id: 'beta', lat: 0, lng: 0, count: 1, kind: 'named', label: 'B'}],
+    positions,
+  );
+  assert.deepEqual(forward.map(pin => pin.id), backward.map(pin => pin.id));
+  assert.deepEqual(forward[0].memberIds, ['alpha', 'beta']);
+});
+
+test('changing projected positions re-merges pins after pan or zoom', () => {
+  const markers = [
+    {id: 'a', lat: 0, lng: 0, count: 1, kind: 'named', label: 'A'},
+    {id: 'b', lat: 0, lng: 0, count: 1, kind: 'named', label: 'B'},
+  ];
+  assert.equal(mergeMarkersForScreen(markers, {a: {x: 0, y: 0}, b: {x: 20, y: 0}}, 40).length, 1);
+  assert.equal(mergeMarkersForScreen(markers, {a: {x: 0, y: 0}, b: {x: 80, y: 0}}, 40).length, 2);
+});
+
+test('merged pin selection survives when any member was chosen', () => {
+  const pin = {id: 'a+b', memberIds: ['a', 'b']};
+  assert.equal(mergedPinSelected('b', pin), true);
+  assert.equal(mergedPinSelected('c', pin), false);
+});
+
+test('merged pin tap zooms until max zoom then lists every place', () => {
+  const positions = {a: {x: 0, y: 0}, b: {x: 18, y: 0}};
+  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, positions), 'zoom');
+  assert.equal(mergedPinTapAction(['a', 'b'], 13.999, 14, positions), 'list');
+  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, {a: {x: 1, y: 1}, b: {x: 1, y: 1}}), 'list');
+  assert.equal(mergedPinTapAction(['only'], 5, 14, positions), 'select');
 });
 
 test('venue category and distance labels', () => {

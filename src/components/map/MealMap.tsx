@@ -1,12 +1,12 @@
 'use client';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import {useTranslations} from 'next-intl';
 import type {Map as MapLibreMap, StyleSpecification} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   clampZoom, MAP_ATTRIBUTION_URL, MAP_BASEMAP_DETAIL_URL, MAP_BASEMAP_WORLD_URL, MAP_GLYPHS_URL,
   MAP_MAX_ZOOM, MAP_MIN_ZOOM, MAP_PROTOMAPS_URL, MAP_SPRITE_URL, MAP_TILE_TIMEOUT_MS,
-  mergeMarkersForScreen,
+  mergeMarkersForScreen, mergedPinSelected, mergedPinTapAction,
   type MapBounds,
 } from '@/lib/map/map';
 
@@ -27,6 +27,7 @@ type Props = {
   markers: MapMarker[];
   selectedId?: string | null;
   onMarker?: (id: string) => void;
+  onMarkerList?: (ids: string[]) => void;
   onBoundsChange?: (bounds: MapBounds) => void;
   onZoomLimit?: () => void;
   onTilesFailed?: () => void;
@@ -80,7 +81,7 @@ function loadEngine(): Promise<MapEngine> {
  * host is contacted for tiles, fonts or icons. */
 export default function MealMap({
   center, zoom, minZoom = MAP_MIN_ZOOM, maxZoom = MAP_MAX_ZOOM, markers, selectedId,
-  onMarker, onBoundsChange, onZoomLimit, onTilesFailed, tileTimeoutMs = MAP_TILE_TIMEOUT_MS, className = '',
+  onMarker, onMarkerList, onBoundsChange, onZoomLimit, onTilesFailed, tileTimeoutMs = MAP_TILE_TIMEOUT_MS, className = '',
 }: Props) {
   const t = useTranslations('map');
   const container = useRef<HTMLDivElement>(null);
@@ -91,12 +92,12 @@ export default function MealMap({
   const [positions, setPositions] = useState<Record<string, {x: number; y: number}>>({});
 
   const propsRef = useRef({center, zoom, minZoom, maxZoom, markers, tileTimeoutMs});
-  const callbacks = useRef({onBoundsChange, onZoomLimit, onTilesFailed, onMarker});
+  const callbacks = useRef({onBoundsChange, onZoomLimit, onTilesFailed, onMarker, onMarkerList});
   const loadedRef = useRef(false);
   const failedRef = useRef(false);
   useEffect(() => {
     propsRef.current = {center, zoom, minZoom, maxZoom, markers, tileTimeoutMs};
-    callbacks.current = {onBoundsChange, onZoomLimit, onTilesFailed, onMarker};
+    callbacks.current = {onBoundsChange, onZoomLimit, onTilesFailed, onMarker, onMarkerList};
   });
 
   const projectMarkers = (map: MapLibreMap) => {
@@ -200,6 +201,7 @@ export default function MealMap({
         map.on('zoom', () => {
           // Clear the banner when the zoom drops below the cap (wheel/pinch), not only on the minus button.
           setLimitHit(map.getZoom() >= propsRef.current.maxZoom - 0.001);
+          projectMarkers(map);
         });
         map.on('resize', () => projectMarkers(map));
       } catch (error) {
@@ -249,23 +251,33 @@ export default function MealMap({
     {!loaded && !failed && <p role="status" className="absolute left-2 top-2 z-10 rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('loading')}</p>}
     {failed && <div data-map-tiles-failed className="absolute inset-0 flex items-center justify-center bg-card p-4" />}
     {!failed && mergeMarkersForScreen(markers, positions).map(marker => {
-      const clusterIds = marker.id.includes('+') ? marker.id.split('+') : [marker.id];
-      const clusterPoints = clusterIds.map(id => positions[id]).filter((point): point is {x: number; y: number} => Boolean(point));
+      const clusterPoints = marker.memberIds.map(id => positions[id]).filter((point): point is {x: number; y: number} => Boolean(point));
       const position = clusterPoints.length
         ? {x: clusterPoints.reduce((sum, point) => sum + point.x, 0) / clusterPoints.length, y: clusterPoints.reduce((sum, point) => sum + point.y, 0) / clusterPoints.length}
-        : positions[marker.tapId];
+        : positions[marker.memberIds[0]];
       if (!position) return null;
-      const selected = marker.tapId === selectedId || marker.id === selectedId;
+      const selected = mergedPinSelected(selectedId, marker);
       const unnamed = marker.kind === 'unnamed';
       const area = marker.kind === 'area';
-      return <button key={marker.id} type="button" data-map-marker={marker.tapId} data-kind={marker.kind}
+      const handlePress = (event: MouseEvent) => {
+        event.stopPropagation();
+        const map = mapRef.current;
+        const action = mergedPinTapAction(marker.memberIds, map?.getZoom() ?? zoom, maxZoom, positions);
+        if (action === 'select') callbacks.current.onMarker?.(marker.memberIds[0]!);
+        else if (action === 'list') callbacks.current.onMarkerList?.(marker.memberIds);
+        else if (map) {
+          const next = clampZoom(Math.round(map.getZoom()) + 2, minZoom, maxZoom);
+          map.easeTo({center: [marker.lng, marker.lat], zoom: next, duration: 250});
+        }
+      };
+      return <button key={marker.id} type="button" data-map-marker={marker.memberIds.join('+')} data-kind={marker.kind}
         aria-label={marker.label} aria-pressed={selected}
-        onClick={event => { event.stopPropagation(); onMarker?.(marker.tapId); }}
-        className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-circle text-center text-[13px] font-semibold ${area
-          ? 'flex size-12 items-center justify-center border-2 border-text bg-accent/25'
+        onClick={handlePress}
+        className={`absolute z-10 flex size-tap min-w-tap -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-circle text-center text-[13px] font-semibold ${area
+          ? 'border-2 border-text bg-accent/25'
           : unnamed
-            ? 'flex size-9 items-center justify-center bg-muted text-surface'
-            : 'flex size-9 items-center justify-center border border-line bg-white text-text'} ${selected ? 'ring-2 ring-text' : ''}`}
+            ? 'bg-muted text-surface'
+            : 'border border-line bg-white text-text'} ${selected ? 'ring-2 ring-text' : ''}`}
         style={{left: position.x, top: position.y}}>{marker.count}</button>;
     })}
     {!failed && <div className="absolute right-2 top-2 z-10 flex flex-col gap-1">

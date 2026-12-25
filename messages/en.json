@@ -2067,7 +2067,8 @@
     "zoomOut": "Zoom out",
     "close": "Close",
     "openMeal": "Open meal",
-    "attributionProtomaps": "Protomaps"
+    "attributionProtomaps": "Protomaps",
+    "mergedPlaces": "Choose a place"
   },
   "push": {
     "fallbackTitle": "Your meal",

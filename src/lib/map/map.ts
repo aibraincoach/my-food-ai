@@ -227,6 +227,7 @@ export function distinctPeople(meals: readonly { handle: string }[]): number {
 }
 
 export const MAP_PIN_MERGE_PX = 40;
+export const MAP_PIN_TAP_PX = 44;
 
 export type ScreenMapPin = {
   id: string;
@@ -235,54 +236,83 @@ export type ScreenMapPin = {
   count: number;
   kind: 'named' | 'unnamed' | 'area';
   label: string;
-  /** When pins merge visually, taps still open this marker id. */
-  tapId: string;
+  memberIds: string[];
 };
 
-/** Merge on-screen pins closer than the threshold; grey when any clustered meal has no venue. */
+/** Selection stays on a merged pin when any of its places was already chosen. */
+export function mergedPinSelected(selectedId: string | null | undefined, pin: Pick<ScreenMapPin, 'id' | 'memberIds'>): boolean {
+  if (!selectedId) return false;
+  return pin.memberIds.includes(selectedId) || pin.id === selectedId;
+}
+
+/** Merged pins zoom apart until max zoom, then open a place list. Singles select immediately. */
+export function mergedPinTapAction(
+  memberIds: readonly string[],
+  zoom: number,
+  maxZoom: number,
+  positions: Readonly<Record<string, {x: number; y: number}>>,
+): 'select' | 'zoom' | 'list' {
+  if (memberIds.length <= 1) return 'select';
+  const first = positions[memberIds[0]];
+  const coincident = Boolean(first) && memberIds.every(id => {
+    const point = positions[id];
+    return point && Math.hypot(first!.x - point.x, first!.y - point.y) < 1;
+  });
+  if (zoom >= maxZoom - 0.001 || coincident) return 'list';
+  return 'zoom';
+}
+
+function screenPin(marker: {id: string; lat: number; lng: number; count: number; kind: ScreenMapPin['kind']; label: string}, memberIds: string[]): ScreenMapPin {
+  return {...marker, memberIds};
+}
+
+/** Merge on-screen place pins closer than the threshold; Discover areas never merge. */
 export function mergeMarkersForScreen<T extends {id: string; lat: number; lng: number; count: number; kind: 'named' | 'unnamed' | 'area'; label: string}>(
   markers: readonly T[],
   positions: Readonly<Record<string, {x: number; y: number}>>,
   threshold = MAP_PIN_MERGE_PX,
 ): ScreenMapPin[] {
-  const rest = [...markers];
+  const areas = markers.filter(marker => marker.kind === 'area').map(marker => screenPin(marker, [marker.id]));
+  const mergeable = markers.filter(marker => marker.kind !== 'area').slice().sort((left, right) => left.id.localeCompare(right.id));
+  const used = new Set<string>();
   const merged: ScreenMapPin[] = [];
-  while (rest.length) {
-    const seed = rest.shift()!;
+  for (const seed of mergeable) {
+    if (used.has(seed.id)) continue;
     const seedPos = positions[seed.id];
     if (!seedPos) {
-      merged.push({...seed, tapId: seed.id});
+      used.add(seed.id);
+      merged.push(screenPin(seed, [seed.id]));
       continue;
     }
     const cluster = [seed];
-    for (let index = rest.length - 1; index >= 0; index -= 1) {
-      const other = rest[index];
+    used.add(seed.id);
+    for (const other of mergeable) {
+      if (used.has(other.id)) continue;
       const otherPos = positions[other.id];
       if (!otherPos) continue;
-      const distance = Math.hypot(seedPos.x - otherPos.x, seedPos.y - otherPos.y);
-      if (distance < threshold) {
+      if (Math.hypot(seedPos.x - otherPos.x, seedPos.y - otherPos.y) < threshold) {
         cluster.push(other);
-        rest.splice(index, 1);
+        used.add(other.id);
       }
     }
     if (cluster.length === 1) {
-      merged.push({...seed, tapId: seed.id});
+      merged.push(screenPin(seed, [seed.id]));
       continue;
     }
+    const members = cluster.map(marker => marker.id).sort((left, right) => left.localeCompare(right));
     const count = cluster.reduce((sum, marker) => sum + marker.count, 0);
     const unnamed = cluster.some(marker => marker.kind === 'unnamed');
     const named = cluster.some(marker => marker.kind === 'named');
     const kind: ScreenMapPin['kind'] = unnamed ? 'unnamed' : named ? 'named' : seed.kind;
-    const tapId = cluster.slice().sort((left, right) => right.count - left.count || left.id.localeCompare(right.id))[0].id;
     merged.push({
-      id: cluster.map(marker => marker.id).sort().join('+'),
+      id: members.join('+'),
       lat: seed.lat,
       lng: seed.lng,
       count,
       kind,
-      label: cluster.map(marker => marker.label).join(' · '),
-      tapId,
+      label: cluster.slice().sort((left, right) => left.id.localeCompare(right.id)).map(marker => marker.label).join(' · '),
+      memberIds: members,
     });
   }
-  return merged;
+  return [...merged, ...areas].sort((left, right) => left.memberIds[0].localeCompare(right.memberIds[0]));
 }
