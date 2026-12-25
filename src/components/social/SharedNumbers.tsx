@@ -8,7 +8,7 @@ import {hasNumbers,type SharedNumbers} from '@/lib/social/shared-numbers';
 export function SharedNumbersBox({numbers,tall=false,children}:{numbers:SharedNumbers;tall?:boolean;children:ReactNode}){
  const t=useTranslations('social'),[first]=useState(numbers);
  if(numbers==='none')return null;
- const box='flex flex-col justify-center '+(tall?'min-h-16':'text-detail leading-[1.4] min-h-[2lh]');
+ const box='flex flex-col justify-center '+(tall?'min-h-16':'text-detail leading-[1.4] min-h-[42px]');
  if(!hasNumbers({numbers}))return <div role="status" data-shared-numbers={numbers} className={box+' gap-1.5'}>
   <p className="text-detail text-muted">{t('numbersComing')}</p><span aria-hidden="true" className="h-0.5 w-24 rounded-full bg-line"/>
  </div>;
