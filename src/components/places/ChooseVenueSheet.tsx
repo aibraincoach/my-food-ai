@@ -86,6 +86,7 @@ function ChooseVenueSheetBody({
   }, [query, activePoint, searchRetry]);
 
   const onQueryChange = (value: string) => {
+    if (confirmRemove) return;
     setQuery(value);
     setSearchFailed(false);
     setMoveError(null);
@@ -138,7 +139,7 @@ function ChooseVenueSheetBody({
         <span className="sr-only">{t('searchByName')}</span>
         <input data-venue-search value={query} onChange={event => onQueryChange(event.target.value)} placeholder={t('searchPlaceholder')} disabled={moving || confirmRemove}
           className="min-h-tap min-w-0 flex-1 bg-transparent text-body outline-none focus:outline-none focus-visible:outline-none" inputMode="search" type="search" />
-        {query && <button type="button" className="min-h-tap shrink-0 text-detail text-muted" onClick={() => onQueryChange('')}>{t('clearSearch')}</button>}
+        {query && <button type="button" disabled={moving || confirmRemove} className="min-h-tap shrink-0 text-detail text-muted disabled:opacity-40" onClick={() => onQueryChange('')}>{t('clearSearch')}</button>}
       </label>
       {showNearby && <button type="button" disabled={moving || locating || confirmRemove} className="mt-1 flex h-[52px] w-full items-center gap-3 border-b border-hairline text-left"
         onClick={() => void whereNow()}>
@@ -173,7 +174,10 @@ function ChooseVenueSheetBody({
           return <li key={venue.id}>
             <button type="button" disabled={moving || confirmRemove || current} aria-current={current ? 'true' : undefined}
               className="flex min-h-tap w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left disabled:opacity-100"
-              onClick={() => void pick(venue)}>
+              onClick={() => {
+                if (moving || confirmRemove || venue.id === currentPlaceId) return;
+                void pick(venue);
+              }}>
               {venueLine(venue, current, t)}
             </button>
           </li>;

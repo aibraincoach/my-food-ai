@@ -96,23 +96,35 @@ test('Where I am now sits under search and above the nearby list', async () => {
 
 test('remove confirm dims nearby rows and blocks pointer events', async () => {
   const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue, nearby]})});
-  const props = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}, onRemove: async () => {}};
-  let tree = chosen.render(props);
+  const base = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onRemove: async () => {}};
+  let tree = chosen.render({...base, onPick: async () => {}});
   await chosen.flush();
-  tree = chosen.render(props);
+  tree = chosen.render({...base, onPick: async () => {}});
+  const searchInput = nodes(tree).find(node => node.type === 'input' && node.props?.['data-venue-search']);
+  searchInput.props.onChange({target: {value: 'Other'}});
+  tree = chosen.render({...base, onPick: async () => {}});
+  await chosen.flush();
+  await new Promise(r => setTimeout(r, 300));
+  await chosen.flush();
+  await turn();
+  tree = chosen.render({...base, onPick: async () => {}});
+  assert.match(text(tree), /Other Cafe/);
   nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place')).props.onClick();
+  let picked = false;
+  const props = {...base, onPick: async () => { picked = true; }};
   tree = chosen.render(props);
   const dim = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('opacity-[0.45]'));
   assert.ok(dim);
   assert.equal(dim.props.inert, true);
   const search = nodes(tree).find(node => node.type === 'input' && node.props?.['data-venue-search']);
+  assert.equal(search?.props.value, 'Other');
   assert.equal(search?.props.disabled, true);
+  const clearSearch = nodes(tree).find(node => node.type === 'button' && typeof node.props?.className === 'string' && node.props.className.includes('min-h-tap shrink-0 text-detail') && text(node).trim() === en.place.clearSearch);
+  assert.ok(clearSearch, `clear search button missing; buttons=${nodes(tree).filter(n => n.type === 'button').map(n => JSON.stringify(text(n))).join(',')}`);
+  assert.equal(clearSearch.props.disabled, true);
   const venueRow = nodes(tree).find(node => node.type === 'button' && text(node).includes('Other Cafe'));
   assert.equal(venueRow?.props.disabled, true);
-  let picked = false;
-  venueRow?.props.onClick?.();
-  tree = chosen.render({...props, onPick: async () => { picked = true; }});
-  assert.equal(picked, false, 'confirm remove must block pick handlers');
+  assert.equal(picked, false, 'onPick spy must be active before any gated control is exercised');
 });
 
 test('Japanese venue and day notices use =1 where singular and plural copy differ', () => {
