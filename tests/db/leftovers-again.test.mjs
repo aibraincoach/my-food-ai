@@ -48,5 +48,5 @@ insert into public.upload_failures(user_id,kind,stage) values('${other}','attach
 rollback;`);
   assert.match(log.stdout, /own row added/);
   assert.match(log.stdout, /rows visible:0/, 'a person cannot read the log back');
-  assert.match(log.stderr, /row-level security/, 'a row for another person is refused');
+  assert.match(log.stderr, /Not report owner/, 'a row for another person is refused');
 });

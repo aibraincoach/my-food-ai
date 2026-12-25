@@ -57,8 +57,10 @@ export async function GET(request: Request) {
       running: status.running,
     }, { headers });
   } catch (e) {
+    // Public address: the real error goes to the log only.
+    console.error("tick failed", e instanceof Error ? e.message : "error");
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : machineMessage("route_a61f18c241a5") },
+      { error: machineMessage("route_a61f18c241a5") },
       { status: 500, headers }
     );
   }

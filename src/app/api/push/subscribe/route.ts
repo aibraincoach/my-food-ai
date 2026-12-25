@@ -18,6 +18,8 @@ export async function POST(request: Request) {
   const { error } = await createAdminClient().from("push_subscriptions").upsert({
     user_id: user.id, endpoint: subscription.endpoint,
     keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
+    // Registering again makes this the newest device, so the ten-device limit drops an unused one first.
+    created_at: new Date().toISOString(),
   }, { onConflict: "endpoint" });
   if (error) return NextResponse.json({ message_code: "route_0f95528cf124" }, { status: 500 });
   return NextResponse.json({ ok: true });
