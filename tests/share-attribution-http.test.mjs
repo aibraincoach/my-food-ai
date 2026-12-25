@@ -47,9 +47,9 @@ test('actual opaque landing→verified signin→first capture, private consent, 
  const projection=async entry=>checked(await db.rpc('read_attributed_sharer',{p_viewer:entry.id}),'Current suggestion read failed');
  const follow=async(follower,followee)=>checked(await db.from('follows').select('status')
   .eq('follower_id',follower.id).eq('followee_id',followee.id).maybeSingle(),'Follow read failed');
- async function unfollow(jar,owner){
-  const response=await send('/api/social/follow',{method:'POST',jar,body:{handle:owner.handle,action:'unfollow'}});
-  ok(response.status===200&&(await json(response)).result===true,'Ordinary unfollow failed');
+ async function act(jar,person,action){
+  const response=await send('/api/social/follow',{method:'POST',jar,body:{handle:person.handle,action}});
+  ok(response.status===200&&(await json(response)).result===true,'Ordinary '+action+' failed');
  }
  try{
   const owner=await account(),publicViewer=await account(),invalidViewer=await account(),privateViewer=await account(),ownerJar=await ownerSession(owner);
@@ -59,21 +59,23 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   phase='M_CODE_LANDING';const publicCode=checked(await db.from('posts').select('share_code').eq('id',publicMeal).single(),'Exact public share code read failed').share_code;ok(/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(publicCode),'Public code shape changed');await landing('/m/'+publicCode,publicTag);const resolved=await send('/m/'+publicCode);ok(resolved.status===307&&new URL(resolved.headers.get('location'),origin).href===origin+'/social/'+publicMeal,'Clean m code did not resolve exact owned meal');await textBounded(resolved,4096);
   phase='LANDING_CLASSES';const path='/social/'+publicMeal,known=await landing(path,publicTag),unknown=await landing(path,randomBytes(16).toString('base64url')),expired=await landing(path,expiredTag);ok(JSON.stringify(known.shape)===JSON.stringify(unknown.shape)&&JSON.stringify(known.shape)===JSON.stringify(expired.shape),'Landing validity changed transport class');ok(known.jar.get('__Host-mfa-share')===hash(publicTag),'Pending cookie was not opaque token digest');
   phase='FIRST_AUTH_CAPTURE';await signin(publicViewer,known.jar,path);let first=await receipt(publicViewer);ok(first?.sharer_id===owner.id&&first.token_hash===hash(publicTag)&&first.target_private===false,'Verified first Auth capture mismatch');const again=await landing(path,otherTag);await signin(publicViewer,again.jar,path);first=await receipt(publicViewer);ok(first?.token_hash===hash(publicTag),'Later signin overwrote first attribution');
-  ok((await follow(publicViewer,owner))?.status==='accepted'&&await follow(owner,publicViewer)===null,'Verified sign-in must accept exactly the forward follow');
-  ok(await projection(publicViewer)===null,'Already followed public sharer stays in onboarding suggestions');
+  ok((await follow(publicViewer,owner))?.status==='pending'&&await follow(owner,publicViewer)===null,'Verified sign-in must leave exactly one forward request waiting');
+  ok(await projection(publicViewer)===null,'Already requested public sharer stays in onboarding suggestions');
   phase='INVALID_NO_WRITE';for(const candidate of[unknown,expired]){await signin(invalidViewer,candidate.jar,path);ok(await receipt(invalidViewer)===null,'Invalid/expired capture wrote an attribution');}
   phase='PRIVATE_GRANT';const create=await send('/api/social/'+privateMeal+'/link',{method:'POST',jar:ownerJar,body:{showName:true}});ok(create.status===200,'Private grant creation failed');const grant=await json(create);ok(typeof grant.secret==='string'&&/^[A-Za-z0-9]{22}$/.test(grant.secret),'Private grant shape failed');const privateTag=await mint(ownerJar,privateMeal,true),privatePath='/s/'+grant.secret;
   const transplant=await landing(path,privateTag);await signin(invalidViewer,transplant.jar,path);ok(await receipt(invalidViewer)===null,'Transplanted private tag revealed its owner');const forged=await landing(privatePath,privateTag);forged.jar.set('__Host-mfa-share',hash(privateTag)+'.'+'f'.repeat(64));await signin(invalidViewer,forged.jar,privatePath);ok(await receipt(invalidViewer)===null,'Forged capability digest captured');
-  const validPrivate=await landing(privatePath,privateTag);ok(validPrivate.jar.get('__Host-mfa-share')===hash(privateTag)+'.'+hash(grant.secret),'Private landing did not bind the exact capability');await signin(privateViewer,validPrivate.jar,privatePath);ok((await receipt(privateViewer))?.target_private===true,'Private capture not recorded');ok((await follow(privateViewer,owner))?.status==='accepted'&&await follow(owner,privateViewer)===null,'Exact consenting private link must accept only the forward follow');
-  ok(await projection(privateViewer)===null,'Already followed private sharer stays in onboarding suggestions');
-  await unfollow(validPrivate.jar,owner);
-  ok(await follow(privateViewer,owner)===null,'Private viewer remains followed after unfollow');
-  ok((await projection(privateViewer))?.id===owner.id,'Consenting private sharer should be eligible again after unfollow');
+  const validPrivate=await landing(privatePath,privateTag);ok(validPrivate.jar.get('__Host-mfa-share')===hash(privateTag)+'.'+hash(grant.secret),'Private landing did not bind the exact capability');await signin(privateViewer,validPrivate.jar,privatePath);ok((await receipt(privateViewer))?.target_private===true,'Private capture not recorded');ok((await follow(privateViewer,owner))?.status==='pending'&&await follow(owner,privateViewer)===null,'Exact consenting private link must leave only a forward request waiting');
+  ok(await projection(privateViewer)===null,'Already requested private sharer stays in onboarding suggestions');
+  await act(validPrivate.jar,owner,'cancel');
+  ok(await follow(privateViewer,owner)===null,'Private viewer request remains after cancel');
+  ok((await projection(privateViewer))?.id===owner.id,'Consenting private sharer should be eligible again after cancel');
   for(const state of[{enabled:true,showName:false},{enabled:false,showName:true}]){const changed=await send('/api/social/'+privateMeal+'/link',{method:'PATCH',jar:ownerJar,body:state});ok(changed.status===200,'Grant state API failed');await textBounded(changed,16384);ok(await projection(privateViewer)===null,'Private consent/revocation did not suppress suggestion');const refused=await landing(privatePath,privateTag);await signin(invalidViewer,refused.jar,privatePath);ok(await receipt(invalidViewer)===null,'Disabled/name-OFF private capture wrote');}
   const replace=await send('/api/social/'+privateMeal+'/link',{method:'POST',jar:ownerJar,body:{showName:true}});ok(replace.status===200,'Grant replacement API failed');await json(replace);ok(await projection(privateViewer)===null,'Old private receipt survived replacement consent');const stale=await landing(privatePath,privateTag);await signin(invalidViewer,stale.jar,privatePath);ok(await receipt(invalidViewer)===null,'Replaced capability capture wrote');
   phase='CURRENT_PUBLIC_TARGET';
   ok(await follow(invalidViewer,owner)===null,'Invalid attribution created a follow');
-  await unfollow(again.jar,owner);
+  await act(ownerJar,publicViewer,'approve');
+  ok((await follow(publicViewer,owner))?.status==='accepted','Approval did not accept the waiting request');
+  await act(again.jar,owner,'unfollow');
   const afterUnfollow=await landing(path,otherTag);await signin(publicViewer,afterUnfollow.jar,path);
   ok(await follow(publicViewer,owner)===null,'A tagged sign-in silently reversed an explicit unfollow');
   ok((await projection(publicViewer))?.id===owner.id,'Public attribution is not eligible before hiding its target');
@@ -89,7 +91,7 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   const forbidden=await send('/m/'+privateCode,{jar:profileLanding.jar});ok(forbidden.status===404,'Profile token granted access to an Only-me meal');await textBounded(forbidden);
   await signin(profileViewer,profileLanding.jar,profilePath);
   ok((await receipt(profileViewer))?.token_hash===hash(profileToken),'Profile attribution was not captured');
-  ok((await follow(profileViewer,owner))?.status==='accepted','Profile share did not add the expected forward follow');
+  ok((await follow(profileViewer,owner))?.status==='pending','Profile share did not leave the expected forward request waiting');
   phase='HTTP_RATE_BOUNDARY';const bucket=checked(await db.from('share_token_issuance').select('hour').eq('sharer_id',owner.id).single(),'Rate fixture read failed');checked(await db.from('share_token_issuance').update({hits:59}).eq('sharer_id',owner.id).eq('hour',bucket.hour),'Rate fixture boundary failed');await mint(ownerJar,publicMeal);const limited=await send('/api/share-attribution',{method:'POST',jar:ownerJar,body:{id:publicMeal,kind:'meal',private:false}});ok(limited.status===429,'HTTP issuance exceeded60/hour');await textBounded(limited,16384);
   phase='RETENTION_FIRST_RECEIPT';checked(await db.from('share_tokens').update({created_at:new Date(Date.now()-31*86400000).toISOString()}).eq('hash',hash(publicTag)).eq('sharer_id',owner.id),'Retention fixture update failed');const removed=checked(await db.rpc('retention_share_attribution_tokens_batch',{p_limit:10}),'Bounded retention failed');ok(Number.isInteger(removed.total)&&removed.total<=10,'Retention total exceeded its bound');first=await receipt(publicViewer);ok(first?.token_hash===hash(publicTag),'Cleanup reopened first attribution');ok((await projection(publicViewer))?.id===owner.id,'Token cleanup lost current first sharer');
   const calls=await db.from('model_calls').select('id',{count:'exact',head:true}).in('post_id',posts);ok(posts.length===3&&!calls.error&&calls.count===0,'Water fixture invoked a model');
