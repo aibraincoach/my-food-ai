@@ -68,10 +68,13 @@ begin
  if viewer is null then raise exception 'Sign in required' using errcode='42501';end if;
  if p_follow_back is not null and p_follow_back not in('at_once','request') then raise exception 'Unknown follow back' using errcode='22023';end if;
  person:=public.resolve_social_handle(p_handle);
- if person is null or person=viewer then return 'gone';end if;
+ if person is null or person=viewer then return 'not_waiting';end if;
  perform public.lock_follow_pair(viewer,person);
  update public.follows set status='accepted' where follower_id=person and followee_id=viewer and status='pending';
- if not exists(select 1 from public.follows where follower_id=person and followee_id=viewer and status='accepted') then return 'gone';end if;
+ if not exists(select 1 from public.follows where follower_id=person and followee_id=viewer and status='accepted') then
+  -- A withdrawal leaves nothing behind. A no from either side does, and then nobody may be told that the asker withdrew.
+  return case when exists(select 1 from public.share_follow_opt_outs where follower_id=person and followee_id=viewer) then 'not_waiting' else 'gone' end;
+ end if;
  select status into mine from public.follows where follower_id=viewer and followee_id=person;
  if mine='accepted' then return 'approved_and_following';end if;
  if p_follow_back is null then return 'approved';end if;

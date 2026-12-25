@@ -22,7 +22,7 @@ test('a waiting request of my own is accepted with it, and pressing twice ends i
  p=people();run(p.sql+asks(p)+as(p.b,says(approve(p),'approved')+says(approve(p),'approved'))+state(p.b,p.a,null));
 });
 test('withdrawn first: nothing is written in either direction',()=>{
- const p=people();run(p.sql+asks(p)+as(p.a,check(`public.act_social_follow('${p.B}','cancel')`,'Cancel'))+as(p.b,says(approve(p,'at_once'),'gone')+says(approve(p,'request'),'gone')+says("public.approve_follow('fb_nobody_here','at_once')",'gone'))+state(p.a,p.b,null)+state(p.b,p.a,null));
+ const p=people();run(p.sql+asks(p)+as(p.a,check(`public.act_social_follow('${p.B}','cancel')`,'Cancel'))+as(p.b,says(approve(p,'at_once'),'gone')+says(approve(p,'request'),'gone')+says("public.approve_follow('fb_nobody_here','at_once')",'not_waiting'))+state(p.a,p.b,null)+state(p.b,p.a,null));
 });
 test('someone who declined or removed me gets an ordinary request, and only if the button said so',()=>{
  for(const no of ['decline','remove']){
@@ -52,6 +52,11 @@ test('the card holds the name, the meals I may see, the month joined and what th
  const p=people();run(p.sql+`update public.profiles set display_name='Mika T',created_at='2026-11-20' where id='${p.a}';insert into public.posts(user_id,caption,status,visibility,eaten_at)values('${p.a}','x','ready','only_me',now());`+asks(p)
   +as(p.b,check(`(select (kind,handle,display_name,meals,joined,other_way,follow_back)=('asked','${p.A}','Mika T',0::bigint,'2026-11',null,'at_once') is not false and meals=0 and other_way is null from public.follow_news())`,'Card'))+news(p.a,''));
  run(p.sql+asks(p,p.b,p.A)+asks(p)+news(p.b,`asked ${p.A} pending at_once`));
+});
+test("'gone' means withdrawn: never after I declined or removed them, on this page or another",()=>{
+ const p=people();
+ run(p.sql+asks(p)+as(p.b,check(`public.act_social_follow('${p.A}','decline')`,'Decline')+says(approve(p,'at_once'),'not_waiting')));
+ run(p.sql+asks(p)+as(p.b,check(`public.act_social_follow('${p.A}','approve')`,'Approve')+check(`public.act_social_follow('${p.A}','remove')`,'Remove')+says(approve(p,'at_once'),'not_waiting')));
 });
 test('the card counts the same meals as the profile, whether or not I follow them already',()=>{
  for(const known of [false,true]){
