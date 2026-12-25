@@ -5,6 +5,7 @@ import {useTranslations} from 'next-intl';
 import {useEffect,useRef,useState} from 'react';
 import VoiceRecorder from '@/components/VoiceRecorder';
 import {useSearchParams} from 'next/navigation';
+import {focusCommentField} from '@/lib/ui/focus-comment';
 import {usePostHandle} from '@/components/PostHandle';
 export type CommentRow={id:string;author:'user'|'model';body:string|null;message?:unknown;media_id?:string|null;created_at:string;reverted_at?:string|null};
 export default function CommentComposer({postId,mediaId,aboutPhotoLabel,onClearMedia,onPosted}:{postId:string;mediaId?:string|null;aboutPhotoLabel?:string|null;onClearMedia?:()=>void;onPosted:(comment:CommentRow)=>void}){
@@ -14,7 +15,7 @@ export default function CommentComposer({postId,mediaId,aboutPhotoLabel,onClearM
  const [text,setText]=useState(''); const [busy,setBusy]=useState(false); const posting=useRef(false);
  const [voiceBusy,setVoiceBusy]=useState(false);const voicePending=useRef(false);
  const [error,setError]=useState(''); const ref=useRef<HTMLInputElement>(null); const params=useSearchParams();
- useEffect(()=>{if(params?.get('reply')==='1')ref.current?.focus();},[params]);
+ useEffect(()=>{if(params?.get('reply')==='1')focusCommentField();},[params]);
  return <form className="flex flex-wrap items-center gap-2 py-sheet-top" onSubmit={async(event)=>{
   event.preventDefault(); if(posting.current||voicePending.current||!text.trim())return;
   posting.current=true;setBusy(true);setError('');

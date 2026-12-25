@@ -253,8 +253,8 @@ test('the feed card badge reads the clamped rail index, not the stale index', as
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.index, 1, 'the rail index clamps to the remaining photos');
   assert.ok(badge(), 'the badge stays while the clamped index catches up');
-  assert.match(carousel, /railIndex<shown\.length/, 'the badge condition uses railIndex');
-  assert.match(carousel, /Math\.min\(railIndex\+1,shown\.length\)/, 'the badge current number uses railIndex');
+  assert.match(carousel, /railIndex<photoSlides/, 'the badge condition uses railIndex');
+  assert.match(carousel, /formatNumber\(locale,railIndex\+1,/, 'the badge current number uses railIndex');
 });
 
 function mountRail(props) {
