@@ -71,8 +71,8 @@ test('actual day-summary formatter keeps known zero and unavailable alcohol sepa
   const t=createTranslator({locale,messages:JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url))).postMenu});
   for(const value of [14,0,null,NaN]){
    const known=value!==null&&Number.isFinite(value),day=intakeDaySummary([{kind:'alcohol',amount:value,alcoholG:value,ml:150,caffeineMg:0}]);
-   const line=t('drinkTodaySummary',{ml:String(day.ml),caffeine:String(day.caffeine),caffeineState:day.caffeineUnknown?'unknown':'known',alcohol:String(day.alcohol),alcoholState:day.alcoholKnown?'present':'other',unavailableState:day.alcoholUnavailable?'yes':'other'});
-   assert.equal(line,locale==='en'?'Today: 0 ml · 0 mg caffeine'+(known?` · ${value} g alcohol`:' · alcohol unavailable'):'今日：0 ml · カフェイン 0 mg'+(known?` · アルコール ${value} g`:' · アルコール量は不明'));
+   const line=t('drinkTodaySummary',{ml:String(day.ml),mlState:day.mlState,caffeine:String(day.caffeine),caffeineState:day.caffeineUnknown?'unknown':'known',alcohol:String(day.alcohol),alcoholState:day.alcoholKnown?'present':'other',unavailableState:day.alcoholUnavailable?'yes':'other'});
+   assert.equal(line,locale==='en'?'Today: 150 ml from drinks · 0 mg caffeine'+(known?` · ${value} g alcohol`:' · alcohol unavailable'):'今日：飲み物から 150 ml · カフェイン 0 mg'+(known?` · アルコール ${value} g`:' · アルコール量は不明'));
   }
  }
 });

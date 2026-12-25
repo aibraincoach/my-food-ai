@@ -30,10 +30,10 @@ test('private correction headings are distinct from public comments and keep the
 });
 test('drink totals retain exact base sentence and unknown qualifier in all four combinations',()=>{
  for(const alcoholState of['other','present'])for(const unavailableState of['other','yes']){
-  const values={ml:'750',caffeine:'80',caffeineState:'known',alcohol:'14',alcoholState,unavailableState};
+  const values={ml:'750',mlState:'known',caffeine:'80',caffeineState:'known',alcohol:'14',alcoholState,unavailableState};
   const en=translator('en','postMenu')('drinkTodaySummary',values),ja=translator('ja','postMenu')('drinkTodaySummary',values);
-  assert.equal(en,'Today: 750 ml · 80 mg caffeine'+(alcoholState==='present'?' · 14 g alcohol':'')+(unavailableState==='yes'?' · alcohol unavailable':''));
-  assert.equal(ja,'今日：750 ml · カフェイン 80 mg'+(alcoholState==='present'?' · アルコール 14 g':'')+(unavailableState==='yes'?' · アルコール量は不明':''));
+  assert.equal(en,'Today: 750 ml from drinks · 80 mg caffeine'+(alcoholState==='present'?' · 14 g alcohol':'')+(unavailableState==='yes'?' · alcohol unavailable':''));
+  assert.equal(ja,'今日：飲み物から 750 ml · カフェイン 80 mg'+(alcoholState==='present'?' · アルコール 14 g':'')+(unavailableState==='yes'?' · アルコール量は不明':''));
  }
 });
 for(const missing of['post','postMenu','thread'])test('source graph rejects missing reading namespace '+missing,()=>{
