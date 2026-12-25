@@ -23,6 +23,7 @@ function render(file,props={},locale='en',kind='read_write'){
   if(n==='../actions'||n==='./actions')return{createTokenAction:()=>assert.fail('SSR cannot create'),revokeTokenAction:()=>assert.fail('SSR cannot revoke')};
   if(n.startsWith('@/components/ui/')&&n!=='@/components/ui/Sheet')return require(path.join(root,n.slice(2)+'.tsx'));
   if(n==='@/components/ui/Sheet')return load(path.join(root,'components/ui/Sheet.tsx'));
+  if(n==='@/i18n/phrases')return require(path.join(root,'i18n/phrases.ts'));
   if(n.startsWith('@/lib/ui/'))return require(path.join(root,n.slice(2)+'.ts'));
   if(n.startsWith('.'))return load(path.resolve(path.dirname(file),n+'.tsx'));
   throw Error('Unexpected source dependency '+n);

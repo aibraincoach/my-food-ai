@@ -1,3 +1,4 @@
+import {spoken} from '../src/i18n/phrases.ts';
 import ts from 'typescript';import {readFileSync} from 'node:fs';
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';
 import {modalDOM,compile} from './fixtures/modal-dom.mjs';
@@ -17,11 +18,13 @@ for(const route of ['close button','Escape','scrim','Cancel'])test(`Sheet ${rout
   if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='react-dom')return{createPortal:n=>n};
   if(name==='next-intl')return{useTranslations:()=>key=>key};if(name==='@/lib/ui/modal')return h.lib;
   if(name==='@/lib/ui/scroll-lock')return{lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;}};
+  if(name==='@/i18n/phrases')return{spoken};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};throw Error(name);
  }});
- const nodes=[],tree=exports.Sheet({open:true,modal:true,confirmation:route==='Cancel',label:'Meal',onClose,returnFocus:{trigger:h.trigger},children:jsx('button',{onClick:onClose,children:'Cancel'})});
+ const nodes=[],tree=exports.Sheet({open:true,modal:true,confirmation:route==='Cancel',label:'Me\u200bal',onClose,returnFocus:{trigger:h.trigger},children:jsx('button',{onClick:onClose,children:'Cancel'})});
  function mount(n,parent){if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(v=>mount(v,parent));return;}nodes.push(n);const el=new h.Element(n.type,parent,{'tabindex':n.props.tabIndex??(n.type==='button'?0:-1)});if(n.props.ref)n.props.ref.current=el;mount(n.props.children,el);}
  mount(tree,h.document.body);effects.forEach(fn=>{const cleanup=fn();if(cleanup)cleanups.push(cleanup);});h.frame();assert.equal(h.main.inert,true);
+ assert.equal(nodes.find(n=>n.props.role==='dialog').props['aria-label'],'Meal','a name read aloud carries no line-break marks');
  if(route==='Escape')h.emit('keydown',{key:'Escape'});
  else if(route==='scrim')nodes.find(n=>n.type==='button'&&n.props.tabIndex===-1).props.onClick();
  else if(route==='Cancel')nodes.find(n=>n.props.children==='Cancel').props.onClick();
