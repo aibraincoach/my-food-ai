@@ -558,6 +558,7 @@
     "lostPhotoCaption": "未投稿の写真を復元できませんでしたが、説明は保存されています。",
     "lostPhoto": "未投稿の写真を復元できませんでした。",
     "acknowledgeLost": "OK",
+    "unownedPhoto": "誰が追加した写真か確認できなかったため、保存できませんでした。もう一度追加してください。",
     "lostNoticeSaveFailed": "保存できませんでした。もう一度お試しください。",
     "questionsLoadFailed": "質問を読み込めませんでした。",
     "quickQuestion": "食事について簡単な質問です",

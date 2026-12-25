@@ -3,6 +3,7 @@ import {useTranslations} from 'next-intl';
 import {useRouter} from 'next/navigation';
 import {useCallback,useEffect,useState} from 'react';
 import UploadChip from './UploadChip';
+import UnownedPhotoNotice from './UnownedPhotoNotice';
 import SavedMealListeners from './SavedMealListeners';
 import CorrectProductAction from './CorrectProductAction';
 import BottomBar from '@/components/BottomBar';
@@ -58,7 +59,7 @@ export default function NavigationControls() {
     return()=>{window.removeEventListener('drop',drop);window.removeEventListener('dragover',drag);window.removeEventListener('paste',paste);};
   },[entry]);
   return <>
-    <SavedMealListeners/><CorrectProductAction/><UploadChip/>
+    <SavedMealListeners/><CorrectProductAction/><UploadChip/><UnownedPhotoNotice/>
     <div className="desktop:hidden"><BottomBar onPlus={()=>setMenuOpen(value=>!value)} menuOpen={menuOpen}/>
     <PlusMenu open={menuOpen} onClose={closeMenu}/></div>
     {capture&&CaptureSheet?<CaptureSheet returnFocus={returnFocus} initialFiles={initialFiles} key={`${entry}:${attachment?.postId??"new"}:${attachment?.notEaten??false}`} forPost={attachment?.postId} attachNotEaten={attachment?.notEaten} initialMode={entry==='camera'?'photo':'text'} onClose={closeCapture}/>:null}

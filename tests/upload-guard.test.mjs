@@ -106,9 +106,9 @@ test('an uninitialized post waits for its owner-bound checkpoint and can recover
  const manager=new UploadManager(store,makeDraft,async()=>{},fetch,()=>auth,undefined,undefined,acknowledgedAudienceNotice);
  const id=manager.stage([file],fields);let resolved=false;
  const ack=manager.post(id).then(result=>{resolved=true;return result;});
- // Even a successful ownerless write is not proof that initialize can recover it.
- manager.update(id,{caption:'kept meal'});await until(()=>rows.has(id));assert.equal(rows.get(id).ownerId,'');assert.equal(resolved,false);
- authenticate('owner');assert.equal(await ack,true);const saved=rows.get(id);assert.equal(saved.ownerId,'owner');assert.equal(saved.posted,true);
+ // Nothing is stored without its owner: another account on this browser could pick it up.
+ manager.update(id,{caption:'kept meal'});await pause();assert.equal(rows.has(id),false);assert.equal(resolved,false);
+ authenticate('owner');assert.equal(await ack,true);await until(()=>rows.has(id));const saved=rows.get(id);assert.equal(saved.ownerId,'owner');assert.equal(saved.posted,true);
  const restored=new UploadManager(store,makeDraft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await restored.initialize('owner');assert.equal(restored.list()[0].operationId,id);assert.equal(restored.list()[0].posted,true);assert.equal(restored.list()[0].caption,'kept meal');
 });
 test('a post checkpoint cannot acknowledge an entry deleted or switched to another account while writing',async()=>{

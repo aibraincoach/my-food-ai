@@ -1,4 +1,6 @@
 'use client';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
+import {unownedPhotoNotice} from './unowned-photo-notice';
 import {ensurePublicAudienceNotice,showPublicAudienceNotice} from '@/lib/social/public-audience-notice';
 import type {MealVisibility} from '@/lib/social/visibility';
 import {abortSignals} from '@/lib/cancellation';
@@ -77,6 +79,8 @@ type Entry = {
     writing: Promise<unknown>;
     attachmentUpload?: PackPhotoUpload;
     noticeAbort?: AbortController;
+    /** Who was signed in when an entry was made before the app knew: the only account that may ever own it. */
+    claim?: Promise<string | null>;
 };
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** Each mutation is persisted before network work. Only post() permits publication. */
@@ -87,7 +91,7 @@ export class UploadManager {
     private initializing: Promise<void> | null = null;
     private ownerEpoch = 0;
     private ownerPending: Promise<string> | null = null;
-    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure, private beforePublish:(audience:MealVisibility|null,signal?:AbortSignal)=>Promise<unknown>=(audience,signal)=>ensurePublicAudienceNotice(audience,showPublicAudienceNotice,fetch,signal)) { }
+    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => await storedSessionOwner() ?? (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure, private beforePublish:(audience:MealVisibility|null,signal?:AbortSignal)=>Promise<unknown>=(audience,signal)=>ensurePublicAudienceNotice(audience,showPublicAudienceNotice,fetch,signal)) { }
     private resolveOwner(): Promise<string> {
         if (this.ownerId) return Promise.resolve(this.ownerId);
         if (this.ownerPending) return this.ownerPending;
@@ -102,6 +106,39 @@ export class UploadManager {
         void pending.then(settled, settled);
         return pending;
     }
+    /** Uploads this page let go of because another person is signed in. Their photos can't be staged or posted again. */
+    private released = new Set<string>();
+    /** A photo was let go because nobody could be shown to own it. Kept until the person has read the notice. */
+    unowned = () => unownedPhotoNotice.waiting();
+    acknowledgeUnowned = () => { unownedPhotoNotice.clear(); this.notify(); };
+    private claimant() { return this.readOwner().catch(() => null); }
+    private visible(entry: Entry) { return !entry.deleted && (!this.ownerId || entry.data.ownerId === this.ownerId); }
+    /** True once the entry has a proven owner who is the signed-in person. Someone else's entry leaves this page and stays
+     * stored for them alone; one nobody can be shown to own is dropped, and the person is told. Neither is ever sent. */
+    private async owned(entry: Entry): Promise<boolean> {
+        if (!entry.data.ownerId) {
+            const owner = await entry.claim;
+            // Nobody is known yet: keep the photo on this page and ask again on the next try.
+            if (!owner && !this.ownerId && !entry.deleted) { entry.claim = this.claimant(); throw new CaptureFailureError({code:'error_7e10bf2e4306'}); }
+            if (owner && !entry.data.ownerId) entry.data.ownerId = owner;
+        }
+        if (entry.deleted || this.entries.get(entry.data.operationId) !== entry) return false;
+        if (entry.data.ownerId && (!this.ownerId || entry.data.ownerId === this.ownerId)) return true;
+        if (entry.data.ownerId) await this.persist(entry).catch(() => { });
+        else unownedPhotoNotice.set();
+        this.release([entry]);
+        this.notify();
+        return false;
+    }
+    private release(entries: Entry[]) {
+        for (const entry of entries) {
+            entry.noticeAbort?.abort(); entry.deleted = true;
+            if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
+            this.released.add(entry.data.operationId); this.entries.delete(entry.data.operationId);
+        }
+        if (entries.length && typeof window !== 'undefined')
+            window.dispatchEvent(new CustomEvent('uploads-released', { detail: { operationIds: entries.map(entry => entry.data.operationId) } }));
+    }
     subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
     private notify(entry?: Entry, event?: string) { for (const listener of this.listeners)
         listener(); if (entry && event && typeof window !== 'undefined')
@@ -115,7 +152,7 @@ export class UploadManager {
     private applyIntent(data: StoredUpload, intent: PublishIntent) { data.posted=true; data.ownerId=intent.ownerId; if(intent.postId&&!data.attachment)data.attachment={postId:intent.postId,notEaten:intent.notEaten}; if(data.attachment&&!data.files.length){data.state='failed';data.failure=RETAKE_ATTACHMENT_FAILURE;data.photoLost=true;} }
     private attachmentFromIntent(intent: PublishIntent): StoredUpload { return {operationId:intent.operationId,ownerId:intent.ownerId,createdAt:intent.createdAt,reservedAt:intent.createdAt,caption:intent.notEaten?'Leftovers':'Added photo',eatenAt:null,location:null,options:{},files:[],snapshot:null,posted:true,attachment:{postId:intent.postId!,notEaten:intent.notEaten},state:'failed',failure:RETAKE_ATTACHMENT_FAILURE,photoLost:true,sent:0,total:0}; }
 
-    list = () => [...this.entries.values()].filter(e => !e.deleted).sort((a, b) => b.data.createdAt - a.data.createdAt).map(e => this.state(e));
+    list = () => [...this.entries.values()].filter(e => this.visible(e)).sort((a, b) => b.data.createdAt - a.data.createdAt).map(e => this.state(e));
     async acknowledgeLost(id: string) {
         const entry = this.entries.get(id);
         if (!entry || entry.deleted || entry.data.ownerId !== this.ownerId || !this.state(entry).lostNotice) return;
@@ -124,12 +161,12 @@ export class UploadManager {
         entry.data.lostNoticeSeen = true;
         this.notify();
     }
-    fields(id:string):DraftFields|null { const data=this.entries.get(id)?.data; return data?{caption:data.caption,eatenAt:data.eatenAt,location:data.location,options:{...data.options}}:null; }
-    newest() { return [...this.entries.values()].filter(e => !e.deleted && !e.data.posted).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
+    fields(id:string):DraftFields|null { const entry=this.entries.get(id),data=entry&&this.visible(entry)?entry.data:null; return data?{caption:data.caption,eatenAt:data.eatenAt,location:data.location,options:{...data.options}}:null; }
+    newest() { return [...this.entries.values()].filter(e => this.visible(e) && !e.data.posted).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
     private attachSnapshot(entry: Entry) { const draft = entry.draft; draft.setProgress((sent, total) => { if (entry.deleted || entry.draft !== draft)
         return; entry.data.sent = sent; entry.data.total = total; this.notify(entry, 'upload-progress'); }); draft.setSnapshotListener?.(async (snapshot) => { if (entry.deleted || entry.finished || entry.draft !== draft)
         return; entry.data.snapshot = snapshot; await this.persist(entry); }); }
-    private make(data: StoredUpload) { const entry: Entry = { data, selectedFiles: [...data.files], draft: this.makeDraft(), previewUrl: data.files[0] ? URL.createObjectURL(data.files[0]) : '', active: null, version: 0, rerun: false, deleted: false, finished: false, writing: Promise.resolve() }; if (data.snapshot)
+    private make(data: StoredUpload) { const entry: Entry = { data, selectedFiles: [...data.files], draft: this.makeDraft(), previewUrl: data.files[0] ? URL.createObjectURL(data.files[0]) : '', active: null, version: 0, rerun: false, deleted: false, finished: false, writing: Promise.resolve(), ...(data.ownerId ? {} : { claim: this.claimant() }) }; if (data.snapshot)
         entry.draft.restore(data.snapshot); entry.draft.setProgress((sent, total) => { if (entry.deleted)
         return; entry.data.sent = sent; entry.data.total = total; this.notify(entry, 'upload-progress'); }); this.attachSnapshot(entry); return entry; }
     async initialize(ownerId: string) {
@@ -137,14 +174,26 @@ export class UploadManager {
             return this.initializing;
         if (this.ownerId && this.ownerId !== ownerId)
             this.resetMemory();
-        if(this.ownerId !== ownerId){this.ownerEpoch++;this.ownerPending=null;}
+        if(this.ownerId && this.ownerId !== ownerId){this.ownerEpoch++;this.ownerPending=null;}
         this.ownerId = ownerId;
+        // Picked before anyone was known: each stays only if it was this person's.
+        for (const entry of [...this.entries.values()]) if (!entry.data.ownerId) void this.owned(entry).then(mine => { if (mine) this.notify(entry); }, () => { });
         return this.initializing = (async () => {
             const intents = await this.store.allIntents();
             const intentById = new Map(intents.filter(intent => intent.ownerId === ownerId).map(intent => [intent.operationId, intent]));
             for (const data of await this.store.all()) {
                 if (this.ownerId !== ownerId)
                     return;
+                if (!data.ownerId) {
+                    // Older versions stored a photo without its owner. Its publish intent may still name one.
+                    const owner = intents.find(intent => intent.operationId === data.operationId)?.ownerId;
+                    if (!owner) {
+                        if (this.entries.has(data.operationId)) continue;
+                        await this.store.remove(data.operationId); unownedPhotoNotice.set(); this.notify();
+                        continue;
+                    }
+                    data.ownerId = owner;
+                }
                 if (data.ownerId !== ownerId)
                     continue;
                 if (this.entries.has(data.operationId))
@@ -169,16 +218,13 @@ export class UploadManager {
             this.notify();
         })();
     }
-    private resetMemory() { for (const entry of this.entries.values()) {
-        entry.noticeAbort?.abort();entry.deleted = true;
-        if (entry.previewUrl)
-            URL.revokeObjectURL(entry.previewUrl);
-    } this.entries.clear(); this.notify(); }
+    private resetMemory() { this.release([...this.entries.values()]); this.notify(); }
     async clear() { const writes = [...this.entries.values()].map(entry => entry.writing.catch(() => { })); this.resetMemory(); this.ownerId = ''; this.ownerEpoch++; this.ownerPending=null; this.initializing = null; await Promise.all(writes); await this.store.clear(); }
     private sameFiles(entry: Entry, files: File[]) { return files.length === entry.data.files.length && files.every((file, index) => file === entry.data.files[index] || file === entry.selectedFiles[index]); }
     stage(files: File[], fields: DraftFields, operationId?: string) {
         let entry = operationId ? this.entries.get(operationId) : undefined;
         if(entry?.finished)return entry.data.operationId;
+        if (operationId && this.released.has(operationId)) return operationId;
         if (!entry) {
             const id = crypto.randomUUID();
             const now = Date.now();
@@ -213,7 +259,8 @@ export class UploadManager {
     }
     update(id: string, fields: Partial<DraftFields>) { const entry = this.entries.get(id); if (!entry || entry.deleted || entry.finished)
         return; Object.assign(entry.data, fields); void this.persist(entry).catch(() => { /* Storage failure is announced by persist. */ }); this.notify(entry, 'upload-progress'); }
-    private persist(entry: Entry, fields: Partial<StoredUpload> = {}) { const snapshot = { ...entry.data, ...fields, files: [...entry.data.files] }, selected = snapshot.files, draft = entry.draft; const writing = entry.writing.catch(() => { }).then(() => { if (!entry.deleted && !entry.finished) {
+    private persist(entry: Entry, fields: Partial<StoredUpload> = {}) { if (!(fields.ownerId ?? entry.data.ownerId)) return Promise.resolve(); // Kept on this page only until its owner is known.
+        const snapshot = { ...entry.data, ...fields, files: [...entry.data.files] }, selected = snapshot.files, draft = entry.draft; const writing = entry.writing.catch(() => { }).then(() => { if (!entry.deleted && !entry.finished) {
         // A queued caption write must not undo an acknowledgment that just committed.
         if (entry.data.lostNoticeSeen) snapshot.lostNoticeSeen = true;
         if (entry.data.failureKind === 'storage') throw new UploadStorageError('Storage retry requires a user action.');
@@ -236,9 +283,9 @@ export class UploadManager {
         food={...food};
         if (!this.ownerId) {
             const {data:{user}}=await createClient().auth.getUser();
-            if(!user)throw new CaptureFailureError({code:'error_59ce9fa6e753'});
-            this.ownerId=user.id;
+            if(!user||(this.ownerId&&this.ownerId!==user.id))throw new CaptureFailureError({code:'error_59ce9fa6e753'});this.ownerId=user.id;
         }
+        if(stagedId&&this.released.has(stagedId))throw new CaptureFailureError({code:'error_d47c183df99f'});
         let entry=stagedId?this.entries.get(stagedId):undefined;
         if(entry&&(entry.finished||entry.data.posted||entry.data.ownerId!==this.ownerId||!this.sameFiles(entry,files)))entry=undefined;
         if(!entry){
@@ -256,7 +303,7 @@ export class UploadManager {
         return entry.data.operationId;
     }
     async postCaption(caption:string,eatenAt:string){
-        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_844d05ae458e'});this.ownerId=user.id;}
+        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user||(this.ownerId&&this.ownerId!==user.id))throw new CaptureFailureError({code:'error_844d05ae458e'});this.ownerId=user.id;}
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption,eatenAt,location:null,options:{},files:[],snapshot:null,posted:true,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);try{await this.persist(entry);}catch(error){entry.deleted=true;this.entries.delete(id);throw error;}
@@ -265,7 +312,7 @@ export class UploadManager {
     }
     async postDrink(drink:TileDrinkRequest,label:string){
         drink={...drink};
-        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_8b51f31b2473'});this.ownerId=user.id;}
+        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user||(this.ownerId&&this.ownerId!==user.id))throw new CaptureFailureError({code:'error_8b51f31b2473'});this.ownerId=user.id;}
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:drink.eaten_at,location:null,options:{},files:[],snapshot:null,posted:true,drink,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);await this.persist(entry);
@@ -281,7 +328,7 @@ export class UploadManager {
     }
     async postCopy(copy:CopyRequest,label:string) {
         copy={...copy};
-        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_2c1ec80621be'});this.ownerId=user.id;}
+        if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user||(this.ownerId&&this.ownerId!==user.id))throw new CaptureFailureError({code:'error_2c1ec80621be'});this.ownerId=user.id;}
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:copy.eatenAt,location:null,options:{},files:[],snapshot:null,posted:true,copy,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);
@@ -350,10 +397,10 @@ export class UploadManager {
             entry.rerun = true;
         void this.run(entry);
         try {
+            if (!await this.owned(entry)) return false;
             const owner = await this.resolveOwner();
             const current = () => !entry.deleted && this.entries.get(id) === entry && this.ownerId === owner && entry.data.ownerId === owner;
-            if (entry.deleted || this.entries.get(id) !== entry || this.ownerId !== owner || (entry.data.ownerId && entry.data.ownerId !== owner)) return false;
-            entry.data.ownerId = owner;
+            if (entry.deleted || this.entries.get(id) !== entry || this.ownerId !== owner || entry.data.ownerId !== owner) return false;
             await this.store.putIntent(this.intentFor(entry, owner));
             void this.persist(entry).catch(() => { /* Storage failure is announced by persist. */ });
             return current();
@@ -424,9 +471,9 @@ export class UploadManager {
     private async process(entry: Entry) {
         try {
             if(entry.deleted||(entry.data.ownerId&&this.ownerId&&entry.data.ownerId!==this.ownerId))return;
+            if (!await this.owned(entry)) return;
             const owner = await this.resolveOwner();
-            if (entry.deleted || this.entries.get(entry.data.operationId) !== entry || this.ownerId !== owner || (entry.data.ownerId && entry.data.ownerId !== owner)) return;
-            entry.data.ownerId = owner;
+            if (entry.deleted || this.entries.get(entry.data.operationId) !== entry || this.ownerId !== owner || entry.data.ownerId !== owner) return;
             if (entry.data.attachment && !entry.data.files.length)
                 return;
             await this.persist(entry);
