@@ -32,6 +32,7 @@ import ItemEditSheet from "@/components/ItemEditSheet";
 import NutritionSummary from "@/components/NutritionSummary";
 import NutritionTable from "@/components/NutritionTable";
 import PostActions from "@/components/PostActions";
+import EstimateFeedbackRow from "@/components/EstimateFeedbackRow";
 import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
 import ReportWrongNumber from '@/components/ReportWrongNumber';
@@ -245,7 +246,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
-      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : waitPost ? <WaitExpectationLines post={waitPost as Pick<FeedPost, 'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'>} /> : null}</div>}
+      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : waitPost ? <WaitExpectationLines postId={postId} post={waitPost as Pick<FeedPost, 'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'>} /> : null}</div>}
       {!readOnly&&status==='ready'&&firstSlide?.kind==='photo'&&firstSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={firstSlide.postId??postId} mediaId={firstSlide.id} notEaten={Boolean(firstSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten&&(entry.postId??postId)===(firstSlide.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
     </div>
     {visibleSlides.slice(1).map((entry,i)=><div key={entry.id??entry.url??i} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{height}}>{entry.kind==='photo'?<DetailImage photo={{id:entry.id,url:entry.url,previewUrl:entry.previewUrl,width:entry.width??1,height:entry.height??1,not_eaten:entry.not_eaten}} alt={entry.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,i+2,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/>}{!readOnly&&status==='ready'&&entry.kind==='photo'&&entry.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={entry.postId??postId} mediaId={entry.id} notEaten={Boolean(entry.not_eaten)} foodCount={remainingSlides.filter(e=>e.kind==='photo'&&!e.not_eaten&&(e.postId??postId)===(entry.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}</div>)}
@@ -261,6 +262,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     {desktopModal&&shareCard&&<div className="px-inset pt-3"><div className="w-[260px] max-w-full">{shareCard}</div></div>}
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
+    {status==='ready'&&!readOnly?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {showNutrition&&<>
@@ -280,7 +282,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
       </div>}
     </>}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {waitPost ? <div className="px-screen-x py-2"><WaitExpectationLines post={waitPost as Pick<FeedPost, 'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'>} /></div> : null}
+    {waitPost ? <div className="px-screen-x py-2"><WaitExpectationLines postId={postId} post={waitPost as Pick<FeedPost, 'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'>} /></div> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

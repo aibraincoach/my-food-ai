@@ -2,23 +2,26 @@
 
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { pushPermissionView } from '@/lib/push/permission-view';
 import { mealWaitKindFromPost } from '@/lib/posts/meal-wait-kind';
 import { waitStateLines, type WaitStateInput } from '@/lib/posts/wait-state';
 import { currentNow, subscribeNow } from '@/lib/posts/wait-now-client';
 import { currentWaitStats, subscribeWaitStats } from '@/lib/posts/wait-stats-client';
+import { usePushPermissionView } from '@/lib/push/use-push-permission-view';
 import type { FeedPost } from '@/lib/posts/feed';
 import WaitTips from '@/components/WaitTips';
+import { Button } from '@/components/ui/Button';
 
 type WaitingPost = Pick<
   FeedPost,
   'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'
 >;
 
-export default function WaitExpectationLines({ post, uploading = false }: { post: WaitingPost; uploading?: boolean }) {
+export default function WaitExpectationLines({ post, postId, uploading = false }: { post: WaitingPost; postId: string; uploading?: boolean }) {
   const t = useTranslations('post');
+  const tFeed = useTranslations('feed');
   const stats = useSyncExternalStore(subscribeWaitStats, currentWaitStats, () => null);
   const now = useSyncExternalStore(subscribeNow, currentNow, () => 0);
+  const push = usePushPermissionView();
   const mealKind = mealWaitKindFromPost(post);
   const waitStats = mealKind === 'photo' ? stats?.photo : stats?.typed;
   const waitedMs = now - Date.parse(post.created_at);
@@ -37,16 +40,21 @@ export default function WaitExpectationLines({ post, uploading = false }: { post
     mealKind,
     waitStats,
     waitedMs: Number.isFinite(waitedMs) ? waitedMs : undefined,
-    push: pushPermissionView(),
+    push,
     waitingOnAnswer,
     uploading,
   };
   const lines = waitStateLines(input);
 
+  const openPushPrompt = () => {
+    window.dispatchEvent(new CustomEvent('meal-push-prompt-open'));
+  };
+
   return (
     <div className="flex flex-col gap-1 text-detail text-muted">
       {lines.databaseMessage && <p>{t(lines.databaseMessage)}</p>}
       {lines.takingLonger && <p>{t('waitTakingLonger')}</p>}
+      {lines.longWaitNotify && <p>{t('leaveNotifyOn')}</p>}
       {lines.waitCopy.show && (
         <p>
           {t('waitUsuallyAbout', { minutes: lines.waitCopy.typicalMinutes })}{' '}
@@ -54,9 +62,26 @@ export default function WaitExpectationLines({ post, uploading = false }: { post
         </p>
       )}
       {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
-      {lines.leaveLine && <p>{t(lines.leaveLine)}</p>}
+      {!lines.takingLonger && lines.leaveLine && (
+        <p>
+          {t(lines.leaveLine)}
+          {lines.showTurnOn && (
+            <>
+              {' '}
+              <Button type="button" variant="secondary" className="inline-flex min-h-tap px-2 py-1 text-detail" onClick={openPushPrompt}>
+                {t('waitTurnOn')}
+              </Button>
+            </>
+          )}
+        </p>
+      )}
+      {lines.takingLonger && lines.showTurnOn && (
+        <Button type="button" variant="secondary" className="self-start" onClick={openPushPrompt}>
+          {tFeed('enableNotifications')}
+        </Button>
+      )}
       {lines.showTips && stats && !stats.hintsSeen.includes('wait_tips') && stats.mealCount <= 2 && (
-        <WaitTips hintsSeen={stats.hintsSeen} />
+        <WaitTips postId={postId} hintsSeen={stats.hintsSeen} />
       )}
     </div>
   );

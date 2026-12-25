@@ -15,11 +15,13 @@ export default function EstimateFeedbackSheet({
   revision,
   open,
   onClose,
+  onSent,
 }: {
   postId: string;
   revision: ReportRevision | null;
   open: boolean;
   onClose: () => void;
+  onSent?: (reasons: Reason[]) => void;
 }) {
   const t = useTranslations('postMenu');
   const [selected, setSelected] = useState<Set<Reason>>(() => new Set());
@@ -72,8 +74,12 @@ export default function EstimateFeedbackSheet({
         ),
       });
       const outcome = reportOutcome(response.status);
-      setPhase(outcome === 'sent' ? 'sent' : 'failed');
-      if (outcome === 'sent') setTimeout(close, 1200);
+      if (outcome === 'sent') {
+        onSent?.(reasons);
+        close();
+        return;
+      }
+      setPhase('failed');
     } catch {
       setPhase('failed');
     } finally {
@@ -115,7 +121,6 @@ export default function EstimateFeedbackSheet({
           {t('estimateSaveFailed')}
         </p>
       )}
-      {phase === 'sent' && <p className="mt-2 text-detail">{t('estimateThanksSaved')}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           type="button"

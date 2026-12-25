@@ -49,7 +49,7 @@ export default function PushPrompt() {
       // Avoid calling async Supabase APIs inside its auth callback.
       void withPushLock(() => reconcile(session?.user.id ?? null)).catch(() => {});
     });
-    const posted = async () => {
+    const posted = async (force = false) => {
       if (!installed() || Notification.permission === "denied") return;
       const { data: { session } } = await client.auth.getSession();
       const user = session?.user;
@@ -57,11 +57,13 @@ export default function PushPrompt() {
       await reconcile(user.id);
       if (cancelled || pushIsSigningOut()) return;
       if (Notification.permission === "granted") { await registerDevice(user.id); return; }
-      if (!read(promptedKey(user.id))) setAccount(user.id);
+      if (force || !read(promptedKey(user.id))) setAccount(user.id);
     };
-    const onPost = () => { void withPushLock(posted).catch(() => {}); };
+    const onPost = () => { void withPushLock(() => posted(false)).catch(() => {}); };
+    const onOpen = () => { void withPushLock(() => posted(true)).catch(() => {}); };
     window.addEventListener("post-created", onPost);
-    return () => { cancelled = true; auth.subscription.unsubscribe(); window.removeEventListener("post-created", onPost); };
+    window.addEventListener("meal-push-prompt-open", onOpen);
+    return () => { cancelled = true; auth.subscription.unsubscribe(); window.removeEventListener("post-created", onPost); window.removeEventListener("meal-push-prompt-open", onOpen); };
   }, []);
   const dismiss = () => { if (account) write(promptedKey(account), "1"); setAccount(null); };
   const enable = async () => {

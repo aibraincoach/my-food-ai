@@ -24,6 +24,7 @@ import { rememberPost } from "@/lib/posts/open-frame";
 import {hasUnavailableFields, type FeedCardPost, type FeedPost} from "@/lib/posts/feed";
 import {summaryLine,type PostPresentation} from "@/lib/posts/summary-line";
 import PostActions from "@/components/PostActions";
+import EstimateFeedbackRow from "@/components/EstimateFeedbackRow";
 import PostCaption from "@/components/PostCaption";
 import {usePostHandle,usePostAuthor,AgentAttribution} from "@/components/PostHandle";
 import Avatar from "@/components/Avatar";
@@ -77,7 +78,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   const pending=readPendingItems((post as FeedPost&{pendingItems?:unknown}).pendingItems);
   return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
 {pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
-    <WaitExpectationLines post={post as FeedPost} />
+    <WaitExpectationLines postId={post.id} post={post as FeedPost} />
   </div>;
 }
 
@@ -144,6 +145,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     {showEngagement ? <MealReactions postId={post.id} owner={owner} signedIn
       likes={post.like_count} comments={post.comment_count} liked={post.liked_by_me}
       commentsHref={href+'#meal-comments'} media={renderMedia()}/> : renderMedia()}
+    {post.status==='ready'&&!hasDrink&&!shared?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
       <PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>

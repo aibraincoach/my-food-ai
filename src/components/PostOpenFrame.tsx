@@ -11,6 +11,7 @@ import {recallPost} from '@/lib/posts/open-frame';
 import type {FeedPost} from '@/lib/posts/feed';
 import PostDetailSkeleton from '@/components/PostDetailSkeleton';
 import PostActions from '@/components/PostActions';
+import EstimateFeedbackRow from '@/components/EstimateFeedbackRow';
 import PostCaption from '@/components/PostCaption';
 import {usePostHandle,usePostAuthor} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
@@ -55,6 +56,7 @@ function PhoneFrame({post}:{post:FeedPost}) {
  return <div className="flex flex-col pb-6" data-post-open-frame>
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
+  {post.status==='ready'?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
   <PostActions detail post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
   <div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div>
   <Rows/>

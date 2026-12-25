@@ -21,12 +21,15 @@ export type WaitStateLines = {
   workingOut: boolean;
   waitCopy: MealWaitCopy;
   takingLonger: boolean;
+  /** After taking longer, only the registered-device notification line (#1597 B8). */
+  longWaitNotify: boolean;
   databaseMessage: 'databaseOutage' | 'databaseBusy' | null;
   leaveLine:
     | 'leaveNotifyOn'
     | 'leaveNotifyPrompt'
     | 'leaveNotifyBlocked'
     | null;
+  showTurnOn: boolean;
   showTips: boolean;
 };
 
@@ -44,7 +47,8 @@ export function waitStateLines(input: WaitStateInput): WaitStateLines {
     input.waitedMs > p90Ms;
 
   let leaveLine: WaitStateLines['leaveLine'] = null;
-  if (!input.uploading && input.status !== 'failed' && input.status !== 'ready') {
+  const waiting = !input.uploading && input.status !== 'failed' && input.status !== 'ready';
+  if (waiting && !takingLonger) {
     if (input.push === 'on') leaveLine = 'leaveNotifyOn';
     else if (input.push === 'prompt') leaveLine = 'leaveNotifyPrompt';
     else leaveLine = 'leaveNotifyBlocked';
@@ -54,22 +58,10 @@ export function waitStateLines(input: WaitStateInput): WaitStateLines {
     workingOut: !outage && !input.uploading && input.status !== 'failed',
     waitCopy: takingLonger ? { show: false } : waitCopy,
     takingLonger,
+    longWaitNotify: takingLonger && waiting && input.push === 'on',
     databaseMessage: outage ? 'databaseOutage' : busy ? 'databaseBusy' : null,
     leaveLine,
-    showTips: !hideTiming && !takingLonger && waitCopy.show,
-  };
-}
-
-/** Bridge for #1920 post-waiting until traffic is removed. */
-export function legacyPostWaitingView(failReason?: string | null) {
-  const lines = waitStateLines({
-    status: 'processing',
-    failReason,
-    mealKind: 'photo',
-    push: 'on',
-  });
-  return {
-    message: lines.databaseMessage,
-    workingOut: lines.workingOut,
+    showTurnOn: waiting && input.push === 'prompt',
+    showTips: !hideTiming && !takingLonger,
   };
 }
