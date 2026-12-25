@@ -8,7 +8,7 @@ Fixture limits: description-only inputs, no category, empty caption, synthetic S
 
 Controls: if the record description changes under the rewrite, use Rolls, dinner, plain with the same target. If the target changes, replace just its dish-word+bread phrase with the bread noun and retain other words. Apply both for a both-side change.
 
-Reproduction and full per-filter results live at /home/opc/.openrig/shared-docs/rigs/myfoodai/state/build/1175/bread-style/: corpus.json,gate-replay.mjs,cross-probe.mjs,cross-probe.json,full-control-gate.mjs,FULL-CONTROL-GATE.json. The initial STOP was reported, then this exact comparison was authorized by the PM; no matching rule was widened.
+Reproduction and full per-filter results live in the rig build evidence for bread-style (corpus.json, gate-replay.mjs, cross-probe.mjs, cross-probe.json, full-control-gate.mjs, FULL-CONTROL-GATE.json). The initial STOP was reported, then this exact comparison was authorized by the PM; no matching rule was widened.
 
 ## 1134 newly passing crossings with passing controls
 

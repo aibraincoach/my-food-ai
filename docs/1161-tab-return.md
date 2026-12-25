@@ -48,7 +48,7 @@ Use a fresh disposable stack and private output directory outside the repository
 
 `tests/browser/tab-return-behavior.mjs` uses the same fixture and loopback admin key, with ONLY_ENGINE=chromium or webkit. It tests hidden comments/facts, readiness, another-tab discovery, a simulated day boundary and visible discovery failure. The Realtime fixture acknowledges subscriptions only and emits no data: this proves return reconciliation, not Realtime event transport. WebKit runs in its Linux container; real devices remain unproven.
 
-Detailed local receipts, including failed exploratory probes, are under `/home/opc/.openrig/shared-docs/rigs/myfoodai/state/build/1161-tab-return/`. No production calls or model/provider traffic is part of this packet.
+Detailed local receipts, including failed exploratory probes, are in the rig build evidence for tab-return. No production calls or model/provider traffic is part of this packet.
 
 ## Validation receipt
 
