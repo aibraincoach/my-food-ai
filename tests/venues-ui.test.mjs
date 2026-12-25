@@ -18,6 +18,7 @@ const en = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.ur
 const ja = JSON.parse(readFileSync(new URL('../messages/ja.json', import.meta.url), 'utf8'));
 const venue = {id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: '12 Jalan A', lat: 3.15, lng: 101.7, confidence: 0.95, source: 'meta', distance_m: 149};
 const nearby = {...venue, id: 'gers-2', name: 'Other Cafe', distance_m: 42};
+const sheetProps = {last: null};
 
 function mount(file, {fetch, location = null, hooks} = {}) {
   const code = ts.transpileModule(readFileSync(new URL(`../src/components/${file}.tsx`, import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText;
@@ -37,10 +38,9 @@ function mount(file, {fetch, location = null, hooks} = {}) {
       if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx, Fragment: 'fragment'};
       if (name === 'next/navigation') return {useRouter: () => ({refresh() {}})};
       if (name === 'next/link') return {default: 'a'};
-      if (name === '@/components/ui/Sheet') return {Sheet: ({children}) => jsx('sheet', {children})};
+      if (name === '@/components/ui/Sheet') return {Sheet: props => { sheetProps.last = props; return jsx('sheet', {children: props.children}); }};
       if (name === '@/components/ui/Button') return {Button: ({children, onClick, disabled, variant}) => jsx('button', {onClick, disabled, variant, children})};
       if (name === '@/components/ui/Icon') return {Icon: () => jsx('icon', {})};
-      if (name === '@/lib/venues/display') return {displayVenueName};
       if (name === '@/lib/location/capture') return {requestLocation: async () => location};
       if (name === '@/lib/venues/category') return {venueCategoryLabel, formatVenueDistance};
       if (name === '@/lib/venues/validation') return {mealVenueFromRow: row => ({place_id: row.place_id ?? null, name: row.name ?? null, category: row.category ?? null, address: row.address ?? null, distance_m: row.distance_m ?? null, lat: row.lat ?? null, lng: row.lng ?? null, has_location: Boolean(row.has_location)})};
@@ -60,6 +60,52 @@ function mount(file, {fetch, location = null, hooks} = {}) {
 }
 function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Array.isArray(tree)) return tree.flatMap(nodes); return [tree, ...nodes(tree.props?.children)]; }
 function text(tree) { if (tree == null || typeof tree === 'boolean') return ''; if (Array.isArray(tree)) return tree.map(text).join(' '); return typeof tree === 'object' ? text(tree.props?.children) : String(tree); }
+function walkSheetOrder(tree) {
+  const order = [];
+  const walk = node => {
+    if (node == null || typeof node === 'boolean') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== 'object') return;
+    if (node.type === 'input' && node.props?.['data-venue-search']) order.push('search');
+    if (node.type === 'button' && text(node).includes('Where I am now')) order.push('where');
+    if (node.type === 'ul') order.push('list');
+    walk(node.props?.children);
+  };
+  walk(tree);
+  return order;
+}
+
+test('choose place sheet targets search for initial focus', () => {
+  const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: []})});
+  chosen.render({open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}});
+  assert.equal(sheetProps.last?.initialFocus, '[data-venue-search]');
+});
+
+test('Where I am now sits under search and above the nearby list', async () => {
+  const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue, nearby]})});
+  const props = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
+  let tree = chosen.render(props);
+  await chosen.flush();
+  tree = chosen.render(props);
+  const order = walkSheetOrder(tree);
+  const search = order.indexOf('search');
+  const where = order.indexOf('where');
+  const list = order.indexOf('list');
+  assert.ok(search >= 0 && where > search && list > where, order.join(','));
+});
+
+test('remove confirm dims nearby rows and blocks pointer events', async () => {
+  const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue, nearby]})});
+  const props = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}, onRemove: async () => {}};
+  let tree = chosen.render(props);
+  await chosen.flush();
+  tree = chosen.render(props);
+  nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place')).props.onClick();
+  tree = chosen.render(props);
+  const dim = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('opacity-[0.45]'));
+  assert.ok(dim);
+  assert.match(dim.props.className, /pointer-events-none/);
+});
 
 test('Japanese venue and day notices use =1 where singular and plural copy differ', () => {
   const tJaDays = createTranslator({locale: 'ja', messages: ja.days, onError, getMessageFallback});
