@@ -1,0 +1,3 @@
+High-Priority Faults
+Stale failed re-read wipes out a newer venue pick
+MealVenueSection.tsx (around lines 210–240): when the user removes a place and picks another, an in-flight reReadVenue from the remove path can fail after the new pick succeeded. The failure handler treats the response as current and clears the UI to “No place” even though the database already holds the new venue.

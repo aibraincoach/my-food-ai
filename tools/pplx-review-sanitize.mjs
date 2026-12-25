@@ -1,50 +1,36 @@
-/**
- * Redact meal ids and other sensitive literals from Perplexity captures before they are posted publicly.
- * Does not change the review prompt; redaction runs on capture output and PR comments only.
- */
+import { execFileSync } from "node:child_process";
 
-const FULL_UUID =
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
-const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
-const HOME_PATH = /\/(?:home|Users)\/[^\s)\]"']+/gi;
-const GLUED_MEAL_HEX = /(?<=(?:posts?|meals?))([0-9a-f]{8})(?![0-9a-f])/gi;
-const FULL_SHA = /\b[0-9a-f]{40}\b/gi;
+// Removes private values from a Perplexity answer before it is saved or posted.
+// No list of real ids lives here, not even as fingerprints. A caption or a food
+// note can't be matched by a pattern: a person reads the text before posting.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const HOME_PATH = /\/(?:home|Users)\/[^\s)\]"'`]+/g;
+// A whole id, or any two or more neighbouring groups of one, even glued to a word.
+const ID_GROUPS =
+  /(?<![0-9a-f])(?:[0-9a-f]{8}|[0-9a-f]{4})(?:-[0-9a-f]{4})*-(?:[0-9a-f]{12}|[0-9a-f]{4})(?![0-9a-f])/gi;
+const MADE_UP = /^0{8}-0{4}-[0-9]0{3}-[089ab]?0{3,4}-0{6,}[0-9]*$/i;
+const HEX_RUN = /(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])/gi;
+const mixed = (value) => /[0-9]/.test(value) && /[a-f]/i.test(value);
 
-export function redactSensitiveReviewText(text) {
-  const shaSlots = [];
-  let out = String(text ?? '');
-  out = out.replace(FULL_SHA, (sha) => {
-    shaSlots.push(sha);
-    return `__GIT_SHA_${shaSlots.length - 1}__`;
-  });
-  out = out.replace(FULL_UUID, '[id removed]');
-  out = out.replace(GLUED_MEAL_HEX, '[id removed]');
-  out = out.replace(/(?<![0-9a-f])[0-9a-f]{7,8}(?![0-9a-f])/gi, '[id removed]');
-  out = out.replace(EMAIL, '[email removed]');
-  out = out.replace(HOME_PATH, '[path removed]');
-  out = out.replace(/__GIT_SHA_(\d+)__/g, (_, index) => shaSlots[Number(index)] ?? '[id removed]');
-  return out;
-}
-
-export function assertPublicReviewTextSafe(text, label = 'review text') {
-  let body = String(text ?? '');
-  body = body.replace(FULL_SHA, '');
-  if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(body)) {
-    throw new Error(`${label} still contains an email after redaction`);
-  }
-  if (/\/(?:home|Users)\/[^\s)\]"']+/.test(body)) {
-    throw new Error(`${label} still contains a home path after redaction`);
-  }
-  for (const m of body.matchAll(FULL_UUID)) {
-    const lower = m[0].toLowerCase();
-    if (!lower.startsWith('00000000-0000-0000-0000-')) {
-      throw new Error(`${label} still contains a UUID after redaction`);
-    }
+export function gitKnowsCommit(value) {
+  try {
+    execFileSync("git", ["cat-file", "-e", `${value}^{commit}`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
   }
 }
 
-export function preparePublicReviewText(text, label) {
-  const redacted = redactSensitiveReviewText(text);
-  assertPublicReviewTextSafe(redacted, label);
-  return redacted;
+export function redactSensitiveReviewText(text, isCommit = gitKnowsCommit) {
+  return String(text ?? "")
+    .replace(EMAIL, "[email removed]")
+    .replace(HOME_PATH, "[path removed]")
+    .replace(ID_GROUPS, (value) =>
+      MADE_UP.test(value) || (!mixed(value) && !/^[0-9a-f]{8}-/i.test(value)) ? value : "[id removed]",
+    )
+    .replace(HEX_RUN, (value) => {
+      if (value.length === 40) return value;
+      if (!mixed(value) && value.length < 32) return value;
+      return isCommit(value) ? value : "[id removed]";
+    });
 }
