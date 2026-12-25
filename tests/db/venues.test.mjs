@@ -19,8 +19,9 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
   set local lock_timeout='5s';set local statement_timeout='20s';
   do $test$ declare
     u1 uuid:=gen_random_uuid(); u2 uuid:=gen_random_uuid();
-    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); p5 uuid:=gen_random_uuid();
+    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); p5 uuid:=gen_random_uuid(); p6 uuid:=gen_random_uuid();
     lat double precision:=35.6595; lng double precision:=139.7005;
+    mlat double precision; mlng double precision; macc real;
     area text; moved int; n int; m jsonb; row public.post_locations; mv record; vname text; vdist real; vcount int;
   begin
    if has_table_privilege('authenticated','public.venues','select') then raise exception 'venues exposed to authenticated'; end if;
@@ -30,6 +31,7 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    insert into auth.users(id) values(u1),(u2);
    insert into public.profiles(id,handle) values(u1,'venue-a-'||substr(u1::text,1,6)),(u2,'venue-b-'||substr(u2::text,1,6));
    perform public.upsert_venue('gers-spillstone','Spillstone Coffee','coffee_shop','12 Jalan A',lat,lng,0.95,'meta','2026-12-16.0');
+   perform public.upsert_venue('gers-bannock','Bannock Bakery','bakery','14 Jalan B',lat+0.001,lng+0.001,0.95,'meta','2026-12-16.0');
 
    insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values
     (p1,u1,'meal one','2026-12-20T08:00:00Z','ready','everyone',true),
@@ -65,11 +67,19 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    perform public.move_meal_to_venue(p3,'gers-spillstone');
 
    perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
-   -- Remove keeps the meal and its coordinates.
+   mlat:=lat+0.0004; mlng:=lng+0.0004; macc:=10;
+   -- Remove restores the meal's own coordinates, not the venue point.
    perform public.unlink_meal_venue(p1);
    select * into row from public.post_locations where post_id=p1;
    if row.place_id is not null or row.place_distance_m is not null then raise exception 'unlink kept the venue'; end if;
-   if row.lat<>lat or row.lng<>lng then raise exception 'unlink changed coordinates'; end if;
+   if row.lat<>mlat or row.lng<>mlng or row.accuracy_m is distinct from macc then raise exception 'unlink did not restore owner coordinates: % % %',row.lat,row.lng,row.accuracy_m; end if;
+   if (select show_on_map from public.posts where id=p1) then raise exception 'unlink left show_on_map on'; end if;
+   -- Venue A then venue B: remove still restores the original meal position.
+   perform public.move_meal_to_venue(p1,'gers-spillstone');
+   perform public.move_meal_to_venue(p1,'gers-bannock');
+   perform public.unlink_meal_venue(p1);
+   select * into row from public.post_locations where post_id=p1;
+   if row.lat<>mlat or row.lng<>mlng or row.accuracy_m is distinct from macc then raise exception 'unlink after venue swap wrong: % %',row.lat,row.lng; end if;
 
    -- Find the venue on a grey pin: every meal of this owner at that unnamed pin moves in one step.
    area:=public.map_area_id(lat,lng);
@@ -100,6 +110,22 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    select count(*) into vcount from jsonb_array_elements(m->'places') place where place->>'venue_id'='gers-spillstone' and place->>'name'='Spillstone Coffee' and (place->>'count')::int=2;
    if vcount<>1 then raise exception 'venue pin missing on own map: %',m; end if;
    if not exists(select 1 from jsonb_array_elements(m->'places') place where place->>'venue_id' is null and place->>'name' is null and (place->>'count')::int=1) then raise exception 'grey pin missing on own map: %',m; end if;
+
+   -- Grey-pin unlink restores each meal's own point.
+   perform public.unlink_meal_venue(p1);
+   select * into row from public.post_locations where post_id=p1;
+   if row.lat<>mlat or row.lng<>mlng then raise exception 'grey-pin meal unlink wrong coords on p1'; end if;
+   perform public.unlink_meal_venue(p2);
+   select * into row from public.post_locations where post_id=p2;
+   if row.lat<>(lat+0.0005) or row.lng<>(lng+0.0004) then raise exception 'grey-pin meal unlink wrong coords on p2'; end if;
+   if exists(select 1 from public.posts where id in (p1,p2) and show_on_map) then raise exception 'grey-pin unlink left show_on_map on'; end if;
+
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values(p6,u1,'no location','2026-12-23T12:00:00Z','ready','everyone',false);
+   perform public.move_meal_to_venue(p6,'gers-spillstone');
+   perform public.unlink_meal_venue(p6);
+   if exists(select 1 from public.post_locations where post_id=p6) then raise exception 'no-position unlink left a row'; end if;
+   if not exists(select 1 from public.posts p where p.id=p6 and p.user_id=u1 and p.deleted_at is null and p.status='ready'
+     and not exists(select 1 from public.post_locations l where l.post_id=p.id)) then raise exception 'p6 should count as no location'; end if;
 
    -- A refresh marks absent venues closed; a closed venue cannot be picked.
    perform set_config('request.jwt.claims','{}',true);
