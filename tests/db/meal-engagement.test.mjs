@@ -181,3 +181,13 @@ test('a soft-deleted meal refuses likes, replies and reads even for its owner',(
     update public.posts set deleted_at=now() where id='${post}';`
   +actor(follower)+hidden+actor(owner)+hidden);
 });
+
+test('a meal others may see takes likes and replies while its numbers are still being worked out',()=>{
+ const {owner,follower,posts,sql}=mealFixture(),id=posts.followers,status=value=>`reset role;update public.posts set status='${value}' where id='${id}';`;let body=sql;
+ for(const [index,value] of['queued','processing','needs_input','failed'].entries())body+=status(value)+actor(follower)
+  +check(`public.set_meal_like('${id}',true)`,`Like refused while ${value}`)+check(`public.add_meal_reply('${id}','Nice') is not null`,`Reply refused while ${value}`)
+  +check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=${index+1}`,`Replies hidden while ${value}`)
+  +check(`(select like_count=1 and comment_count=${index+1} from public.read_meal_engagement(array['${id}']::uuid[]))`,`Counts hidden while ${value}`)
+  +'reset role;'+actor(owner)+check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=${index+1}`,'Owner lost the thread');
+ run(body);
+});

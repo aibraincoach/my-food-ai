@@ -776,6 +776,12 @@ test('owner_mcp_get_feed merges grouped items and photos on the representative c
   if jsonb_array_length(posts->0->'items')<>2 then raise exception 'items not merged: %',posts->0->'items'; end if;
   if jsonb_array_length(posts->0->'photos')<>2 then raise exception 'photos not merged: %',posts->0->'photos'; end if;
   if posts->0->'group'->>'id' is null or jsonb_array_length(posts->0->'group'->'post_ids')<>2 then raise exception 'group meta wrong: %',posts->0->'group'; end if;
+  -- #1972: a member the caller may not see is not named either.
+  perform set_config('role','postgres',true);update public.posts set deleted_at=now() where id=p2;perform set_config('role','service_role',true);
+  feed:=public.owner_mcp_get_feed(adm,tok,'get_feed',adm,null,null,20);
+  if feed->'posts'->0->'group'->'post_ids'<>jsonb_build_array(p1) then raise exception 'feed names a hidden member: %',feed->'posts'->0->'group'; end if;
+  feed:=public.owner_mcp_get_meal(adm,tok,'get_meal',p1);
+  if feed->'group'->'post_ids'<>jsonb_build_array(p1) then raise exception 'meal names a hidden member: %',feed->'group'; end if;
  end $t$;
  select 'OWNER_MCP_FEED_MERGE_PASS';`;
  const r=run(body);
@@ -936,4 +942,26 @@ test('read_meal_group_notifications lists sent or terminal push outcomes only',(
  select 'GROUP_PUSH_READ_PASS';`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_PUSH_READ_PASS/);
+});
+
+test('#1966 signed out: an Everyone group is read whole; one Followers meal hides the group and itself',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); begin
+  select owner into u from _meal_group_fixture;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),(p2,u,'two',now()-interval '10 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  perform public.group_meals(array[p1,p2],'UTC');
+  perform set_config('role','anon',true);perform set_config('request.jwt.claims','{}',true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1]))<>2 or (select count(*) from public.read_public_meals(array[p1,p2]))<>2 then raise exception 'Everyone group incomplete signed out'; end if;
+  perform set_config('role','postgres',true);update public.posts set visibility='followers' where id=p2;
+  perform set_config('role','anon',true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1]))<>0 then raise exception 'mixed group revealed signed out'; end if;
+  if (select array_agg(m->>'id') from public.read_public_meals(array[p1,p2]) m)<>array[p1::text] then raise exception 'Followers meal revealed signed out'; end if;
+ end $t$;
+ select 'SIGNED_OUT_GROUP_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SIGNED_OUT_GROUP_PASS/);
 });

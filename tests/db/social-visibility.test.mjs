@@ -101,10 +101,8 @@ test('follow RPC actions reject the wrong participant and cover request, approva
  sql+='reset role;'+actor(f.owner)+check(`public.act_social_follow('${strangerHandle}','approve')`,'Second approve failed');
  sql+='reset role;'+actor(f.stranger)+check(`public.act_social_follow('${ownerHandle}','unfollow')`,'Unfollow failed')+check(`not exists(select 1 from public.read_social_cards('${f.posts.followers}'))`,'Unfollow retained follower access');run(sql);
 });
-test('profile RPCs scope selected people and connection directions, and enforce the 50-person cap',()=>{
- const f=fixture();let sql=f.sql+actor(f.follower);
- sql+=check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Related profile missing')+check(`(select count(*)from public.social_profiles(array['${f.stranger}']::uuid[]))=1`,'Public profile missing')+check(`(select count(*)from public.social_connections()where direction='outgoing' and status='accepted')=1`,'Connection direction wrong');
- sql+=`do $$begin begin perform * from public.social_profiles(array_fill('${f.owner}'::uuid,array[51]));raise exception 'Profile cap ignored';exception when invalid_parameter_value then null;end;end$$;`;run(sql);
+test('the unused account id lookup is gone, and connections keep their direction',()=>{
+ const f=fixture();run(f.sql+check(`to_regprocedure('public.social_profiles(uuid[])') is null`,'Account id lookup retained')+actor(f.follower)+check(`(select count(*)from public.social_connections()where direction='outgoing' and status='accepted')=1`,'Connection direction wrong'));
 });
 test('exact-case handle wins and ambiguous nonexact lookup is not found for all follow functions',()=>{
  const f=fixture(),twin=randomUUID();let sql=f.sql+`update public.profiles set handle='Ray' where id='${f.owner}';insert into auth.users(id)values('${twin}');insert into public.profiles(id,handle)values('${twin}','ray');`+actor(f.stranger);
@@ -165,18 +163,24 @@ test('public profiles and counts exclude private fields; lists restrict viewer a
  for(const [viewer,allowed]of[[f.owner,true],[f.follower,true],[f.pending,false],[f.stranger,false]]){
   sql+=actor(viewer)+check(`(select count(*)from public.social_lists('social_${f.tag}_0'))=${allowed?1:0}`,'Wrong list permission')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0')where handle='social_${f.tag}_2')`,'Pending listed');sql+='reset role;';
  }
- sql+=actor(f.stranger)+check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Stranger profile missing')+check(`(select avatar_url='/a/${avatar}_${avatarSecret}.webp' from public.social_profiles(array['${f.owner}']::uuid[]))`,'Stranger avatar unavailable')+check(`(select followers=1 and following=0 from public.social_counts('social_${f.tag}_0'))`,'Pending changed count');
+ sql+=actor(f.stranger)+check(`(select avatar_url='/a/${avatar}_${avatarSecret}.webp' from public.social_person('social_${f.tag}_0'))`,'Stranger avatar unavailable')+check(`(select followers=1 and following=0 from public.social_counts('social_${f.tag}_0'))`,'Pending changed count');
  sql+='reset role;'+actor(f.owner)+`select public.act_social_follow('social_${f.tag}_2','approve');reset role;`+actor(f.stranger)+check(`(select followers=2 from public.social_counts('social_${f.tag}_0'))`,'Accepted follower count unchanged')+check(`(select following=1 from public.social_counts('social_${f.tag}_2'))`,'Accepted following count unchanged');
- sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.social_profiles(array['${f.owner}']::uuid[]))`,'Anonymous profile exposed')+check(`not exists(select 1 from public.social_counts('social_${f.tag}_0'))`,'Anonymous counts exposed')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0'))`,'Anonymous lists exposed');run(sql);
+ sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.social_counts('social_${f.tag}_0'))`,'Anonymous counts exposed')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0'))`,'Anonymous lists exposed');run(sql);
 });
 
 test('earlier-meal audience leaves the new-meal default unchanged',()=>{
  const f=fixture();let sql=f.sql+actor(f.owner)+`update public.profiles set default_visibility='followers' where id='${f.owner}';select public.apply_my_meal_visibility('everyone');`;
  sql+=check(`(select default_visibility='followers' from public.profiles where id='${f.owner}')`,'Earlier-meal apply changed the new-meal default');run(sql);
 });
-test('meal counts are the same non-deleted ready total for owner, follower and stranger',()=>{
+test('the Meals number counts only finished meals the viewer may open',()=>{
  const f=fixture(),processing=randomUUID(),deleted=randomUUID();let sql=f.sql+`insert into public.posts(id,user_id,status,deleted_at)values('${processing}','${f.owner}','processing',null),('${deleted}','${f.owner}','ready',now());`;
- for(const viewer of[f.owner,f.follower,f.stranger])sql+=actor(viewer)+check(`(select meals=3 from public.social_counts('social_${f.tag}_0'))`,'Meal count differs or includes unready/deleted')+'reset role;';run(sql);
+ for(const [viewer,meals] of[[f.owner,3],[f.follower,2],[f.pending,1],[f.stranger,1]])sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Meal count differs or includes unready/deleted')+'reset role;';
+ // The count states can_view_post's rule itself, for speed. Both must agree, also while a photo is held.
+ const viewers=[[f.follower,2,1],[f.pending,1,0],[f.stranger,1,0]],held=`update public.post_photo_screens set verdict='unknown',released=false,source_sha256=repeat('a',64),decided_at=null where post_id='${f.posts.everyone}';`;
+ sql+=`insert into public.post_media(post_id,storage_path,kind,position)select '${f.posts.everyone}','${f.owner}/${f.posts.everyone}/9.jpg','photo',9 where not exists(select 1 from public.post_media where post_id='${f.posts.everyone}');`+held;
+ for(const [viewer,,meals] of viewers)sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Held meal counted')
+  +check(`(select meals from public.social_counts('social_${f.tag}_0'))=(${Object.values(f.posts).map(id=>`public.can_view_post('${id}')::int`).join('+')})`,'Count and can_view_post disagree')+'reset role;';
+ run(sql);
 });
 test('shared-name provenance includes only source_ref and resolution name/displayName',()=>{
  const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Mystery cocktail (unknown cocktail)','model');insert into public.item_nutrition(post_item_id,source_ref,resolution)values('${id}','unavailable:unknown_cocktail:Mystery cocktail','{"name":"Mystery cocktail (unknown cocktail)","displayName":{"key":"unknownCocktail","name":"Mystery cocktail"},"source":"copied","matcherVersion":"fdc-reference-v9","reference":"1","private":"omit"}'::jsonb);`+actor(f.follower);
@@ -185,8 +189,8 @@ test('shared-name provenance includes only source_ref and resolution name/displa
 
 test('profile by handle shares counts and follow states without exposing ids, including one-character handles',()=>{
  const f=fixture();let sql=f.sql+`update public.profiles set handle='Z' where id='${f.owner}';`;
- for(const [viewer,state]of[[f.owner,'self'],[f.follower,'accepted'],[f.pending,'pending'],[f.stranger,null]]){
-  sql+=actor(viewer)+check(`(select handle='Z' and meals=3 and followers=1 and following=0 and follow_state is not distinct from ${state?"'"+state+"'":'null'} from public.social_person('Z'))`,'Public person state differs');
+ for(const [viewer,state,meals]of[[f.owner,'self',3],[f.follower,'accepted',2],[f.pending,'pending',1],[f.stranger,null,1]]){
+  sql+=actor(viewer)+check(`(select handle='Z' and meals=${meals} and followers=1 and following=0 and follow_state is not distinct from ${state?"'"+state+"'":'null'} from public.social_person('Z'))`,'Public person state differs');
   sql+=check(`(select array_agg(key order by key)from public.social_person('Z')p cross join lateral jsonb_object_keys(to_jsonb(p))key)=array['avatar_url','display_name','example','follow_state','followers','following','handle','meals']::text[]`,'Private person fields exposed')+'reset role;';
  }
  sql+=actor(f.stranger)+check(`not exists(select 1 from public.social_person('missing_fixture'))`,'Unknown person differs');run(sql);
@@ -285,4 +289,7 @@ test('follower photo addresses follow media identity through reorder and removal
  delete from public.post_media where id='${photos[1]}';`
   +actor(f.follower)+cardURLs([addresses[2],addresses[0]]);
  run(sql);
+});
+test('every definer function searches temporary tables last',()=>{
+ run(check(`not exists(select 1 from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and not exists(select 1 from unnest(coalesce(p.proconfig,'{}')) c where c~'^search_path=.*pg_temp"?$' or c in('search_path=','search_path=""')))`,'Definer function without pg_temp last'));
 });
