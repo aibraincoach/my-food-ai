@@ -1,7 +1,8 @@
 // #1987 through the real writers: analysis -> amount typed -> correction -> second amount typed -> corrections taken back.
-// Disposable local stack only. The model and USDA answers are made up here; nothing outside is called.
+// Disposable local stack only. The model's answers and the food are made up here; nothing outside is called.
 import test from 'node:test';import assert from 'node:assert/strict';import {createClient} from '@supabase/supabase-js';
 import {user,checked} from './helpers.mjs';
+import {ourFood} from './our-food.mjs';
 import {persistAnalysis} from '../../src/lib/pipeline/persist.ts';
 import {getCurrentItems} from '../../src/lib/nutrition/totals.ts';
 import {getDayTotals} from '../../src/lib/posts/days.ts';
@@ -16,7 +17,6 @@ test('typed amounts survive corrections being taken back, in the meal and in the
  globalThis.fetch=async(input,init)=>{
   const url=new URL(typeof input==='string'||input instanceof URL?input:input.url);
   if(url.protocol==='data:'||url.protocol==='blob:')return fetcher(input,init);
-  if(url.hostname==='api.nal.usda.gov'&&answer)return Response.json({foods:[{fdcId:9901987,description:'Fixture toast',dataType:'SR Legacy',foodCategory:'Baked Products',foodNutrients:[[1008,'Energy','KCAL',200],[1003,'Protein','G',5],[1004,'Total lipid (fat)','G',2],[1005,'Carbohydrate, by difference','G',40]].map(([nutrientId,nutrientName,unitName,value])=>({nutrientId,nutrientName,unitName,value}))}]});
   assert.ok(['127.0.0.1','localhost'].includes(url.hostname),`No outside call: ${url.hostname}`);
   if(url.pathname.endsWith('/responses')){
    const body=JSON.parse(init.body);
@@ -27,6 +27,7 @@ test('typed amounts survive corrections being taken back, in the meal and in the
   }
   return fetcher(input,init);
  };
+ const forget=ourFood({record:'9901987',name:'Fixture toast',kcal:200,protein:5,fat:2,carbs:40});
  const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
  try{
   const dayCalories=async()=>{const [day]=await getDayTotals(owner.client,owner.user.id,'UTC',[today]);return Number(day?.kcal??0);};
@@ -76,5 +77,5 @@ test('typed amounts survive corrections being taken back, in the meal and in the
   assert.equal(checked(await db.from('post_comments').select('reverted_at').eq('id',third).single()).reverted_at,null,'the correction is back');
   const notes=checked(await owner.client.from('post_comments').select('message').eq('post_id',post).eq('message->>code','removalStopped'));
   assert.deepEqual(notes.map(row=>row.message.values.correction),['It was two slices.']);
- }finally{globalThis.fetch=fetcher;await db.from('fdc_cache').delete().ilike('query','%fixture toast%');if(post){await db.from('saved_meals').delete().eq('source_post_id',post);checked(await db.from('posts').delete().eq('id',post));}}
+ }finally{globalThis.fetch=fetcher;forget();await db.from('fdc_cache').delete().ilike('query','%fixture toast%');if(post){await db.from('saved_meals').delete().eq('source_post_id',post);checked(await db.from('posts').delete().eq('id',post));}}
 });
