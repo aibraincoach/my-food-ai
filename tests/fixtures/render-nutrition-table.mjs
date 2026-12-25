@@ -9,6 +9,7 @@ import * as formats from '../../src/i18n/format.ts';
 import * as totals from '../../src/lib/nutrition/totals.ts';
 import * as table from '../../src/lib/nutrition/table.ts';
 import * as sources from '../../src/lib/nutrition/meal-sources.ts';
+import * as refs from '../../src/lib/foods/refs.ts';
 import * as approximation from '../../src/lib/fdc/approximation-metadata.ts';
 const require=createRequire(import.meta.url);
 export function renderNutritionTable(locale,messages,fixtureItems,componentSource){
@@ -22,10 +23,11 @@ export function renderNutritionTable(locale,messages,fixtureItems,componentSourc
   if(name==='@/lib/nutrition/table')return table;
   if(name==='@/lib/nutrition/meal-sources')return sources;
   if(name==='@/lib/fdc/approximation-metadata')return approximation;
-  if(name==='./OpenFoodFactsAttribution'||name==='./MextAttribution'){
+  if(name==='@/lib/foods/refs')return refs;
+  if(name==='./OpenFoodFactsAttribution'||name==='./FoodTableCredits'){
    const child={};
    const code=ts.transpileModule(fs.readFileSync(new URL('../../src/components/'+name.slice(2)+'.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-   vm.runInNewContext(code,{exports:child,require(module){if(module==='react/jsx-runtime')return require(module);if(module==='next-intl')return{useTranslations:namespace=>createTranslator({locale,messages,namespace})};throw Error(module);}});
+   vm.runInNewContext(code,{exports:child,require(module){if(module==='react/jsx-runtime')return require(module);if(module==='@/lib/foods/refs')return refs;if(module==='next-intl')return{useTranslations:namespace=>createTranslator({locale,messages,namespace})};throw Error(module);}});
    return child;
   }
   throw Error(name);

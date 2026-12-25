@@ -54,7 +54,7 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
       <h2 className="text-sheet-title">{call.kind==='mext'?t('mextCallKind'):call.kind}</h2><time dateTime={call.started_at} className="text-meta text-muted">{call.started_at}</time>
       <dl className="mt-sheet-top space-y-grid tabular-nums">
         <div>{t('duration',{amount:number(call.duration_ms)})}</div><div>{t('tokensInOut',{input:number(call.input_tokens),output:number(call.output_tokens)})}</div>
-        <div>{call.kind==='mext'?(call.reference_ref??'—'):t('fdcId',{id:call.fdc_id??'—'})}</div>
+        <div>{call.reference_ref?call.reference_ref:t('fdcId',{id:call.fdc_id??'—'})}</div>
       </dl>
       <h3 className="mt-sheet-top font-semibold">{t('request')}</h3><pre className="whitespace-pre-wrap break-words font-sans">{call.request_text ?? "—"}</pre>
       <h3 className="mt-sheet-top font-semibold">{t('response')}</h3><pre className="whitespace-pre-wrap break-words font-sans">{call.response_text ?? "—"}</pre>

@@ -4,7 +4,8 @@ import {formatEnergy,formatNutrient,formatMicroNutrient} from '@/i18n/format';
 import {foodApproximation} from '@/lib/fdc/approximation-metadata';
 import {mealSources} from '@/lib/nutrition/meal-sources';
 import OpenFoodFactsAttribution from './OpenFoodFactsAttribution';
-import MextAttribution from './MextAttribution';
+import FoodTableCredits from './FoodTableCredits';
+import {tableCredits} from '@/lib/foods/refs';
 import { nutritionGaps, gapSentence, NUTRIENT_KEYS, sumNutrition, type CurrentItem } from "@/lib/nutrition/totals";
 
 import {nutritionTableRows} from "@/lib/nutrition/table";
@@ -15,7 +16,7 @@ export default function NutritionTable({ items }: { items: CurrentItem[] }) {
   const t=useTranslations('card'),tp=useTranslations('post'),locale=useLocale() as Locale;
   const estimated=items.filter(item=>foodApproximation(item)?.kind==='estimate');
   const sources=mealSources(items);
-  const sourceLabels=sources.filter(source=>!['unrecorded','partial'].includes(source.kind)).map(source=>t(({usda:'sourceUsda',off:'sourceOff',saved:'sourceSaved',label:'sourceLabel',estimate:'sourceEstimate',mext:'sourceMext',entered:'sourceEntered',amount:'sourceAmount',recipe:'sourceRecipe'} as const)[source.kind as 'usda'|'off'|'saved'|'label'|'estimate'|'mext'|'entered'|'amount'|'recipe']));
+  const sourceLabels=sources.filter(source=>!['unrecorded','partial'].includes(source.kind)).map(source=>t(({usda:'sourceUsda',off:'sourceOff',saved:'sourceSaved',label:'sourceLabel',estimate:'sourceEstimate',mext:'sourceMext',uk:'sourceUk',canada:'sourceCanada',entered:'sourceEntered',amount:'sourceAmount',recipe:'sourceRecipe'} as const)[source.kind as 'usda'|'off'|'saved'|'label'|'estimate'|'mext'|'uk'|'canada'|'entered'|'amount'|'recipe']));
   const totals = sumNutrition(items);
   const rows = nutritionTableRows(items,tn,labels,locale);
   const gap=gapSentence(nutritionGaps(totals,NUTRIENT_KEYS),tn,locale,items.map(item=>({name:item.name,sourceRef:item.source_ref})),true);
@@ -33,7 +34,7 @@ export default function NutritionTable({ items }: { items: CurrentItem[] }) {
       {sources.filter(source=>source.kind==='partial').flatMap(source=>source.foods.map(food=><p key={'partial:'+food}>{t('sourcePartial',{food})}</p>))}
     </div>
     {estimated.map(item=><p key={item.id} className="text-label text-muted">{t('estimateNote',{name:item.name})}</p>)}
-    {items.some(item=>item.source_ref?.startsWith("mext:")) && <MextAttribution/>}
+    <FoodTableCredits sources={tableCredits(items)}/>
     {items.some(item=>item.source_ref?.startsWith("off:")) && <OpenFoodFactsAttribution/>}
   </section>;
 }

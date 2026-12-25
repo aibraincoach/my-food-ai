@@ -2,7 +2,7 @@ import {abortSignals} from '@/lib/cancellation';
 import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
-import {mextFoodNumber} from '../mext/record';
+import {isTableRef} from '../foods/refs';
 import { readPendingItems } from '@/lib/pipeline/pending-items';
 import { getPostHydrationData, type DrinkCardData, type HydrationRecord } from "@/lib/intake/hydration";
 import { dateInZone, getDayTotals, type FeedDayTotal } from "./days";
@@ -96,7 +96,7 @@ export function toFeedItems(items:readonly CardNutritionItem[]):FeedItem[]{
   not_eaten_grams:item.not_eaten_grams,not_eaten_calories:item.not_eaten_calories,not_eaten_count_text:item.not_eaten_count_text,
   count_text:item.count_text,supersedes:item.supersedes,calories:item.calories,protein_g:item.protein_g,carbs_g:item.carbs_g,
   fat_g:item.fat_g,fibre_g:item.fibre_g,sugar_g:item.sugar_g,sodium_mg:item.sodium_mg,
-  ...(mextFoodNumber(item.source_ref)!==null?{source_ref:item.source_ref}:{}),
+  ...(isTableRef(item.source_ref)?{source_ref:item.source_ref}:{}),
   micronutrients:item.micronutrients.filter(entry=>entry.nutrientId===1051||entry.marker!==undefined&&[1008,1003,1004,1005,1079,2000,1093].includes(entry.nutrientId??-1)),
  }));
 }

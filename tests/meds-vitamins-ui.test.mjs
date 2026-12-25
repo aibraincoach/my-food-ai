@@ -1,3 +1,4 @@
+import {tableCredits} from '../src/lib/foods/refs.ts';
 // #1827 Part B: the Meds & vitamins sheet, Days rows/count/mark and edit/delete/undo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -348,6 +349,7 @@ function renderStoryPlayer(locale, day) {
     if (name === '@/components/LocalTime') return {useDeviceTimeZone: () => 'UTC'};
     if (name === '@/lib/time/local') return {formatLocalTime: () => ''};
     if (name === '@/lib/intake/intake') return {intakeLine: () => ''};
+    if (name === '@/lib/foods/refs') return {tableCredits};
     if (name === '@/components/ResultsCard') return {ResultsCard: () => null};
     if (name === '@/components/ui/Icon') return {Icon: () => null};
     if (name === '@/components/MedEntries') return {default: ({entries}) => React.createElement('div', {'data-med-entries': entries.length})};

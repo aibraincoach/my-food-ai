@@ -1,9 +1,10 @@
 import {abortSignals} from '@/lib/cancellation';
+import type {TableRef} from '@/lib/foods/refs';
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traceContext } from "./context";
 
 export type CallKind = "sam" | "spark_identify" | "spark_correct" | "spark_same_meal" | "spark_search" | "fdc" | "transcribe" | "spark_label" | "spark_remainder" | "mext";
-type Details = { text?: unknown; usage?: { input_tokens?: number; output_tokens?: number } | null; fdcId?: number | null; referenceRef?: `mext:${string}` };
+type Details = { text?: unknown; usage?: { input_tokens?: number; output_tokens?: number } | null; fdcId?: number | null; referenceRef?: TableRef | null };
 
 const SENSITIVE_KEY = /image_url|audio|raster|mask|authorization|api[_-]?key|token$|secret|pass(word|wd|phrase)|pwd|cookie/i;
 export const TRACE_WRITE_TIMEOUT_MS = 3000;
@@ -52,8 +53,8 @@ export function traceText(value: unknown): string {
 }
 
 type CallIdentity={model:string|null;host:string};
-export function recordCall<T>(kind:'mext',requestText:unknown,fn:()=>Promise<T>,describe:(value:T)=>Omit<Details,'fdcId'|'referenceRef'>&{referenceRef:`mext:${string}`},identity?:CallIdentity,timing?:{startedAtMs:number}):Promise<T>;
-export function recordCall<T>(kind:Exclude<CallKind,'mext'>,requestText:unknown,fn:()=>Promise<T>,describe?:(value:T)=>Omit<Details,'referenceRef'>,identity?:CallIdentity,timing?:{startedAtMs:number}):Promise<T>;
+/** The record a call settled on, in the column that holds its kind of number. */
+export const tracedFood=(food:{fdcId:number;sourceRef?:TableRef}|null):Pick<Details,'fdcId'|'referenceRef'>=>({fdcId:food?.sourceRef?null:food?.fdcId||null,referenceRef:food?.sourceRef??null});
 export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: () => Promise<T>, describe: (value: T) => Details = (value) => ({ text: value }), identity?: CallIdentity, timing?:{startedAtMs:number}): Promise<T> {
   const now=Date.now();
   const started=timing&&Number.isFinite(timing.startedAtMs)&&timing.startedAtMs>=0&&timing.startedAtMs<=now?timing.startedAtMs:now;

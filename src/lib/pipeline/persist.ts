@@ -1,6 +1,6 @@
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
-import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
-import {readJapaneseName} from '@/lib/mext/context';
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+import {readJapaneseName} from '@/lib/foods/japanese-name';
 import {recordMetadata,storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
@@ -85,7 +85,7 @@ export async function persistAnalysis(
  const resolutionBudget=nutritionResolutionBudget();
   const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption,author_locale").eq("id",named.postId).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
-  const matchFood=createMealReferenceMatcher(admin);
+  const matchFood=createMealFoodMatcher(admin);
   const potContext={caption:context.caption??"",names:rows.map(row=>row.name),items:rows};
   const priorShared=rows.some(row=>excludeSharedItem(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
   // A shared caption cannot attribute its amount to one of several wines.

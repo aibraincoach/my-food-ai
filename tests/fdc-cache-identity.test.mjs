@@ -1,3 +1,4 @@
+import {notInTables} from './fixtures/local-foods.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {searchFoods,getFoodById,FDC_SEARCH_CACHE_KIND} from '../src/lib/fdc/client.ts';
@@ -6,7 +7,7 @@ test('user search strings cannot poison typed exact-food cache entries',async()=
  const other={...food,fdcId:88,description:'Search food'};
  const cache=new Map([['fdc-detail:77',{foods:[other]}],['fdc-search:rice',{foods:[other]}]]);
  const admin={from(){let key;const q={select(){return q;},eq(_,value){key=value;return q;},maybeSingle(){return Promise.resolve({data:cache.has(key)?{fetched_at:new Date().toISOString(),response:cache.get(key)}:null,error:null,status:200});},upsert({query,response}){cache.set(query,response);return Promise.resolve({error:null,status:201});}};return q;}};
- const original=globalThis.fetch,oldKey=process.env.FDC_API_KEY;process.env.FDC_API_KEY='fixture';const requests=[];
+ notInTables(admin);const original=globalThis.fetch,oldKey=process.env.FDC_API_KEY;process.env.FDC_API_KEY='fixture';const requests=[];
  try{
   globalThis.fetch=async url=>{const u=new URL(url);if(u.pathname.endsWith('/model_calls'))return Response.json(null);assert.equal(u.hostname,'api.nal.usda.gov');requests.push(u.pathname);return Response.json(u.pathname.includes('/food/')?food:{foods:[food]});};
   assert.equal((await getFoodById(admin,77)).fdcId,77); // recover legacy search collision
@@ -34,7 +35,7 @@ test('v3-labelled raw search rows are ignored and refetched into v4 without deco
 test('an untagged exact-food payload is a cache miss, replaced by the current typed response',async()=>{
  const stale={fdcId:77,description:'Old untagged food',dataType:'Foundation',foodNutrients:[]},fresh={...stale,description:'Current USDA food'},cache=new Map([['fdc-detail:77',stale]]);let requests=0;
  const admin={from(){let key;const q={select(){return q;},eq(_,value){key=value;return q;},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:cache.get(key)},error:null,status:200}),upsert({query,response}){cache.set(query,response);return Promise.resolve({error:null,status:201});}};return q;}};
- const original=globalThis.fetch,key=process.env.FDC_API_KEY;process.env.FDC_API_KEY='fixture';
+ notInTables(admin);const original=globalThis.fetch,key=process.env.FDC_API_KEY;process.env.FDC_API_KEY='fixture';
  try{globalThis.fetch=async url=>{if(new URL(url).pathname.endsWith('/model_calls'))return Response.json(null);requests++;return Response.json(fresh);};assert.equal((await getFoodById(admin,77)).description,fresh.description);assert.equal(requests,1);assert.equal(cache.get('fdc-detail-v2:77').kind,'fdc-detail-v2');await getFoodById(admin,77);assert.equal(requests,1);}
  finally{globalThis.fetch=original;if(key===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=key;}
 });
@@ -46,7 +47,7 @@ test('required declared portions refresh the old extraction once through the exi
  const food={fdcId:77,description:'Gin',dataType:'Survey (FNDDS)',foodNutrients:[],declaredPortions:[]};
  const cache=new Map([['fdc-detail-v2:77',{kind:'fdc-detail-v2',fdcId:77,payload:encodeCacheFood(food)}]]);
  const admin={from(){let key;const q={select(){return q},eq(_,value){key=value;return q},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:cache.get(key)},error:null}},async upsert(row){cache.set(row.query,row.response);return{error:null}}};return q}};
- const original=fetch,old=process.env.FDC_API_KEY;process.env.FDC_API_KEY='scripted';let requests=0;
+ notInTables(admin);const original=fetch,old=process.env.FDC_API_KEY;process.env.FDC_API_KEY='scripted';let requests=0;
  try{
   globalThis.fetch=async url=>{if(new URL(url).pathname.endsWith('/model_calls'))return Response.json(null);requests++;return Response.json({...food,foodPortions:[{portionDescription:'1 fl oz (no ice)',gramWeight:28,modifier:'30001',measureUnit:{name:'undetermined'}}]});};
   assert.equal((await getFoodById(admin,77)).declaredPortions.length,0,'ordinary readers retain valid old cache');assert.equal(requests,0);

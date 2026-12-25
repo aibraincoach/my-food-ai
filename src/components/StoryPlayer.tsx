@@ -13,6 +13,7 @@ import { tokens } from "@/lib/theme/tokens";
 import { dateInZone, shiftDay, type DayPost, type LoggedDay } from "@/lib/posts/days";
 import { daySummaryView } from "@/lib/posts/day-summary";
 import { ResultsCard } from "@/components/ResultsCard";
+import { tableCredits } from "@/lib/foods/refs";
 import { Icon } from "@/components/ui/Icon";
 import MedEntries from "@/components/MedEntries";
 import { usePhotoRetry } from "@/lib/media/photo-retry";
@@ -147,8 +148,8 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
         {post ? <div className="mt-auto flex shrink-0 flex-col gap-7">
           <div className="aspect-square w-full shrink-0 overflow-hidden">
             {post.photoUrl ? (
-              <StoryPhoto src={post.photoUrl} alt={post.caption || t("mealImage")} className="h-full w-full object-cover" fallback={<ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} mext={post.items.some(item=>item.source_ref?.startsWith('mext:'))} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />} />
-            ) : <ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} mext={post.items.some(item=>item.source_ref?.startsWith('mext:'))} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />}
+              <StoryPhoto src={post.photoUrl} alt={post.caption || t("mealImage")} className="h-full w-full object-cover" fallback={<ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} credits={tableCredits(post.items)} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />} />
+            ) : <ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} credits={tableCredits(post.items)} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />}
           </div>
           <div className="px-screen-x"><p className="text-body">{post.caption}</p><p className="mt-1 text-meta text-faint">{time(post.eatenAt)}</p></div>
         </div> : <div className="mt-auto flex shrink-0 flex-col gap-7 px-screen-x">

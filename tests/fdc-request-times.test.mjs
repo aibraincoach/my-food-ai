@@ -2,13 +2,14 @@
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {notInTables} from './fixtures/local-foods.mjs';
 import {once} from 'node:events';
 import {fdcFetch,searchFoods,getFoodById,FdcRateLimited,FdcUnavailable,FDC_REQUEST_MS} from '../src/lib/fdc/client.ts';
 import {traceContext} from '../src/lib/trace/context.ts';
 process.env.FDC_API_KEY='fixture';
 const food={fdcId:7,description:'Rice',dataType:'Foundation',foodNutrients:[]};
 const q={select:()=>q,eq:()=>q,abortSignal:()=>q,maybeSingle:async()=>({data:null,error:null,status:200}),upsert:()=>q,then:r=>Promise.resolve({error:null,status:200}).then(r)};
-const db={from:()=>q};
+const db=notInTables({from:()=>q});
 // USDA's address is fixed in the client, so send its requests to a local server.
 async function usda(handler,run){
  const app=createServer(handler);app.listen(0,'127.0.0.1');await once(app,'listening');

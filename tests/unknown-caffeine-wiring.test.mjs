@@ -1,4 +1,5 @@
 import * as daySummary from '../src/lib/intake/day-summary.ts';
+import * as foodRefs from '../src/lib/foods/refs.ts';
 import * as drinkReferences from '../src/lib/intake/drink-references.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
@@ -32,7 +33,7 @@ function component(file,locale,dependencies={},states={}) {
  };
  const source=process.env.MFA_CAFFEINE_SOURCE_ROOT?process.env.MFA_CAFFEINE_SOURCE_ROOT+'/'+file:new URL('../'+file,import.meta.url);
  const exports={};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(source,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in modules,name);return modules[name]}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(source,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/foods/refs')return foodRefs;assert.ok(name in modules,name);return modules[name]}});
  return props=>{cursor=0;return exports.default(props)};
 }
 function textLeaves(node) {

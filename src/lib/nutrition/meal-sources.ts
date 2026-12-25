@@ -1,6 +1,7 @@
 import {sharedPotMarker} from './hot-pot';
+import {tableSource} from '../foods/refs';
 
-export const MEAL_SOURCE_KINDS = ['usda','off','saved','label','estimate','mext','entered','amount','recipe','unrecorded','partial'] as const;
+export const MEAL_SOURCE_KINDS = ['usda','off','saved','label','estimate','mext','uk','canada','entered','amount','recipe','unrecorded','partial'] as const;
 export type MealSourceKind = typeof MEAL_SOURCE_KINDS[number];
 type SourceItem = {name:string;source_ref?:string|null;micronutrients?:unknown};
 export type MealSource = {kind:MealSourceKind;foods:string[]};
@@ -20,7 +21,7 @@ export function mealSources(items:readonly SourceItem[]):MealSource[] {
   else if(/^barcode:.+/.test(ref))kind='unrecorded';
   else if(ref==='label'||/^label:.+/.test(ref))kind='label';
   else if(/^estimate:.+/.test(ref))kind='estimate';
-  else if(/^mext:[0-9]{5}$/.test(ref))kind='mext';
+  else if(tableSource(ref))kind=tableSource(ref)!;
   else if(ref==='user:drink-tile'||ref==='user:drink-volume')kind='amount';
   else if(/^user:drink-correction:.+/.test(ref))kind='entered';
   else if(/^user:photo-drink:.+/.test(ref)){add('entered',item.name);add('partial',item.name);continue;}

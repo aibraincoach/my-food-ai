@@ -144,7 +144,9 @@ export function checkRecord(name: string, record: { description: string; categor
   return { strong, weak, score: 3 * strong.length + weak.length };
 }
 
-/** True when the record is plainly another kind of food: the matcher drops it before choosing. */
-export function recordContradicts(name: string, food: { description: string; foodCategory?: string; kind?: FoodKind | null }, context?:PotContext & {portionText?:string|null}): boolean {
-  return checkRecord(name, { description: food.description, category: food.foodCategory, kind: food.kind },context).strong.length > 0;
+/** True when the record is plainly another kind of food: the matcher drops it before choosing. Outside USDA, a record that
+ * names one food of a combination ("pork belly and rice") is dropped too: those tables are read by plain-food names. */
+export function recordContradicts(name: string, food: { sourceRef?: string; description: string; foodCategory?: string; kind?: FoodKind | null }, context?:PotContext & {portionText?:string|null}): boolean {
+  const check = checkRecord(name, { description: food.description, category: food.foodCategory, kind: food.kind },context);
+  return check.strong.length > 0 || (food.sourceRef !== undefined && check.weak.some(signal => signal.startsWith("part:")));
 }

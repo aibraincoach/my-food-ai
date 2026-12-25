@@ -1,3 +1,4 @@
+import {withLocalFoods} from './fixtures/local-foods.mjs';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ test('food decisions reserve output capacity for reasoning and still reject inco
  const requests=[];let forceIncomplete=false;let abortDuringResponse;
  const reasoningTokens=5000,jsonTokens=54;
  const db={from(){return{select(){return{eq(){return{abortSignal(){return this},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:'raw carrots',payload:{foods:[candidate]}})},error:null}}}}}}}}};
+ withLocalFoods(db,[candidate]);
  globalThis.fetch=async(input,init)=>{
   const url=typeof input==='string'?input:input instanceof URL?input.href:input.url;
   if(url.startsWith('https://trace.test/rest/v1/model_calls'))return new Response(null,{status:201});
@@ -19,7 +21,7 @@ test('food decisions reserve output capacity for reasoning and still reject inco
    const body=JSON.parse(init.body);requests.push(body);
    if(abortDuringResponse)abortDuringResponse.abort();
    if(forceIncomplete||abortDuringResponse||body.max_output_tokens<reasoningTokens+jsonTokens)return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'},output:[{type:'reasoning'},{type:'message',content:[{type:'output_text',text:JSON.stringify({id:999,query:null,reason:'parseable but incomplete'})}]}],usage:{input_tokens:332,output_tokens:body.max_output_tokens}});
-   return Response.json({status:'completed',output:[{type:'reasoning'},{type:'message',content:[{type:'output_text',text:JSON.stringify({id:7,query:null,reason:'same identity'})}]}],usage:{input_tokens:332,output_tokens:reasoningTokens+jsonTokens}});
+   return Response.json({status:'completed',output:[{type:'reasoning'},{type:'message',content:[{type:'output_text',text:JSON.stringify({id:'7',query:null,reason:'same identity'})}]}],usage:{input_tokens:332,output_tokens:reasoningTokens+jsonTokens}});
   }
   throw Error('Unexpected network destination');
  };

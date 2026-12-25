@@ -13,7 +13,6 @@ import {createClient} from '@supabase/supabase-js';
 import {analyzePost} from '../src/lib/pipeline/analyze.ts';
 import {persistAnalysis} from '../src/lib/pipeline/persist.ts';
 import {traceContext} from '../src/lib/trace/context.ts';
-import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import {renderNutritionTable} from './fixtures/render-nutrition-table.mjs';
 import {listFixtureObjects} from './fake-meta/storage-cleanup.mjs';
 const require=createRequire(import.meta.url),{NextIntlClientProvider}=require('next-intl'),ItemRows=require('../src/components/ItemRows.tsx').default;
@@ -25,7 +24,7 @@ test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical US
  for(const endpoint of [connection,url,model])assert.ok(endpoint&&['127.0.0.1','localhost','[::1]'].includes(new URL(endpoint).hostname),'Owned disposable SQL/HTTP/scripted model required');
  const admin=createClient(url,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}}),owner=randomUUID(),posts=[],caption='Owned scripted rice control';
  const sql=body=>execFileSync('psql',['-XqAt','--dbname',connection,'-v','ON_ERROR_STOP=1'],{input:body,encoding:'utf8',timeout:5000,env:{PATH:process.env.PATH,PGPASSFILE:'/dev/null',PGCONNECT_TIMEOUT:'2',PGOPTIONS:'-c statement_timeout=3000 -c lock_timeout=1000'}}).trim(),quote=value=>"'"+String(value).replaceAll("'","''")+"'";
- const key='fdc-search-v4:cooked rice',prior=checked(await admin.from('fdc_cache').select('*').eq('query',key)),originalFetch=globalThis.fetch;
+ const originalFetch=globalThis.fetch;
  const mode=async value=>{const response=await originalFetch(new URL('/__fixture',model),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:value}),signal:AbortSignal.timeout(3000)});assert.equal(response.status,200);};
  let setup=false;
  try{
@@ -33,7 +32,7 @@ test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical US
   const rice=checked(await admin.from('jp_foods').select('nutrients,identity_status').eq('food_number','01088').single());assert.equal(rice.identity_status,'joined');assert.equal(rice.nutrients['1008'].value,156);
   sql(`begin;insert into auth.users(id)values(${quote(owner)});insert into profiles(id,handle)values(${quote(owner)},${quote('analysis-'+owner)});commit;`);setup=true;
   const food={fdcId:99001221,description:'Rice, white, cooked',dataType:'SR Legacy',foodCategory:'Cereal Grains and Pasta',foodNutrients:[[1008,'Energy','KCAL',130],[1003,'Protein','G',2],[1004,'Total lipid (fat)','G',1],[1005,'Carbohydrate','G',28],[1079,'Fiber','G',1],[2000,'Sugars','G',0],[1093,'Sodium','MG',0]].map(([nutrientId,nutrientName,unitName,value])=>({nutrientId,nutrientName,unitName,value}))};
-  checked(await admin.from('fdc_cache').upsert({query:key,response:fixtureCache({kind:'fdc-search-v3',query:'cooked rice',payload:{foods:[food]}})},{onConflict:'query'}));
+  sql(`insert into reference_foods(food_table,record,release,name,food_group,nutrients,record_sha256)values('usda-sr',${quote(String(food.fdcId))},'test',${quote(food.description)},${quote(food.foodCategory)},${quote(JSON.stringify(Object.fromEntries(food.foodNutrients.map(n=>[n.nutrientId,n.value]))))},repeat('a',64));`);
   await mode('author-locale-mext');
   const allowed=new Set([new URL(url).origin,new URL(model).origin]);
   globalThis.fetch=(input,init)=>{const target=new URL(typeof input==='string'||input instanceof URL?input:input.url);assert.ok(target.protocol==='data:'||allowed.has(target.origin),'No external model/supplier request is allowed: '+target.origin);return originalFetch(input,init);};
@@ -61,18 +60,18 @@ test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical US
    }
    const traces=checked(await admin.from('model_calls').select('kind,request_text,response_text,reference_ref,fdc_id').eq('post_id',post).order('started_at').order('id'));
    assert.equal(traces.filter(row=>row.kind==='spark_identify').length,1,'same single analysis call');
-   if(locale==='ja'){assert.ok(traces.some(row=>row.kind==='mext'&&row.reference_ref==='mext:01088'));assert.ok(!traces.some(row=>row.kind==='fdc'),'successful MEXT does not run USDA fallback');}
-   else assert.ok(!traces.some(row=>row.kind==='mext'||row.reference_ref?.startsWith('mext:')));
+   if(locale==='ja')assert.ok(traces.some(row=>row.kind==='fdc'&&row.reference_ref==='mext:01088'&&row.fdc_id===null));
+   else assert.ok(traces.some(row=>row.fdc_id===99001221)&&!traces.some(row=>row.reference_ref));
    outcomes.push({nutrition,traces});
   }
   const withoutId=({post_item_id,...value})=>{void post_item_id;return value;};assert.deepEqual(withoutId(outcomes[1].nutrition),withoutId(outcomes[2].nutrition));const traceBytes=rows=>rows.map(row=>JSON.stringify(row)).sort();assert.deepEqual(traceBytes(outcomes[1].traces),traceBytes(outcomes[2].traces),'EN/NULL request/response/source trace bytes unchanged, independent of generated row IDs');
-  const response=await originalFetch(new URL('/__calls',model)),calls=await response.json(),identify=calls.filter(row=>row.name==='identify'&&row.inputText?.includes(caption)),mext=calls.filter(row=>row.name==='mext_reference'&&row.caption===caption);
-  assert.deepEqual(identify.map(row=>row.hasNameJa),[true,false,false]);assert.equal(mext.length,1);assert.equal(mext[0].matcherName,'cooked rice');assert.equal(mext[0].selected,'01088');
+  const response=await originalFetch(new URL('/__calls',model)),calls=await response.json(),identify=calls.filter(row=>row.name==='identify'&&row.inputText?.includes(caption)),chosen=calls.filter(row=>row.name==='search_query'&&row.caption===caption);
+  assert.deepEqual(identify.map(row=>row.hasNameJa),[true,false,false]);assert.deepEqual(chosen.map(row=>[row.matcherName,row.selected]),[['cooked rice','mext:01088'],['cooked rice','99001221'],['cooked rice','99001221']],'one choice for each meal, over every table');
  }finally{
   globalThis.fetch=originalFetch;await mode(null);
   for(const id of posts){const objects=await listFixtureObjects(admin.storage.from('media'),owner+'/'+id);if(objects.length)checked(await admin.storage.from('media').remove(objects));}
   if(posts.length){checked(await admin.from('saved_meals').delete().in('source_post_id',posts));checked(await admin.from('jobs').delete().in('post_id',posts));checked(await admin.from('posts').delete().in('id',posts));}
-  checked(await admin.from('fdc_cache').delete().eq('query',key));if(prior.length)checked(await admin.from('fdc_cache').upsert(prior,{onConflict:'query'}));
+  sql("delete from reference_foods where food_table='usda-sr' and record='99001221'");
   if(setup)sql(`delete from profiles where id=${quote(owner)};delete from auth.users where id=${quote(owner)};`);
  }
 });
