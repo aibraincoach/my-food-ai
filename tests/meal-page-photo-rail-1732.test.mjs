@@ -69,6 +69,7 @@ function mount(name, props, modules = {}) {
     '@/lib/intake/alcohol': {alcoholGrams: () => 0, isAlcoholic: () => false, itemAlcoholUnknown: () => false},
     '@/lib/nutrition/table': {nutritionTableRows: () => []},
     '@/lib/theme/tokens': {tokens: {spacing: {phone: 390}, detail: {outlineWidth: 2, chipX: 4}}},
+    '@/components/OwnerMealNotices': {MealFailed: () => null, RefusedPhoto: () => null},
     '@/components/useDrinkCard': {useDrinkCard: () => null},
     '@/lib/pipeline/card-data': {localizeCardData: value => value, cardDataFromRow: () => ({})},
     '@/components/ResultsCard': {ARROW_GUTTER: 0, ResultsCard: 'ResultsCard'},

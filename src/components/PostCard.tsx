@@ -11,7 +11,7 @@ import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import ExampleMark from '@/components/social/ExampleMark';
-import { failureMessageKey } from "@/lib/worker/failure-message";
+import {MealFailed,RefusedPhoto,useFailReason,useRetryMeal} from "@/components/OwnerMealNotices";
 import PostWaitingStatus from "@/components/PostWaitingStatus";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
@@ -49,33 +49,24 @@ function CaptionCard({ post, drink }: { post: FeedCardPost; drink?: DrinkCardDat
 }
 
 function StatusLine({ post }: { post: FeedCardPost }) {
- const capture=useTranslations("capture");
- const failureKey=failureMessageKey(post.fail_reason);
  const tn=useTranslations('nutrition');
   const t=useTranslations('post'),locale=useLocale() as Locale;
   const [traffic,setTraffic]=useState(currentTraffic);
-  const [retrying,setRetrying]=useState(false);
-  const [retryError,setRetryError]=useState<{key:'retryAttemptFailed'|'retryFailed'}|null>(null);
   useEffect(()=>{
     const receive=(event:Event)=>setTraffic((event as CustomEvent<{traffic:string}>).detail.traffic);
     window.addEventListener("queue-traffic",receive);
     return ()=>window.removeEventListener("queue-traffic",receive);
   },[]);
-  const retry=async()=>{
-    setRetrying(true);setRetryError(null);
-    try {
-      const response=await fetch(`/api/posts/${post.id}/retry`,{method:"POST"});
-      if(!response.ok) {setRetryError({key:'retryAttemptFailed'});return;}
-      window.dispatchEvent(new CustomEvent("post-created",{detail:{id:post.id,post}}));
-    } catch {setRetryError({key:'retryFailed'});}
-    finally{setRetrying(false);}
-  };
+  const retried=()=>window.dispatchEvent(new CustomEvent("post-created",{detail:{id:post.id,post}}));
+  const {retrying,error,retry}=useRetryMeal(post.id,retried),why=useFailReason(post.fail_reason);
+  const old=post.previousItems?.length?formatConsumed(sumNutrition(post.previousItems),tn,locale):null;
   if (post.itemsUnavailable && !post.items.length) return <p className="text-detail text-muted" role="status">{t('detailsRetrying')}</p>;
-  if (post.status === "failed") return <div className="flex flex-col gap-0.5 text-detail">
-    <p className="text-muted">{failureKey==='capture.error_addfb9998f48'?capture('error_addfb9998f48'):t(failureKey)}</p>
+  if (post.status === "failed") return old ? <div className="flex flex-col gap-0.5 text-detail">
+    <p className="text-muted">{old}</p>
+    <p className="text-muted">{why}</p>
     <button type="button" disabled={retrying} onClick={retry} className="min-h-tap self-start text-text">{retrying?t('retrying'):t('tryAgain')}</button>
-    {retryError&&<p role="alert">{t(retryError.key)}</p>}
-  </div>;
+    {error&&<p role="alert">{t(error.key)}</p>}
+  </div> : <MealFailed postId={post.id} reason={post.fail_reason} onRetried={retried}/>;
   if (post.status === "ready") {
     if (!post.items.length) return <div className="flex flex-col gap-0.5 text-detail">
       <p className="text-muted">{t('noFoodFound')}</p>
@@ -83,6 +74,10 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     </div>;
     return <p className="text-detail text-muted">{formatConsumed(sumNutrition(post.items),tn,locale)}</p>;
   }
+  if (old) return <div className="flex flex-col gap-0.5" role="status" data-old-numbers>
+    <p className="text-detail text-muted opacity-50">{old}</p>
+    <PostWaitingStatus again failReason={post.fail_reason} traffic={traffic}/>
+  </div>;
   const pending=readPendingItems((post as FeedPost&{pendingItems?:unknown}).pendingItems);
   return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
 {pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
@@ -122,6 +117,9 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const slideCount=groupedCard?(post.status==='ready'&&counted?2:1):post.slides?.length??1;
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
   const owner=post.follow_state==='self';
+  // A group's photos lie side by side; otherwise the message belongs to the photo in view.
+  const inView=post.slides.filter(entry=>entry.kind!=='card')[slide]?.id;
+  const refused=!shared&&(groupedCard?Boolean(post.refusedPhotos?.length):Boolean(inView&&post.refusedPhotos?.includes(inView)));
   const showEngagement=(!upload||Boolean(upload.postId))&&((!shared&&owner)||showReactions)
     && post.like_count!==undefined&&post.comment_count!==undefined;
   const renderMedia=()=>{
@@ -136,7 +134,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
         {ready?<div className="aspect-square w-full shrink-0 snap-center">{nutrition}</div>:null}
       </PhotoRail>;
     }
-    if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={!counted?null:post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
+    if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={!counted?null:post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : post.status!=='failed'&&post.previousItems?.length ? <div className="opacity-50"><CaptionCard post={{...post,items:post.previousItems}} drink={drink}/></div> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
     if(shared&&post.pendingPhotos?.length)return <Link href={href} className="block"><PendingPhoto/></Link>;
     if(tile)return <PhotoRail count={post.items.length?2:1} index={slide} onIndexChange={setSlide} label={t('openMealDetails')}>
       <Link href={href} aria-label={t('openMealDetails')} className="block w-full shrink-0 snap-center"><CaptionTile caption={post.caption}/></Link>
@@ -165,6 +163,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
       commentsHref={href+'#meal-comments'} media={renderMedia()}/> : renderMedia()}</>}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${page?'pb-3 ':''}${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
+      {refused&&<RefusedPhoto postId={post.id} ready={post.status==='ready'}/>}
       {!tile&&<PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>}
       {post.status==='ready'&&(post.itemDrinks?.length??0)>=2&&<div className="my-2 flex flex-col divide-y divide-line rounded-[14px] bg-card px-4 py-1" aria-label={t('drinks')}>{post.itemDrinks!.map((row,index)=>{const item=post.items.find(item=>item.id===row.post_item_id);const label=displayAppName(item?itemAppName(item):null,row.label,tn);return <Link key={row.post_item_id??index} href={href} className="flex min-h-tap items-center justify-between gap-3 text-[15px]"><span>{row.caffeineUnknown?t('itemCaffeineUnavailable',{name:label}):label}{row.ml===null?null:<> · {formatNumber(locale,Math.round(row.ml))} ml</>}</span><span className="shrink-0 tabular-nums text-muted">{row.caffeineUnknown?null:row.caffeineMg>0?`${formatNumber(locale,Math.round(row.caffeineMg))} mg`:'—'}</span></Link>;})}</div>}
       {upload&&!upload.postId?<p className="text-detail text-muted">{captureFailureText(pendingUploadLine(upload),tf)}</p>:shared?<SharedNumbersBox numbers={numbers} tall={Boolean(page)}>{settled}</SharedNumbersBox>:settled}
