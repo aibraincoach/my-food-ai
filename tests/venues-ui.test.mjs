@@ -58,6 +58,8 @@ test('venue category and distance labels', () => {
   assert.equal(venueCategoryLabel('coffee_shop'), 'Café');
   assert.equal(venueCategoryLabel('fast_food_restaurant'), 'Fast food');
   assert.equal(venueCategoryLabel('some_new_kind'), 'Some New Kind');
+  assert.equal(venueCategoryLabel('ramen_restaurant'), 'Ramen Restaurant');
+  assert.equal(venueCategoryLabel('ramen_restaurant', k => (k === 'categories.ramen_restaurant' ? 'ラーメン店' : '')), 'ラーメン店');
   assert.equal(venueCategoryLabel(null), null);
   assert.equal(formatVenueDistance(42), '0.1 km');
   assert.equal(formatVenueDistance(99), '0.1 km');

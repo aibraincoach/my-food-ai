@@ -1,0 +1,862 @@
+{
+  "japanese_restaurant": {
+    "en": "Japanese",
+    "ja": "日本料理"
+  },
+  "restaurant": {
+    "en": "Restaurant",
+    "ja": "レストラン"
+  },
+  "cafe": {
+    "en": "Café",
+    "ja": "カフェ"
+  },
+  "bar": {
+    "en": "Bar",
+    "ja": "バー"
+  },
+  "chinese_restaurant": {
+    "en": "Chinese",
+    "ja": "中華料理"
+  },
+  "coffee_shop": {
+    "en": "Café",
+    "ja": "カフェ"
+  },
+  "bakery": {
+    "en": "Bakery",
+    "ja": "ベーカリー"
+  },
+  "sushi_restaurant": {
+    "en": "Sushi Restaurant",
+    "ja": "寿司店"
+  },
+  "sake_bar": {
+    "en": "Sake Bar",
+    "ja": "日本酒バー"
+  },
+  "ramen_restaurant": {
+    "en": "Ramen Restaurant",
+    "ja": "ラーメン店"
+  },
+  "barbecue_restaurant": {
+    "en": "Barbecue Restaurant",
+    "ja": "バーベキュー"
+  },
+  "italian_restaurant": {
+    "en": "Italian",
+    "ja": "イタリア料理"
+  },
+  "fast_food_restaurant": {
+    "en": "Fast food",
+    "ja": "ファストフード"
+  },
+  "dessert_shop": {
+    "en": "Dessert",
+    "ja": "デザート"
+  },
+  "asian_restaurant": {
+    "en": "Asian Restaurant",
+    "ja": "アジア料理"
+  },
+  "indian_restaurant": {
+    "en": "Indian",
+    "ja": "インド料理"
+  },
+  "candy_store": {
+    "en": "Candy Store",
+    "ja": "菓子店"
+  },
+  "seafood_restaurant": {
+    "en": "Seafood",
+    "ja": "シーフード"
+  },
+  "malaysian_restaurant": {
+    "en": "Malaysian",
+    "ja": "マレーシア料理"
+  },
+  "delicatessen": {
+    "en": "Delicatessen",
+    "ja": "デリカテッセン"
+  },
+  "french_restaurant": {
+    "en": "French Restaurant",
+    "ja": "フランス料理"
+  },
+  "food_and_drink": {
+    "en": "Food and drink",
+    "ja": "飲食"
+  },
+  "tea_room": {
+    "en": "Tea Room",
+    "ja": "茶房"
+  },
+  "korean_restaurant": {
+    "en": "Korean Restaurant",
+    "ja": "韓国料理"
+  },
+  "steakhouse": {
+    "en": "Steakhouse",
+    "ja": "ステーキハウス"
+  },
+  "burger_restaurant": {
+    "en": "Burgers",
+    "ja": "ハンバーガー"
+  },
+  "pizza_restaurant": {
+    "en": "Pizza",
+    "ja": "ピザ"
+  },
+  "pub": {
+    "en": "Pub",
+    "ja": "パブ"
+  },
+  "food_truck_stand": {
+    "en": "Food Truck Stand",
+    "ja": "キッチンカー"
+  },
+  "thai_restaurant": {
+    "en": "Thai",
+    "ja": "タイ料理"
+  },
+  "ice_cream_shop": {
+    "en": "Ice cream",
+    "ja": "アイスクリーム"
+  },
+  "chicken_restaurant": {
+    "en": "Chicken Restaurant",
+    "ja": "鶏料理店"
+  },
+  "lounge": {
+    "en": "Lounge",
+    "ja": "ラウンジ"
+  },
+  "cocktail_bar": {
+    "en": "Cocktail Bar",
+    "ja": "カクテルバー"
+  },
+  "cafeteria": {
+    "en": "Cafeteria",
+    "ja": "食堂"
+  },
+  "wine_bar": {
+    "en": "Wine Bar",
+    "ja": "ワインバー"
+  },
+  "diner": {
+    "en": "Diner",
+    "ja": "ダイナー"
+  },
+  "breakfast_and_brunch_restaurant": {
+    "en": "Breakfast And Brunch Restaurant",
+    "ja": "朝食・ブランチ"
+  },
+  "bubble_tea_shop": {
+    "en": "Bubble Tea Shop",
+    "ja": "タピオカティー店"
+  },
+  "smoothie_juice_bar": {
+    "en": "Smoothie Juice Bar",
+    "ja": "スムージー・ジュースバー"
+  },
+  "theme_restaurant": {
+    "en": "Theme Restaurant",
+    "ja": "テーマレストラン"
+  },
+  "food_court": {
+    "en": "Food court",
+    "ja": "フードコート"
+  },
+  "brewery": {
+    "en": "Brewery",
+    "ja": "ブルワリー"
+  },
+  "taiwanese_restaurant": {
+    "en": "Taiwanese Restaurant",
+    "ja": "台湾料理"
+  },
+  "bar_and_grill_restaurant": {
+    "en": "Bar And Grill Restaurant",
+    "ja": "バー・グリル"
+  },
+  "donut_shop": {
+    "en": "Donut Shop",
+    "ja": "ドーナツ店"
+  },
+  "beer_bar": {
+    "en": "Beer Bar",
+    "ja": "ビアバー"
+  },
+  "internet_cafe": {
+    "en": "Internet Cafe",
+    "ja": "インターネットカフェ"
+  },
+  "comfort_food_restaurant": {
+    "en": "Comfort Food Restaurant",
+    "ja": "コンフォートフード"
+  },
+  "sandwich_shop": {
+    "en": "Sandwiches",
+    "ja": "サンドイッチ"
+  },
+  "chocolatier": {
+    "en": "Chocolatier",
+    "ja": "ショコラティエ"
+  },
+  "vegetarian_restaurant": {
+    "en": "Vegetarian Restaurant",
+    "ja": "ベジタリアン料理"
+  },
+  "vietnamese_restaurant": {
+    "en": "Vietnamese",
+    "ja": "ベトナム料理"
+  },
+  "bistro": {
+    "en": "Bistro",
+    "ja": "ビストロ"
+  },
+  "halal_restaurant": {
+    "en": "Halal Restaurant",
+    "ja": "ハラール料理"
+  },
+  "buffet_restaurant": {
+    "en": "Buffet Restaurant",
+    "ja": "ビュッフェ"
+  },
+  "indonesian_restaurant": {
+    "en": "Indonesian",
+    "ja": "インドネシア料理"
+  },
+  "dim_sum_restaurant": {
+    "en": "Dim Sum Restaurant",
+    "ja": "飲茶"
+  },
+  "dumpling_restaurant": {
+    "en": "Dumpling Restaurant",
+    "ja": "餃子料理"
+  },
+  "spanish_restaurant": {
+    "en": "Spanish Restaurant",
+    "ja": "スペイン料理"
+  },
+  "hookah_bar": {
+    "en": "Hookah Bar",
+    "ja": "シーシャバー"
+  },
+  "american_restaurant": {
+    "en": "American",
+    "ja": "アメリカ料理"
+  },
+  "winery": {
+    "en": "Winery",
+    "ja": "ワイナリー"
+  },
+  "soup_restaurant": {
+    "en": "Soup Restaurant",
+    "ja": "スープ料理"
+  },
+  "chicken_wings_restaurant": {
+    "en": "Chicken Wings Restaurant",
+    "ja": "チキンウィング"
+  },
+  "sports_bar": {
+    "en": "Sports Bar",
+    "ja": "スポーツバー"
+  },
+  "european_restaurant": {
+    "en": "European Restaurant",
+    "ja": "ヨーロッパ料理"
+  },
+  "mexican_restaurant": {
+    "en": "Mexican",
+    "ja": "メキシコ料理"
+  },
+  "whiskey_bar": {
+    "en": "Whiskey Bar",
+    "ja": "ウイスキーバー"
+  },
+  "speakeasy": {
+    "en": "Speakeasy",
+    "ja": "スピークイージー"
+  },
+  "gelato_shop": {
+    "en": "Gelato Shop",
+    "ja": "ジェラート店"
+  },
+  "gastropub": {
+    "en": "Gastropub",
+    "ja": "ガストロパブ"
+  },
+  "bagel_shop": {
+    "en": "Bagel Shop",
+    "ja": "ベーグル店"
+  },
+  "cupcake_shop": {
+    "en": "Cupcake Shop",
+    "ja": "カップケーキ店"
+  },
+  "tapas_bar": {
+    "en": "Tapas Bar",
+    "ja": "タパスバー"
+  },
+  "pancake_house": {
+    "en": "Pancake House",
+    "ja": "パンケーキ店"
+  },
+  "vegan_restaurant": {
+    "en": "Vegan Restaurant",
+    "ja": "ヴィーガン料理"
+  },
+  "middle_eastern_restaurant": {
+    "en": "Middle Eastern Restaurant",
+    "ja": "中東料理"
+  },
+  "beer_garden": {
+    "en": "Beer Garden",
+    "ja": "ビアガーデン"
+  },
+  "gay_bar": {
+    "en": "Gay Bar",
+    "ja": "ゲイバー"
+  },
+  "coffee_roastery": {
+    "en": "Coffee Roastery",
+    "ja": "コーヒーロースタリー"
+  },
+  "sichuan_restaurant": {
+    "en": "Sichuan Restaurant",
+    "ja": "四川料理"
+  },
+  "salad_bar": {
+    "en": "Salad Bar",
+    "ja": "サラダバー"
+  },
+  "nepalese_restaurant": {
+    "en": "Nepalese Restaurant",
+    "ja": "ネパール料理"
+  },
+  "hawaiian_restaurant": {
+    "en": "Hawaiian Restaurant",
+    "ja": "ハワイ料理"
+  },
+  "asian_fusion_restaurant": {
+    "en": "Asian Fusion Restaurant",
+    "ja": "アジアンフュージョン"
+  },
+  "taco_restaurant": {
+    "en": "Taco Restaurant",
+    "ja": "タコス"
+  },
+  "doner_kebab_restaurant": {
+    "en": "Doner Kebab Restaurant",
+    "ja": "ケバブ"
+  },
+  "sri_lankan_restaurant": {
+    "en": "Sri Lankan Restaurant",
+    "ja": "スリランカ料理"
+  },
+  "brazilian_restaurant": {
+    "en": "Brazilian Restaurant",
+    "ja": "ブラジル料理"
+  },
+  "frozen_yogurt_shop": {
+    "en": "Frozen Yogurt Shop",
+    "ja": "フローズンヨーグルト店"
+  },
+  "distillery": {
+    "en": "Distillery",
+    "ja": "蒸留所"
+  },
+  "hotel_bar": {
+    "en": "Hotel Bar",
+    "ja": "ホテルバー"
+  },
+  "international_fusion_restaurant": {
+    "en": "International Fusion Restaurant",
+    "ja": "国際フュージョン料理"
+  },
+  "cantonese_restaurant": {
+    "en": "Cantonese Restaurant",
+    "ja": "広東料理"
+  },
+  "shaved_ice_shop": {
+    "en": "Shaved Ice Shop",
+    "ja": "かき氷店"
+  },
+  "animal_cafe": {
+    "en": "Animal Cafe",
+    "ja": "アニマルカフェ"
+  },
+  "turkish_restaurant": {
+    "en": "Turkish Restaurant",
+    "ja": "トルコ料理"
+  },
+  "mediterranean_restaurant": {
+    "en": "Mediterranean Restaurant",
+    "ja": "地中海料理"
+  },
+  "health_food_restaurant": {
+    "en": "Health Food Restaurant",
+    "ja": "ヘルシーフード"
+  },
+  "german_restaurant": {
+    "en": "German Restaurant",
+    "ja": "ドイツ料理"
+  },
+  "hot_dog_restaurant": {
+    "en": "Hot Dog Restaurant",
+    "ja": "ホットドッグ"
+  },
+  "pakistani_restaurant": {
+    "en": "Pakistani Restaurant",
+    "ja": "パキスタン料理"
+  },
+  "airport_lounge": {
+    "en": "Airport Lounge",
+    "ja": "空港ラウンジ"
+  },
+  "south_indian_restaurant": {
+    "en": "South Indian Restaurant",
+    "ja": "南インド料理"
+  },
+  "irish_pub": {
+    "en": "Irish Pub",
+    "ja": "アイリッシュパブ"
+  },
+  "filipino_restaurant": {
+    "en": "Filipino Restaurant",
+    "ja": "フィリピン料理"
+  },
+  "hong_kong_style_cafe": {
+    "en": "Hong Kong Style Cafe",
+    "ja": "香港スタイル喫茶店"
+  },
+  "north_indian_restaurant": {
+    "en": "North Indian Restaurant",
+    "ja": "北インド料理"
+  },
+  "arabian_restaurant": {
+    "en": "Arabian Restaurant",
+    "ja": "アラビア料理"
+  },
+  "peruvian_restaurant": {
+    "en": "Peruvian Restaurant",
+    "ja": "ペルー料理"
+  },
+  "fish_and_chips_restaurant": {
+    "en": "Fish And Chips Restaurant",
+    "ja": "フィッシュ・アンド・チップス"
+  },
+  "soul_food": {
+    "en": "Soul Food",
+    "ja": "ソウルフード"
+  },
+  "waffle_restaurant": {
+    "en": "Waffle Restaurant",
+    "ja": "ワッフル"
+  },
+  "dive_bar": {
+    "en": "Dive Bar",
+    "ja": "ダイブバー"
+  },
+  "russian_restaurant": {
+    "en": "Russian Restaurant",
+    "ja": "ロシア料理"
+  },
+  "shanghainese_restaurant": {
+    "en": "Shanghainese Restaurant",
+    "ja": "上海料理"
+  },
+  "himalayan_restaurant": {
+    "en": "Himalayan Restaurant",
+    "ja": "ヒマラヤ料理"
+  },
+  "japanese_confectionery_shop": {
+    "en": "Japanese Confectionery Shop",
+    "ja": "和菓子店"
+  },
+  "singaporean_restaurant": {
+    "en": "Singaporean Restaurant",
+    "ja": "シンガポール料理"
+  },
+  "african_restaurant": {
+    "en": "African Restaurant",
+    "ja": "アフリカ料理"
+  },
+  "texmex_restaurant": {
+    "en": "Texmex Restaurant",
+    "ja": "テクスメクス料理"
+  },
+  "pie_shop": {
+    "en": "Pie Shop",
+    "ja": "パイ店"
+  },
+  "latin_american_restaurant": {
+    "en": "Latin American Restaurant",
+    "ja": "ラテンアメリカ料理"
+  },
+  "mongolian_restaurant": {
+    "en": "Mongolian Restaurant",
+    "ja": "モンゴル料理"
+  },
+  "burmese_restaurant": {
+    "en": "Burmese Restaurant",
+    "ja": "ミャンマー料理"
+  },
+  "british_restaurant": {
+    "en": "British Restaurant",
+    "ja": "イギリス料理"
+  },
+  "caribbean_restaurant": {
+    "en": "Caribbean Restaurant",
+    "ja": "カリブ料理"
+  },
+  "southern_american_restaurant": {
+    "en": "Southern American Restaurant",
+    "ja": "アメリカ南部料理"
+  },
+  "bangladeshi_restaurant": {
+    "en": "Bangladeshi Restaurant",
+    "ja": "バングラデシュ料理"
+  },
+  "portuguese_restaurant": {
+    "en": "Portuguese Restaurant",
+    "ja": "ポルトガル料理"
+  },
+  "beijing_restaurant": {
+    "en": "Beijing Restaurant",
+    "ja": "北京料理"
+  },
+  "eastern_european_restaurant": {
+    "en": "Eastern European Restaurant",
+    "ja": "東欧料理"
+  },
+  "poke_restaurant": {
+    "en": "Poke Restaurant",
+    "ja": "ポキ"
+  },
+  "piano_bar": {
+    "en": "Piano Bar",
+    "ja": "ピアノバー"
+  },
+  "afghani_restaurant": {
+    "en": "Afghani Restaurant",
+    "ja": "アフガニスタン料理"
+  },
+  "fondue_restaurant": {
+    "en": "Fondue Restaurant",
+    "ja": "フォンデュ"
+  },
+  "moroccan_restaurant": {
+    "en": "Moroccan Restaurant",
+    "ja": "モロッコ料理"
+  },
+  "gluten_free_restaurant": {
+    "en": "Gluten Free Restaurant",
+    "ja": "グルテンフリー料理"
+  },
+  "beach_bar": {
+    "en": "Beach Bar",
+    "ja": "ビーチバー"
+  },
+  "greek_restaurant": {
+    "en": "Greek Restaurant",
+    "ja": "ギリシャ料理"
+  },
+  "persian_restaurant": {
+    "en": "Persian Restaurant",
+    "ja": "ペルシャ料理"
+  },
+  "live_and_raw_food_restaurant": {
+    "en": "Live And Raw Food Restaurant",
+    "ja": "ライブ・生食料理"
+  },
+  "australian_restaurant": {
+    "en": "Australian Restaurant",
+    "ja": "オーストラリア料理"
+  },
+  "belgian_restaurant": {
+    "en": "Belgian Restaurant",
+    "ja": "ベルギー料理"
+  },
+  "brasserie": {
+    "en": "Brasserie",
+    "ja": "ブラッスリー"
+  },
+  "cat_cafe": {
+    "en": "Cat Cafe",
+    "ja": "猫カフェ"
+  },
+  "hunan_restaurant": {
+    "en": "Hunan Restaurant",
+    "ja": "湖南料理"
+  },
+  "lebanese_restaurant": {
+    "en": "Lebanese Restaurant",
+    "ja": "レバノン料理"
+  },
+  "cajun_and_creole_restaurant": {
+    "en": "Cajun And Creole Restaurant",
+    "ja": "ケージュン・クレオール料理"
+  },
+  "scandinavian_restaurant": {
+    "en": "Scandinavian Restaurant",
+    "ja": "スカンジナビア料理"
+  },
+  "molecular_gastronomy_restaurant": {
+    "en": "Molecular Gastronomy Restaurant",
+    "ja": "分子ガストロノミー"
+  },
+  "jamaican_restaurant": {
+    "en": "Jamaican Restaurant",
+    "ja": "ジャマイカ料理"
+  },
+  "champagne_bar": {
+    "en": "Champagne Bar",
+    "ja": "シャンパンバー"
+  },
+  "argentine_restaurant": {
+    "en": "Argentine Restaurant",
+    "ja": "アルゼンチン料理"
+  },
+  "swiss_restaurant": {
+    "en": "Swiss Restaurant",
+    "ja": "スイス料理"
+  },
+  "cuban_restaurant": {
+    "en": "Cuban Restaurant",
+    "ja": "キューバ料理"
+  },
+  "meat_restaurant": {
+    "en": "Meat Restaurant",
+    "ja": "肉料理店"
+  },
+  "syrian_restaurant": {
+    "en": "Syrian Restaurant",
+    "ja": "シリア料理"
+  },
+  "egyptian_restaurant": {
+    "en": "Egyptian Restaurant",
+    "ja": "エジプト料理"
+  },
+  "basque_restaurant": {
+    "en": "Basque Restaurant",
+    "ja": "バスク料理"
+  },
+  "cambodian_restaurant": {
+    "en": "Cambodian Restaurant",
+    "ja": "カンボジア料理"
+  },
+  "irish_restaurant": {
+    "en": "Irish Restaurant",
+    "ja": "アイルランド料理"
+  },
+  "xinjiang_restaurant": {
+    "en": "Xinjiang Restaurant",
+    "ja": "新疆料理"
+  },
+  "hungarian_restaurant": {
+    "en": "Hungarian Restaurant",
+    "ja": "ハンガリー料理"
+  },
+  "south_american_restaurant": {
+    "en": "South American Restaurant",
+    "ja": "南米料理"
+  },
+  "ethiopian_restaurant": {
+    "en": "Ethiopian Restaurant",
+    "ja": "エチオピア料理"
+  },
+  "falafel_restaurant": {
+    "en": "Falafel Restaurant",
+    "ja": "ファラフェル"
+  },
+  "indo_chinese_restaurant": {
+    "en": "Indo Chinese Restaurant",
+    "ja": "インド・中華料理"
+  },
+  "tiki_bar": {
+    "en": "Tiki Bar",
+    "ja": "ティキバー"
+  },
+  "romanian_restaurant": {
+    "en": "Romanian Restaurant",
+    "ja": "ルーマニア料理"
+  },
+  "ukrainian_restaurant": {
+    "en": "Ukrainian Restaurant",
+    "ja": "ウクライナ料理"
+  },
+  "dongbei_restaurant": {
+    "en": "Dongbei Restaurant",
+    "ja": "東北料理"
+  },
+  "israeli_restaurant": {
+    "en": "Israeli Restaurant",
+    "ja": "イスラエル料理"
+  },
+  "iberian_restaurant": {
+    "en": "Iberian Restaurant",
+    "ja": "イベリア料理"
+  },
+  "fujian_restaurant": {
+    "en": "Fujian Restaurant",
+    "ja": "福建料理"
+  },
+  "czech_restaurant": {
+    "en": "Czech Restaurant",
+    "ja": "チェコ料理"
+  },
+  "austrian_restaurant": {
+    "en": "Austrian Restaurant",
+    "ja": "オーストリア料理"
+  },
+  "pan_asian_restaurant": {
+    "en": "Pan Asian Restaurant",
+    "ja": "パンアジア料理"
+  },
+  "polish_restaurant": {
+    "en": "Polish Restaurant",
+    "ja": "ポーランド料理"
+  },
+  "colombian_restaurant": {
+    "en": "Colombian Restaurant",
+    "ja": "コロンビア料理"
+  },
+  "nigerian_restaurant": {
+    "en": "Nigerian Restaurant",
+    "ja": "ナイジェリア料理"
+  },
+  "venezuelan_restaurant": {
+    "en": "Venezuelan Restaurant",
+    "ja": "ベネズエラ料理"
+  },
+  "dutch_restaurant": {
+    "en": "Dutch Restaurant",
+    "ja": "オランダ料理"
+  },
+  "kosher_restaurant": {
+    "en": "Kosher Restaurant",
+    "ja": "コーシャ料理"
+  },
+  "empanada_restaurant": {
+    "en": "Empanada Restaurant",
+    "ja": "エンパナーダ"
+  },
+  "dog_cafe": {
+    "en": "Dog Cafe",
+    "ja": "犬カフェ"
+  },
+  "uzbek_restaurant": {
+    "en": "Uzbek Restaurant",
+    "ja": "ウズベク料理"
+  },
+  "cidery": {
+    "en": "Cidery",
+    "ja": "サイダリー"
+  },
+  "tibetan_restaurant": {
+    "en": "Tibetan Restaurant",
+    "ja": "チベット料理"
+  },
+  "armenian_restaurant": {
+    "en": "Armenian Restaurant",
+    "ja": "アルメニア料理"
+  },
+  "jiangsu_restaurant": {
+    "en": "Jiangsu Restaurant",
+    "ja": "江苏料理"
+  },
+  "panamanian_restaurant": {
+    "en": "Panamanian Restaurant",
+    "ja": "パナマ料理"
+  },
+  "slovakian_restaurant": {
+    "en": "Slovakian Restaurant",
+    "ja": "スロバキア料理"
+  },
+  "poutinerie_restaurant": {
+    "en": "Poutinerie Restaurant",
+    "ja": "プーティン"
+  },
+  "bulgarian_restaurant": {
+    "en": "Bulgarian Restaurant",
+    "ja": "ブルガリア料理"
+  },
+  "chilean_restaurant": {
+    "en": "Chilean Restaurant",
+    "ja": "チリ料理"
+  },
+  "polynesian_restaurant": {
+    "en": "Polynesian Restaurant",
+    "ja": "ポリネシア料理"
+  },
+  "canadian_restaurant": {
+    "en": "Canadian Restaurant",
+    "ja": "カナダ料理"
+  },
+  "belarusian_restaurant": {
+    "en": "Belarusian Restaurant",
+    "ja": "ベラルーシ料理"
+  },
+  "catalan_restaurant": {
+    "en": "Catalan Restaurant",
+    "ja": "カタルーニャ料理"
+  },
+  "jewish_restaurant": {
+    "en": "Jewish Restaurant",
+    "ja": "ユダヤ料理"
+  },
+  "shandong_restaurant": {
+    "en": "Shandong Restaurant",
+    "ja": "山東料理"
+  },
+  "tatar_restaurant": {
+    "en": "Tatar Restaurant",
+    "ja": "タタール料理"
+  },
+  "puerto_rican_restaurant": {
+    "en": "Puerto Rican Restaurant",
+    "ja": "プエルトリコ料理"
+  },
+  "bolivian_restaurant": {
+    "en": "Bolivian Restaurant",
+    "ja": "ボリビア料理"
+  },
+  "fish_restaurant": {
+    "en": "Fish Restaurant",
+    "ja": "魚料理店"
+  },
+  "south_african_restaurant": {
+    "en": "South African Restaurant",
+    "ja": "南アフリカ料理"
+  },
+  "scottish_restaurant": {
+    "en": "Scottish Restaurant",
+    "ja": "スコットランド料理"
+  },
+  "georgian_restaurant": {
+    "en": "Georgian Restaurant",
+    "ja": "ジョージア料理"
+  },
+  "friterie": {
+    "en": "Friterie",
+    "ja": "フリット店"
+  },
+  "paraguayan_restaurant": {
+    "en": "Paraguayan Restaurant",
+    "ja": "パラグアイ料理"
+  },
+  "southeast_asian_restaurant": {
+    "en": "Southeast Asian Restaurant",
+    "ja": "東南アジア料理"
+  },
+  "haitian_restaurant": {
+    "en": "Haitian Restaurant",
+    "ja": "ハイチ料理"
+  },
+  "kurdish_restaurant": {
+    "en": "Kurdish Restaurant",
+    "ja": "クルド料理"
+  }
+}

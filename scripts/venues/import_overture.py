@@ -25,6 +25,34 @@ def repo_root():
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+_ALLOWED_VENUE_TYPES = None
+
+
+def allowed_venue_types():
+    global _ALLOWED_VENUE_TYPES
+    if _ALLOWED_VENUE_TYPES is not None:
+        return _ALLOWED_VENUE_TYPES
+    path = os.path.join(repo_root(), 'state', 'plan', 'VENUE-TYPES-JP-MY-20261225.tsv')
+    types = set()
+    with open(path, 'r', encoding='utf-8') as handle:
+        header = handle.readline()
+        if not header.startswith('type\t'):
+            sys.exit(f'{path} must list approved venue types')
+        for line in handle:
+            row = line.strip().split('\t')
+            if row and row[0]:
+                types.add(row[0])
+    if not types:
+        sys.exit(f'{path} must list approved venue types')
+    _ALLOWED_VENUE_TYPES = types
+    return types
+
+
+def require_known_venue_type(category):
+    if not category or category not in allowed_venue_types():
+        sys.exit(f'Unknown venue type not on approved list: {category!r}')
+
+
 def load_notice_country_codes():
     path = os.path.join(repo_root(), 'src/lib/venues/venue-data-countries.json')
     with open(path, 'r', encoding='utf-8') as handle:
@@ -103,14 +131,20 @@ def write_if_changed(path, data):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--release', required=True)
-    parser.add_argument('--out', required=True)
+    parser.add_argument('--check-type', help='Exit non-zero when a type is not on the approved venue-type list (tests).')
+    parser.add_argument('--release')
+    parser.add_argument('--out')
     parser.add_argument('--confidence', type=float, default=0.7)
     parser.add_argument('--countries', default=','.join(load_notice_country_codes()))
     parser.add_argument('--bbox', help='minlat,minlng,maxlat,maxlng (overrides --countries)')
     parser.add_argument('--points-file', help='JSON list of {lat,lng}: import a small box around each point')
     parser.add_argument('--threads', type=int, default=2)
     args = parser.parse_args()
+    if args.check_type is not None:
+        require_known_venue_type(args.check_type)
+        return
+    if not args.release or not args.out:
+        sys.exit('--release and --out are required unless --check-type is used')
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+', args.release): sys.exit('release must look like 2026-12-16.0')
     if args.confidence < 0 or args.confidence > 1:
         sys.exit('confidence must be between 0 and 1')
@@ -170,6 +204,7 @@ def main():
             return
         seen_ids.add(row[0])
         pid, name, category, address, country, confidence, geometry, source = row
+        require_known_venue_type(category)
         point = parse_point(geometry)
         if point is None or not isinstance(pid, str) or not pid:
             return
