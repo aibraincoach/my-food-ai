@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ message_code: "route_ac6a88b19530" }, { status: 401 });
-  const body = await request.json().catch(() => null) as { time_zone?:unknown; owner_id?:unknown; operation_id?:unknown; fdc_id?: unknown; query?: unknown; eaten_at?: unknown; gtin?: unknown; amount?: unknown; unit?: unknown; photo?: unknown; nutrition?: unknown; label_reading_id?: unknown; servings?: unknown; name?: unknown } | null;
+  const body = await request.json().catch(() => null) as { time_zone?:unknown; owner_id?:unknown; operation_id?:unknown; fdc_id?: unknown; query?: unknown; eaten_at?: unknown; gtin?: unknown; source?: unknown; amount?: unknown; unit?: unknown; photo?: unknown; nutrition?: unknown; label_reading_id?: unknown; servings?: unknown; name?: unknown } | null;
   if (body && Object.hasOwn(body, "nutrition")) return NextResponse.json({ message_code: "route_b7ca1f666882" }, { status: 400 });
   if(body?.owner_id!==undefined&&body.owner_id!==user.id)return NextResponse.json({message_code: "route_bb967e31cbfd"},{status:404});
   const operationId=body?.operation_id;
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       photo = { path: input.path, width: input.width as number, height: input.height as number };
     }
     try {
-      const product = await resolveProduct(body.gtin,user.id);
+      const product = await resolveProduct(body.gtin,user.id,{source:body.source==='off'||body.source==='usda'?body.source:undefined});
       if (!product) return NextResponse.json({ message_code: "route_eb53cdb7f215" }, { status: 404 });
       const amount = amountInBasis(body.amount, body.unit, product.basisUnit);
       if (amount === null || amount > 100000) return NextResponse.json({ message_code: "route_8a9239da8a05" }, { status: 400 });
