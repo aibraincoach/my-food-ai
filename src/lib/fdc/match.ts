@@ -102,11 +102,20 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     const candidates=asEatenTarget(name,compatibility.portionText)&&ordinary.length?ordinary:allCandidates;
     // Nothing to choose from and no search left to suggest: the model has no question to answer.
     if(!candidates.length&&attempt===maxSearches-1)return {food:null,reason:reason('No compatible record was found.'),searches:attempt+1,baseFood:baseQuery??query};
-    const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,maxSearches-1-attempt);
-    let food=decision.id===null?null:candidates.find(f=>foodRef(f)===String(decision.id))??null;
-    if(decision.id!==null&&!food)throw new Error("Food decision selected an ineligible candidate.");
-    if(food&&(referenceProteinMismatch(name,food.description)||preparedReferenceRefusal(name,food,compatibility.portionText)))food=null;
-    if(food&&farFromTypical(name,food,decision.typical_kcal)){rejected.add('composition');refused.add(foodRef(food));eligible.delete(foodRef(food));food=null;}
+    let decision:MatchChoice,food:FdcFood|null,left=candidates;
+    // A pick far from the food's usual calories is refused here. The model named no new search, because it had its pick,
+    // so it is asked once more about the records that are left.
+    for(let again=true;;again=false){
+      decision=await dependencies.choose(name,caption,left,attempt>0||!again,query,maxSearches-1-attempt);
+      food=decision.id===null?null:left.find(f=>foodRef(f)===String(decision.id))??null;
+      if(decision.id!==null&&!food)throw new Error("Food decision selected an ineligible candidate.");
+      if(food&&(referenceProteinMismatch(name,food.description)||preparedReferenceRefusal(name,food,compatibility.portionText)))food=null;
+      if(!food||!farFromTypical(name,food,decision.typical_kcal))break;
+      const ref=foodRef(food);rejected.add('composition');refused.add(ref);eligible.delete(ref);food=null;
+      left=left.filter(f=>foodRef(f)!==ref);
+      if(!again||decision.query||(!left.length&&attempt===maxSearches-1))break;
+      if(signal?.aborted)throw resolutionBudgetError();
+    }
     if(food)return {food,reason:reason(decision.reason),searches:attempt+1,baseFood:baseQuery??query};
     const improved=decision.query?(decision.query_food?requiredFoodSearchQuery(decision.query,decision.query_food):foodSearchQuery(decision.query)):null;
     // Retain the first category if the next decision has no distinct refinement.
@@ -178,7 +187,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     if(!options.approximate){if(down)throw down;return {food:null,unavailable:{code:'no_match',detail:result.reason}};}
     const baseQuery=result.baseFood??foodSearchQuery(name);
     searched.add(foodSearchQuery(baseQuery).toLowerCase());
-    const closest=await closestGenericFood(admin,name,caption,baseQuery,signal,context);
+    const closest=await closestGenericFood(admin,name,caption,baseQuery,signal,context,options.japaneseName);
     if(closest.food&&closestReferenceEligible(name,closest.food,context))return {food:closest.food,unavailable:null};
     if(Date.now()>halfTime)return await estimate(closest.reason);
     // The existing search_query mechanism proposes a distinct query, with one
@@ -186,7 +195,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     const refinement=await choose(name,caption,[],true,signal,baseQuery,1,closest.reason);
     const retryQuery=refinement.query?(refinement.query_food?requiredFoodSearchQuery(refinement.query,refinement.query_food):foodSearchQuery(refinement.query)):null;
     if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return await estimate(closest.reason);
-    const retry=await closestGenericFood(admin,name,caption,retryQuery,signal,context);
+    const retry=await closestGenericFood(admin,name,caption,retryQuery,signal,context,options.japaneseName);
     if(retry.food)return {food:{...retry.food,approximation:{kind:'closest',basis:retry.food.description}},unavailable:null};
     return await estimate(retry.reason);
   } catch(error) {

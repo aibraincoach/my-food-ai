@@ -1,5 +1,6 @@
 // USDA identity names for matching and sort order; displayed labels use the viewer translator.
 export const USDA_CANONICAL_NAMES: Readonly<Record<number,string>> = {
+  "1018": "Alcohol",
   "1051": "Water",
   "1057": "Caffeine",
   "1087": "Calcium",

@@ -72,3 +72,30 @@ test('the matcher drops such a pick, searches on and never offers it again',asyn
  const result=await matchFood('sambal','',{search:async query=>query==='sambal'?[thin]:[thin,paste],choose:async(_n,_c,foods)=>{offeredIds.push(foods.map(foodRef));return offeredIds.length===1?{id:foodRef(thin),query:'chile paste',reason:'chilli sauce',typical_kcal:150}:{id:foodRef(paste),query:null,reason:'fried paste',typical_kcal:150};}});
  assert.equal(result.food.description,'Chile paste, fried');assert.deepEqual(offeredIds,[['mext:90001'],['mext:90002']]);
 });
+test('after a refused pick without a new search, the model is asked once more about the records that are left',async()=>{
+ const thin=japanFood('01088',{record:'90001',name:'Chile, red, canned',nutrients:{1008:21,1003:1,1004:1,1005:4}}),green=japanFood('01088',{record:'90003',name:'Chile, green, canned',nutrients:{1008:21,1003:1,1004:1,1005:4}}),paste=japanFood('01088',{record:'90002',name:'Chile paste, fried',nutrients:{1008:140,1003:2,1004:11,1005:8}});
+ const run=async(records,picks,control)=>{const asked=[],searches=[];const result=await matchFood('sambal','',{search:async query=>{searches.push(query);return records;},choose:async(_n,_c,foods,retry)=>{asked.push([foods.map(foodRef),retry]);return{query:null,reason:'chilli',typical_kcal:150,...picks[asked.length-1]};}},undefined,undefined,control);return{result,asked,searches};};
+ const second=await run([thin,paste],[{id:'mext:90001'},{id:'mext:90002'}]);
+ assert.equal(second.result.food.description,'Chile paste, fried');assert.deepEqual(second.asked,[[['mext:90001','mext:90002'],false],[['mext:90002'],true]]);assert.equal(second.searches.length,1,'no second search');
+ // Also with one search, as for packaged products.
+ assert.equal((await run([thin,paste],[{id:'mext:90001'},{id:'mext:90002'}],{maxSearches:1})).result.food.description,'Chile paste, fried');
+ // Nothing is left: the model may still name a better search, and does.
+ const search=await run([thin],[{id:'mext:90001'},{id:null,query:'chile paste',query_food:'chile'},{id:null}]);
+ assert.deepEqual(search.asked[1],[[],true]);assert.match(search.searches[1],/chile paste/);
+ // Two refused picks in one search end it.
+ const both=await run([thin,green,paste],[{id:'mext:90001'},{id:'mext:90003'}]);
+ assert.equal(both.result.food,null);assert.equal(both.asked.length,2);assert.match(both.result.reason,/composition/);
+});
+test('every nutrient the food tables hold has a name in the table a person reads, in both languages',async()=>{
+ const {readFileSync}=await import('node:fs');const {referenceFood}=await import('../src/lib/foods/reference.ts');
+ const {nutritionTableRows}=await import('../src/lib/nutrition/table.ts');const {createTranslator}=await import('next-intl');
+ const keep=readFileSync(new URL('../scripts/food-tables/build.py',import.meta.url),'utf8').match(/^KEEP = \{([^}]+)\}/m)[1].match(/\d+/g);assert.ok(keep.includes('1018'));
+ const food=referenceFood({...parseReferenceFood(tableRow(japanRows.find(row=>row.food_number==='01088'))),nutrients:Object.fromEntries(keep.map(id=>[id,1]))}),n=scaleNutrition(food,100);
+ for(const locale of ['en','ja']){
+  const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8')),t=namespace=>createTranslator({locale,messages,namespace});
+  const rows=nutritionTableRows([{name:'wine',...n}],t('nutrition'),t('nutrients'),locale);
+  assert.deepEqual(rows.filter(row=>/^\d+$/.test(row.name)).map(row=>row.name),[],locale);
+  assert.ok(rows.some(row=>row.name===(locale==='en'?'Alcohol':'アルコール')),locale);
+ }
+});
+

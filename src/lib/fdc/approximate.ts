@@ -39,11 +39,11 @@ async function choose(name: string, caption: string, found: FdcFood[], signal?: 
 
 // Searches the bare food noun among generic records and accepts the closest one, labelled with its name.
 // A rejected reference retains its reason for the item and meal comment.
-export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null}): Promise<{food: FdcFood | null; reason: string; mainComponents?: string[]}> {
+export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null}, japaneseName?:string|null): Promise<{food: FdcFood | null; reason: string; mainComponents?: string[]}> {
   const result=await recordCall("fdc", { event: "food_approximation", name, query: baseFood }, async () => {
     if (signal?.aborted) throw resolutionBudgetError();
     const rejected=new Set<string>();
-    const found = (await searchReferenceFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
+    const found = (await searchReferenceFoods(admin, baseFood, signal, japaneseName)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
     if (!found.length) return {food:null,reason:`No eligible generic reference: ${[...rejected].join('; ')||'no candidates'}`};
     const decision = await choose(name, caption, found, signal);
     if (!validMainComponents(decision.main_components)) return {food:null,reason:'components: target components missing or invalid.'};

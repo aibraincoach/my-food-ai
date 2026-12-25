@@ -17,6 +17,7 @@ const core = [
 const macroIds = new Set([1008,1062,2047,2048,1003,1004,1005,1079,2000,1063,1093]);
 const macroAliases = ['energy','protein','total lipid fat','carbohydrate by difference','fiber total dietary','fibre','sugars total','sugars total including nlea','sugars total nlea','sodium na'];
 const nutrientMessages = {
+  1018: 'nutrient_1018',
   1051: 'nutrient_1051',
   1057: 'nutrient_1057',
   1087: 'nutrient_1087',
