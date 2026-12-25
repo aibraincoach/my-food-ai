@@ -112,7 +112,9 @@ export function energyFits(name: string, food: Pick<FdcFood,'foodNutrients'>): b
   const energy = nutrientValue(food, ENERGY_IDS);
   if (!energy || !Number.isFinite(energy.value) || energy.value < 0) return false;
   if (energy.value > 0) return true;
-  return /\b(water|tea|coffee|espresso|americano|diet|zero)\b/i.test(name) && !/\b(milk|latte|cappuccino|sugar|sweet|mocha|bubble|boba)\b/i.test(name);
+  // "Zero Sugar", "no sugar" and "sugar-free" say there is none; the word sugar in them isn't sugar in the drink.
+  const plain = name.replace(/\b(?:zero|no|without)[\s-]+(?:sugars?|calories?)\b|\b(?:sugar|calorie)[\s-]?(?:free|less)\b/gi, 'zero');
+  return /\b(water|tea|coffee|espresso|americano|diet|zero)\b/i.test(plain) && !/\b(milk|latte|cappuccino|sugar|sweet|mocha|bubble|boba)\b/i.test(plain);
 }
 
 export function chooseBestMatch(foods: FdcFood[], query?: string): FdcFood | null {
