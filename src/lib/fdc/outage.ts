@@ -2,14 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { abortSignals } from "@/lib/cancellation";
 import { ioError } from "@/lib/worker/errors";
 
-// #1906 reopened (Dec 20 2026): USDA outage wait window, light cron probe,
-// staggered release when USDA answers, and one-time recovery of failed meals.
+// #1906 reopened (Dec 20 2026): USDA outage wait window, light cron probe
+// and staggered release when USDA answers.
 
-/** The outage began between the last USDA success (02:26Z) and the first 400 (08:26Z) on 2026-12-20. */
-export const FDC_OUTAGE_SINCE = "2026-12-20T08:26:00.000Z";
 export const FDC_OUTAGE_RELEASE_LIMIT = 3;
 export const FDC_OUTAGE_RELEASE_STAGGER_SECONDS = 20;
-export const FDC_OUTAGE_RECOVERY_DELAY_SECONDS = 120;
 const FDC_SEARCH_URL = "https://api.nal.usda.gov/fdc/v1/foods/search";
 const PROBE_TIMEOUT_MS = 8_000;
 
@@ -47,6 +44,13 @@ export async function probeFdcAvailability(fetchImpl?: typeof fetch): Promise<"u
   }
 }
 
+/** Whether an outage is open now: one was recorded and USDA has not answered a probe since. */
+export async function fdcOutageOpen(admin: SupabaseClient): Promise<boolean> {
+  const { data, error, status } = await admin.from("fdc_outage_state").select("outage_active").eq("id", true).maybeSingle();
+  if (error) throw ioError(`fdc outage state could not be read: ${error.message}`, error, status);
+  return data?.outage_active === true;
+}
+
 /** First FdcUnavailable requeue records the outage start once. Never throws. */
 export async function noteFdcOutageStart(
   admin: SupabaseClient,
@@ -63,7 +67,6 @@ export async function noteFdcOutageStart(
 }
 
 export interface OutageMaintenance {
-  recovered: number;
   probed: boolean;
   released: number;
   marks: OutageMark[];
@@ -71,9 +74,8 @@ export interface OutageMaintenance {
 
 /**
  * Cron-tick maintenance, called from GET /api/jobs/tick:
- * 1. once after this ships, recover meals that failed in this outage;
- * 2. while outage jobs wait, claim at most one probe every five minutes;
- * 3. when the probe answers normally, record the end once and release a few
+ * 1. while outage jobs wait, claim at most one probe every five minutes;
+ * 2. when the probe answers normally, record the end once and release a few
  *    waiting meals at a time, staggered.
  */
 export async function maintainFdcOutage(admin: SupabaseClient, options: {
@@ -83,24 +85,7 @@ export async function maintainFdcOutage(admin: SupabaseClient, options: {
   const probe = options.probe ?? (() => probeFdcAvailability());
   const announce = options.announce ?? logOutageMark;
   const marks: OutageMark[] = [];
-  let recovered = 0, probed = false, released = 0;
-
-  const state = await admin.from("fdc_outage_state").select("recovered_at").eq("id", true).maybeSingle();
-  if (state.error) throw ioError(`fdc outage state could not be read: ${state.error.message}`, state.error, state.status);
-  const alreadyRecovered = Boolean((state.data as { recovered_at?: unknown } | null)?.recovered_at);
-  if (!alreadyRecovered) {
-    const recovery = await admin.rpc("recover_fdc_outage_failed_meals", {
-      p_since: FDC_OUTAGE_SINCE, p_requeue_seconds: FDC_OUTAGE_RECOVERY_DELAY_SECONDS,
-    });
-    if (recovery.error) throw ioError(`fdc outage recovery failed: ${recovery.error.message}`, recovery.error, recovery.status);
-    recovered = typeof recovery.data === "number" ? recovery.data : 0;
-    // recover_fdc_outage_failed_meals also records fdc_outage_state.recovered_at
-    // in the same transaction, so later ticks skip recovery.
-    if (recovered > 0) {
-      const started = await admin.rpc("note_fdc_outage_start");
-      if (!started.error && started.data === true) { announce("start"); marks.push("start"); }
-    }
-  }
+  let probed = false, released = 0;
 
   const waiting = await admin.rpc("fdc_outage_waiting_jobs");
   if (waiting.error) throw ioError(`fdc outage waiting jobs could not be counted: ${waiting.error.message}`, waiting.error, waiting.status);
@@ -120,5 +105,5 @@ export async function maintainFdcOutage(admin: SupabaseClient, options: {
       }
     }
   }
-  return { recovered, probed, released, marks };
+  return { probed, released, marks };
 }
