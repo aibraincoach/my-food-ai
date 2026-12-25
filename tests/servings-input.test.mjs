@@ -44,3 +44,7 @@ test('stepping retains half increments within bounds',()=>{
  assert.equal(stepServings(0.1,-1),0.1);
  assert.equal(stepServings(50,1),50);
 });
+
+test('#1866 plus and minus go to the next half, so they always lead back to whole servings',()=>{
+ for(const [from,direction,want] of [[0.1,1,0.5],[0.5,1,1],[0.25,1,0.5],[0.75,-1,0.5],[0.5,-1,0.1],[0.4,-1,0.1],[1.33,1,1.5],[1.33,-1,1],[49.75,1,50],[50,-1,49.5]])assert.equal(stepServings(from,direction),want,`${from} ${direction}`);
+});

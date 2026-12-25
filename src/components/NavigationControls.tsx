@@ -47,19 +47,22 @@ export default function NavigationControls() {
   },[CaptureSheet,capture,loadAttempt]);
   const closeCapture=useCallback((posted=false)=>{window.dispatchEvent(new Event('entry-closed'));closeEntry();if(posted)router.push('/?view=mine');},[closeEntry,router]);
   useEffect(()=>{
-    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setReturnFocus(modalReturnTarget(detail.returnFocus??document.activeElement));setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
-    const close=()=>{setEntry(null);setAttachment(null);setMenuOpen(false);};
+    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setReturnFocus(modalReturnTarget(detail.returnFocus??document.activeElement));setInitialFiles(undefined);setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
+    const close=()=>{closeEntry();setMenuOpen(false);};
     window.addEventListener('open-entry',open);window.addEventListener('close-sheets',close);
     return()=>{window.removeEventListener('open-entry',open);window.removeEventListener('close-sheets',close);};
-  },[]);
+  },[closeEntry]);
   useEffect(()=>{
-    const deliver=(files:File[])=>{if(!files.length)return;if(entry==='camera'||entry==='text')window.dispatchEvent(new CustomEvent('capture-files',{detail:{files}}));else {setReturnFocus(modalReturnTarget(document.activeElement));setInitialFiles(files);setEntry('camera');}};
+    const deliver=(files:File[])=>{if(!files.length)return;if(entry==='camera'||entry==='text'){
+      // Until the sheet has loaded nobody hears the event: keep the files for it.
+      if(CaptureSheet)window.dispatchEvent(new CustomEvent('capture-files',{detail:{files}}));else setInitialFiles(kept=>[...(kept??[]),...files]);
+    }else {setReturnFocus(modalReturnTarget(document.activeElement));setInitialFiles(files);setEntry('camera');}};
     const drop=(event:DragEvent)=>{if(!matchMedia('(min-width:1024px)').matches||!event.dataTransfer?.types.includes('Files'))return;event.preventDefault();deliver(Array.from(event.dataTransfer.files).filter(file=>file.type.startsWith('image/')));};
     const drag=(event:DragEvent)=>{if(matchMedia('(min-width:1024px)').matches&&event.dataTransfer?.types.includes('Files'))event.preventDefault();};
     const paste=(event:ClipboardEvent)=>{if(!matchMedia('(min-width:1024px)').matches)return;const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();deliver(files);}};
     window.addEventListener('drop',drop);window.addEventListener('dragover',drag);window.addEventListener('paste',paste);
     return()=>{window.removeEventListener('drop',drop);window.removeEventListener('dragover',drag);window.removeEventListener('paste',paste);};
-  },[entry]);
+  },[entry,CaptureSheet]);
   return <>
     <SavedMealListeners/><CorrectProductAction/><UploadChip/><UnownedPhotoNotice/>
     <div className="desktop:hidden"><BottomBar onPlus={()=>setMenuOpen(value=>!value)} menuOpen={menuOpen}/>

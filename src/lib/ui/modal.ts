@@ -72,6 +72,10 @@ export function modalReturnTarget(active: Element | null): FocusReturn {
       .find(node=>node.isConnected&&(node.getAttribute('data-post-id')??node.getAttribute('data-desktop-post'))===postId)??null;
   }};
 }
+/** An open list or date picker takes Escape for itself; the sheet around it stays. Older browsers don't know `:open`. */
+function pickerOpen(target: EventTarget | null): boolean {
+  try { return Boolean((target as Element | null)?.matches?.('select:open,input:open')); } catch { return false; }
+}
 /** DOM-only focus policy shared by capture and Sheet; callers own open/close state. */
 export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   boundary?: HTMLElement; modal?: boolean; initialFocus?: () => HTMLElement | null;
@@ -105,7 +109,7 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   // Capture lets descendant widgets consume Escape; Sheet retains its existing phase.
   const dismissCapture=options.dismissPhase!=='bubble';
   const dismiss=(event:KeyboardEvent)=>{
-    if(!top()||event.defaultPrevented||event.isComposing||event.key!=='Escape')return;
+    if(!top()||event.defaultPrevented||event.isComposing||event.key!=='Escape'||pickerOpen(event.target))return;
     event.preventDefault();event.stopPropagation();options.onDismiss();
   };
   window.addEventListener('keydown',key,true);window.addEventListener('keydown',dismiss,dismissCapture);document.addEventListener('focusin',contain);

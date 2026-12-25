@@ -169,7 +169,7 @@ export class UploadManager {
         this.notify();
     }
     fields(id:string):DraftFields|null { const data=this.mine(id)?.data; return data?{caption:data.caption,eatenAt:data.eatenAt,location:data.location,options:{...data.options}}:null; }
-    newest() { return [...this.entries.values()].filter(e => this.mine(e.data.operationId) && !e.data.posted).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
+    newest() { return [...this.entries.values()].filter(e => this.mine(e.data.operationId) && !e.data.posted && !this.removing(e)).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
     private attachSnapshot(entry: Entry) { const draft = entry.draft; draft.setOwnerCheck?.(() => this.holds(entry)); draft.setProgress((sent, total) => { if (entry.deleted || entry.draft !== draft)
         return; entry.data.sent = sent; entry.data.total = total; this.notify(entry, 'upload-progress'); }); draft.setSnapshotListener?.(async (snapshot) => { if (entry.deleted || entry.finished || entry.draft !== draft)
         return; entry.data.snapshot = snapshot; await this.persist(entry); }); }
@@ -225,6 +225,8 @@ export class UploadManager {
         if (operationId && this.released.has(operationId)) return operationId;
         let entry = operationId ? this.mine(operationId) : undefined;
         if(entry?.finished)return entry.data.operationId;
+        // A discarded draft waiting for its removal is never used again.
+        if(entry&&this.removing(entry))entry=undefined;
         if (!entry) {
             const id = crypto.randomUUID();
             const now = Date.now();
@@ -286,7 +288,7 @@ export class UploadManager {
         const ownerId=this.signedIn('error_59ce9fa6e753');
         if(stagedId&&this.released.has(stagedId))throw new CaptureFailureError({code:'error_d47c183df99f'});
         let entry=stagedId?this.mine(stagedId):undefined;
-        if(entry&&(entry.finished||entry.data.posted||!this.sameFiles(entry,files)))entry=undefined;
+        if(entry&&(entry.finished||entry.data.posted||this.removing(entry)||!this.sameFiles(entry,files)))entry=undefined;
         if(!entry){
             const now=Date.now(),id=crypto.randomUUID();
             entry=this.make({operationId:id,ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:food.eaten_at,location:null,options:{},files:[...files],snapshot:null,posted:true,food,state:'uploading',sent:0,total:'photo' in food?0:files.reduce((sum,file)=>sum+file.size,0)});
@@ -498,6 +500,7 @@ export class UploadManager {
             }
             for (let attempt = 0; attempt < 3; attempt++) {
                 if (!this.holds(entry)) return;
+                if (this.removing(entry)) { entry.rerun = await this.settledRemoval(entry); return; }
                 const version = entry.version;
                 try {
                     if (Date.now() - entry.data.reservedAt > UPLOAD_PARK_MS + UPLOAD_GRACE_MS && !entry.data.publishStarted) {
