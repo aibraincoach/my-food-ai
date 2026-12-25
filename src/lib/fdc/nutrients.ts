@@ -1,3 +1,4 @@
+import {isDrinkItem} from '@/lib/intake/drinks-from-items';
 import {scaledRecordMetadata as recordMetadata} from "./record-metadata";
 // FDC foodNutrients are standardized per 100 units, including Branded foods;
 // they are not the per-serving labelNutrients values. USDA documentation:
@@ -108,12 +109,17 @@ export function hasNutrition(food: FdcFood): boolean {
 
 // #989: a record with no energy value gave "unsalted butter packet" no calories, and one with zero energy gave
 // "Sambal" 0 kcal. Zero energy fits only the plain drinks that rule b of scripts/numbers/03-suspicious.sql allows.
-export function energyFits(name: string, food: Pick<FdcFood,'foodNutrients'>): boolean {
+export function energyFits(name: string, food: Pick<FdcFood,'foodNutrients'> & {foodCategory?: string}): boolean {
   const energy = nutrientValue(food, ENERGY_IDS);
   if (!energy || !Number.isFinite(energy.value) || energy.value < 0) return false;
   if (energy.value > 0) return true;
   // "Zero Sugar", "no sugar" and "sugar-free" say there is none; the word sugar in them isn't sugar in the drink.
-  const plain = name.replace(/\b(?:zero|no|without)[\s-]+(?:sugars?|calories?)\b|\b(?:sugar|calorie)[\s-]?(?:free|less)\b/gi, 'zero');
+  // Only for a drink: peanut butter or a biscuit without sugar still has calories.
+  const none = name.replace(/\b(?:zero|no|without)[\s-]+calories?\b|\bcalorie[\s-]?(?:free|less)\b/gi, 'zero');
+  const claim = /\b(?:zero|no|without)[\s-]+sugars?\b|\bsugar[\s-]?(?:free|less)\b/gi;
+  const bare = none.replace(claim, ' ').replace(/\s+/g, ' ').trim();
+  const drink = isDrinkItem({name: bare}) || Boolean(food.foodCategory && isDrinkItem({name: bare, food_category: food.foodCategory}));
+  const plain = drink ? none.replace(claim, 'zero') : none;
   return /\b(water|tea|coffee|espresso|americano|diet|zero)\b/i.test(plain) && !/\b(milk|latte|cappuccino|sugar|sweet|mocha|bubble|boba)\b/i.test(plain);
 }
 

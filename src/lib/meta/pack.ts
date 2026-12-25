@@ -3,6 +3,8 @@ import {packPrompt,packSchema,packSchemaJa} from '@/lib/prompts/spark/pack';
 import type {NeedsInput} from '@/lib/pipeline/needs-input';
 import {readJapaneseName} from '@/lib/mext/context';
 import {createResponse,MetaApiError} from './client';
+import {checkWording} from '@/lib/pipeline/wording-check';
+import {abortSignals} from '@/lib/cancellation';
 import type {IdentifiedItem,IdentifyRegion} from './spark';
 
 export interface PackReading {name:string;nameJa:string|null;amount:{value:number;unit:'g'|'ml'}|null;bottleSizes:number[]}
@@ -12,7 +14,7 @@ const positive=(value:unknown,max:number):value is number=>typeof value==='numbe
 
 export function parsePack(raw:unknown):PackReading{
  const pack=raw as {name?:unknown;name_ja?:unknown;amount?:{value?:unknown;unit?:unknown}|null;bottle_sizes?:unknown}|null;
- if(typeof pack?.name!=='string'||!pack.name.trim()||pack.name.length>200||!Array.isArray(pack.bottle_sizes))throw new MetaApiError(500,'The pack could not be read.');
+ if(typeof pack?.name!=='string'||!pack.name.trim()||pack.name.length>200||/[\0\p{Surrogate}]/u.test(pack.name)||!Array.isArray(pack.bottle_sizes))throw new MetaApiError(500,'The pack could not be read.');
  const {amount}=pack,sizes=[...new Set(pack.bottle_sizes.filter(size=>positive(size,5000)).map(Math.round))].sort((a,b)=>a-b).slice(0,3);
  return {name:pack.name.trim(),nameJa:readJapaneseName(pack.name_ja),amount:amount&&positive(amount.value,5000)&&(amount.unit==='g'||amount.unit==='ml')?{value:amount.value,unit:amount.unit}:null,
   bottleSizes:sizes.length>1&&sizes.at(-1)!>=sizes[0]*1.5?sizes:[]};
@@ -41,18 +43,18 @@ function wholePack(item:IdentifiedItem,amount:PackReading['amount']):Partial<Ide
 export async function readPacks(photos:Uint8Array[],items:IdentifiedItem[],regions:IdentifyRegion[],asked:NeedsInput|null,caption:string|null,read:typeof readPack=readPack):Promise<{items:IdentifiedItem[];needsInput:NeedsInput|null}>{
  const packed=items.filter(item=>item.packed&&!item.wine).slice(0,MAX_PACKS);
  if(!packed.length)return{items,needsInput:asked};
- const signal=AbortSignal.timeout(PACK_READ_MS);
+ const budget=abortSignals.scope([],PACK_READ_MS);
  const readings=new Map(await Promise.all(packed.map(async item=>{
   // Regions are measured on the first photo. A pack without one can be in any of them.
   const box=regions.find(region=>region.index===item.regionIndex)?.box;
-  try{return [item,await read(box?[await packPhoto(photos[0],box)]:photos,item,signal)] as const;}
+  try{return [item,await read(box?[await packPhoto(photos[0],box)]:photos,item,budget.signal)] as const;}
   catch{return [item,null] as const;}
- })));
+ })).finally(()=>budget.dispose()));
  let needsInput=asked;
- const saysAmount=/\d\s*(?:ml|cl|l|litres?|liters?|oz|g)\b/i.test(caption??'');
+ const saysAmount=/\d\s*(?:(?:ml|cl|l|litres?|liters?|oz|g)(?![a-z])|ミリ|リットル|グラム)/i.test((caption??'').normalize('NFKC'));
  const named=items.map(item=>{
   const pack=readings.get(item);if(!pack)return item;
-  if(!needsInput&&!saysAmount&&!pack.amount&&pack.bottleSizes.length)needsInput={question:`Which size was the bottle? ${pack.name}`,short:'Clarification needed',options:pack.bottleSizes.map(size=>`${size} ml`)};
+  if(!needsInput&&!saysAmount&&!pack.amount&&pack.bottleSizes.length)needsInput={question:'Which size was the bottle?'+(checkWording(pack.name,'en').ok?` ${pack.name}`:''),short:'Clarification needed',options:pack.bottleSizes.map(size=>`${size} ml`)};
   // The Japanese name finds the Japanese record: it must say what the pack says, or not be used.
   const {name_ja,...rest}=item,ja=pack.nameJa??(pack.name===item.name?name_ja:undefined);
   return {...rest,...(name_ja&&ja?{name_ja:ja}:{}),name:pack.name,...wholePack(item,pack.amount)};

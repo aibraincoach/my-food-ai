@@ -41,11 +41,12 @@ test('a bottle whose size can\'t be read is asked about once, beside the logged 
  const got=await run(null,null);assert.deepEqual(got.needsInput,{question:'Which size was the bottle? Lager beer',short:'Clarification needed',options:['320 ml','620 ml']});assert.equal(got.items.length,2);
  const other={question:'Is it tea?',short:'Clarification needed',options:[]};assert.equal((await run(other,null)).needsInput,other,'one question at a time');
  assert.equal((await run(null,'620ml big one')).needsInput,null,'the caption already says');
+ assert.equal((await run(null,'大瓶６２０ｍｌ')).needsInput,null,'also in Japanese letters');assert.equal((await run(null,'2 green apples')).needsInput?.options.length,2,'an amount of something else is no size');
  assert.equal((await run(null,null,async()=>reading('b',{amount:{value:320,unit:'ml'},bottleSizes:[320,620]}))).needsInput,null,'the size was read');
 });
 test('sizes close together, or an unusable reading, ask nothing',()=>{
  const raw={name:'beer',amount:null,bottle_sizes:[330,355]};assert.deepEqual(parsePack(raw).bottleSizes,[]);
  assert.deepEqual(parsePack({...raw,bottle_sizes:[620,320,320.2]}).bottleSizes,[320,620]);
  assert.equal(parsePack({...raw,amount:{value:-1,unit:'ml'}}).amount,null);
- for(const bad of [null,{},{...raw,name:' '},{...raw,bottle_sizes:null}])assert.throws(()=>parsePack(bad));
+ for(const bad of [null,{},{...raw,name:' '},{...raw,name:'a\0b'},{...raw,name:'a\ud800'},{...raw,bottle_sizes:null}])assert.throws(()=>parsePack(bad));
 });
