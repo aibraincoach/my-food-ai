@@ -51,6 +51,11 @@ function reapplyGroupMigrations(){
  // The files above put back older owner_mcp bodies; 0203 is the current one.
  const gaps=psql('',{file:path.join(migrationDir,'0203_meal_visibility_gaps.sql')});
  if(gaps.status!==0)throw new Error('0203: '+gaps.stderr);
+ // 0214 replaces the same readers; undoing it first drops its helpers so that it can run again.
+ for(const file of ['../rollbacks/0214_shared_meals_first.down.sql','0214_shared_meals_first.sql']){
+  const shared=psql('',{file:path.join(migrationDir,file)});
+  if(shared.status!==0)throw new Error(file+': '+shared.stderr);
+ }
  groupSchemaPresent=true;
 }
 
