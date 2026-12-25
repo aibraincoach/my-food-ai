@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {ownerConnectionAddress,ownerConnectionDate,ownerLastUsedText,type OwnerAgentConnection} from '@/lib/agents/owner-connection';
+import {OWNER_CONNECTIONS_OPEN,ownerConnectionDate,ownerLastUsedText,type OwnerAgentConnection} from '@/lib/agents/owner-connection';
 import {createOwnerAgentAction,revokeOwnerAgentAction} from './owner-agents-actions';
 import type {Locale} from '@/i18n/locales';
 export type OwnerAgentCopy={
@@ -50,7 +50,8 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  useEffect(()=>{if(!leaving)return;leaveRef.current?.scrollIntoView({block:'nearest'});leaveRef.current?.focus({preventScroll:true});},[leaving]);
 
  const now=new Date(asOf);
- const address=created?ownerConnectionAddress(created.token):'';
+ // Round 110 draws this sheet with the address and the key apart; it can't open before that.
+ const address=created?.token??'';
  const finishCreated=(revoked=false)=>{
   if(created)setConnections(rows=>rows.some(row=>row.id===created.id)?rows:[{id:created.id,name:created.name,token_last4:created.token.slice(-4),created_at:new Date().toISOString(),last_used_at:null,revoked_at:revoked?new Date().toISOString():null},...rows]);
   setCreated(null);setLeaving(false);setCopied(false);setCopyError('');setName('');router.refresh();
@@ -114,8 +115,8 @@ export default function OwnerAgentConnections({connections:initialConnections,as
   {connections.length===0?
    <div className="rounded-field border border-hairline p-5">
     <p className="font-semibold">{copy.ownerAgentsEmptyTitle}</p>
-    <p className="mt-1 text-detail text-muted">{copy.ownerAgentsEmptyBody}</p>
-    <button type="button" onClick={()=>{setCreating(true);setCreateError('');}} className="mt-4 inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsConnect}</button>
+    {OWNER_CONNECTIONS_OPEN&&<p className="mt-1 text-detail text-muted">{copy.ownerAgentsEmptyBody}</p>}
+    {OWNER_CONNECTIONS_OPEN&&<button type="button" onClick={()=>{setCreating(true);setCreateError('');}} className="mt-4 inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsConnect}</button>}
    </div>
   :<>
    <ul className="divide-y divide-hairline">
@@ -136,7 +137,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
      </li>;
     })}
    </ul>
-   <button type="button" onClick={()=>{setCreating(true);setCreateError('');}} className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsConnectAnother}</button>
+   {OWNER_CONNECTIONS_OPEN&&<button type="button" onClick={()=>{setCreating(true);setCreateError('');}} className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsConnectAnother}</button>}
   </>}
   {creating&&!created&&<div role="dialog" aria-modal="true" aria-label={copy.ownerAgentsConnect} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-32 p-4">
    <form onSubmit={submitCreate} className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-surface p-6">
