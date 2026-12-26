@@ -5,6 +5,7 @@ import english from '../../../messages/en.json';
 import japanese from '../../../messages/ja.json';
 import type {Locale} from '../../i18n/locales';
 import {onError,getMessageFallback} from '../../i18n/strict';
+import {validSubscription} from '../push/send';
 import {sendDueGroupNotifications,type DueGroupNotification} from './suggest';
 
 // #1810 Part 2: one notification per sitting, 30 minutes after its last photo,
@@ -25,9 +26,10 @@ export async function sendGroupQuestionPush(admin:SupabaseClient,notice:DueGroup
  const{data:post,error:localeError}=await admin.from('posts').select('author_locale').eq('id',notice.anchorPostId).maybeSingle();
  if(localeError)console.error('Group question locale could not be read.');
  const locale:Locale=(post as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
- const{data:subscriptions,error}=await admin.from('push_subscriptions').select('id,endpoint,keys').eq('user_id',notice.userId);
+ const{data:stored,error}=await admin.from('push_subscriptions').select('id,endpoint,keys').eq('user_id',notice.userId);
  if(error){console.error('meal group push subscriptions read failed');return 0;}
- if(!subscriptions?.length)return -1;
+ const subscriptions=(stored??[]).filter(validSubscription);
+ if(!subscriptions.length)return -1;
  const payload=JSON.stringify(groupQuestionPayload(notice,locale));
  let delivered=0;
  await Promise.all(subscriptions.map(async(subscription)=>{
