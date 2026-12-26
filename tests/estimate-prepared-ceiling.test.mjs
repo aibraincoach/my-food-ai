@@ -12,7 +12,7 @@ const {resolveFoodMatchDetailed}=await import('../src/lib/fdc/match.ts');
 const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');
 const {approximationLabels}=await import('../src/lib/fdc/approximation-metadata.ts');
 const {plainConsumed}=await import('../src/lib/pipeline/wording.ts');
-const payload=calories=>({food:true,drink:'not a drink',basis:'cooked dish',calories,protein_g:2,carbs_g:10,fat_g:5,fibre_g:1,sugar_g:1,sodium_mg:100,caffeine_mg:0});
+const payload=calories=>({food:true,drink:'not a drink',basis:'cooked dish',calories,protein_g:0,carbs_g:2,fat_g:Math.min(98,calories/9),fibre_g:1,sugar_g:1,sodium_mg:100,caffeine_mg:0});
 async function scripted(values,fn,bases=[]){
  const old=globalThis.fetch,requests=[];let count=0;
  globalThis.fetch=async(input,init)=>{

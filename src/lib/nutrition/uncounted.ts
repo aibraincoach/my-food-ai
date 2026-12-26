@@ -6,15 +6,19 @@ import {excludeSharedItem,sharedPotKind,type PotContext,type UncountedKind} from
 const RAW=/\b(?:raw|uncooked)\b/i;
 // Eaten raw on purpose.
 const RAW_DISH=/\b(?:sashimi|tartare?|carpaccio|poke|ceviche|yukhoe|yukke|salad)\b/i;
-const CUT=/\b(?:slabs?|slices?|sliced|pieces?|strips?|thin|thinly)\b/gi;
+const CUT=/\b(?:slabs?|slices?|sliced|pieces?|strips?|thin|thinly|pan|char|deep|stir|flame|oven|air)\b/gi;
 const bare=(name:string)=>name.toLowerCase().replace(new RegExp(COOKED.source,'gi'),' ').replace(new RegExp(RAW.source,'gi'),' ').replace(CUT,' ').match(/[\p{L}\d]+/gu)?.join(' ')??'';
-/** The last thing the person said about eating it raw decides. */
+// Raw cabbage or a raw egg says nothing about the meat; "it" and "some" do.
+const MEAT_SAID=/\b(?:it|them|some|ones?|meat|beef|steak|pork|chicken|lamb|mutton|duck|turkey|veal|venison|slab|slices?)\b/i,MEAT_SAID_JA=/肉|牛|豚|鶏|鴨|羊|ラム|カルビ|ハラミ|ロース|生で/;
+/** The last thing the person said about eating the meat raw decides. */
 function rawWasEaten(context:PotContext):boolean{
  let eaten=false;
  for(const text of [context.caption,...(context.corrections??[])]){
-  const said=text.normalize('NFKC');
+  for(const said of text.normalize('NFKC').split(/[.!?。！？\n]+/)){
+  if(!MEAT_SAID.test(said)&&!MEAT_SAID_JA.test(said)||/\braw (?!meat|beef|steak|pork|chicken|lamb|mutton|duck|turkey|veal|venison|slab|slices?|ones?|too|as\b)\w+/i.test(said))continue;
   if(/\b(?:not|never|didn'?t|haven'?t|don'?t|didn’t|haven’t|don’t)\b[^.!?]{0,40}\braw\b/i.test(said)||/生[^。]{0,15}(?:食べ|食べて)(?:なかった|ない|いない|いません|ません)/.test(said))eaten=false;
   else if(/\b(?:ate|eaten|had)\b[^.!?]{0,40}\braw\b/i.test(said)||/生[^。]{0,15}食べ(?:た|ました)/.test(said))eaten=true;
+  }
  }
  return eaten;
 }

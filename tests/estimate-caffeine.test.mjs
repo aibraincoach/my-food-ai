@@ -73,8 +73,8 @@ test('an estimated drink with an unfamiliar name counts as coffee or tea and its
 test('an estimated coffee without a caffeine figure is unknown, not water; a caffeine-free tea is water; a food is no drink',async()=>{
  await withPayload({...coffee,drink:'coffee',caffeine_mg:null},async()=>{await assert.rejects(()=>estimateFood('Kopi talua',''),e=>e.noEstimate===true&&e.reason==='no_caffeine');});
  await withPayload({...coffee,drink:'tea',caffeine_mg:0},async()=>{const n=scaleNutrition(await estimateFood('Herbal tea',''),200);assert.deepEqual(drinksFromItems([{...stored('Herbal tea',n,200),portion_text:'200 ml'}]).map(d=>[d.kind,d.amount]),[['water',200]]);});
- await withPayload({...coffee,drink:'not a drink',calories:300,caffeine_mg:5},async()=>{const food=await estimateFood('Tiramisu','');assert.equal(food.foodCategory,undefined);assert.deepEqual(drinksFromItems([stored('Tiramisu',scaleNutrition(food,100),100)]),[]);});
- await withPayload({...coffee,drink:'other drink',calories:45,caffeine_mg:0},async()=>{assert.equal((await estimateFood('Es jeruk','')).foodCategory,'beverages');});
+ await withPayload({...coffee,drink:'not a drink',calories:300,carbs_g:30,fat_g:18,caffeine_mg:5},async()=>{const food=await estimateFood('Tiramisu','');assert.equal(food.foodCategory,undefined);assert.deepEqual(drinksFromItems([stored('Tiramisu',scaleNutrition(food,100),100)]),[]);});
+ await withPayload({...coffee,drink:'other drink',calories:45,carbs_g:10,caffeine_mg:0},async()=>{assert.equal((await estimateFood('Es jeruk','')).foodCategory,'beverages');});
 });
 test('rule 5: an estimate without a valid drink kind is invalid, with no name-based guess',async()=>{
  for(const drink of [undefined,'','juice',null]){

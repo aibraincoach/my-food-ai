@@ -2,6 +2,7 @@ import {hasMainComponents,validMainComponents} from './main-components';
 import {resolutionBudgetError} from "./resolution-budget";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchFoods, type FdcFood } from "./client";
+import {brokenLimits} from '../nutrition/limits';
 import { energyFits, gramBasis, hasNutrition } from "./nutrients";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
 import { recordCall } from "@/lib/trace/record";
@@ -38,10 +39,10 @@ async function choose(name: string, caption: string, found: FdcFood[], signal?: 
 
 // Searches the bare food noun among generic USDA records and accepts the closest one, labelled with its name.
 // A rejected reference retains its reason for the item and meal comment.
-export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null}): Promise<{food: FdcFood | null; reason: string; mainComponents?: string[]}> {
+export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null;drinkMl?:number}): Promise<{food: FdcFood | null; reason: string; mainComponents?: string[]}> {
   const result=await recordCall("fdc", { event: "food_approximation", name, query: baseFood }, async () => {
     const rejected=new Set<string>();
-    const found = (await searchFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
+    const found = (await searchFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context)??brokenLimits(name,f,'g',context?.drinkMl).map(rule=>'impossible-number:'+rule)[0]??null;if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
     if (!found.length) return {food:null,reason:`No eligible generic USDA reference: ${[...rejected].join('; ')||'no candidates'}`};
     const decision = await choose(name, caption, found, signal);
     if (!validMainComponents(decision.main_components)) return {food:null,reason:'components: target components missing or invalid.'};

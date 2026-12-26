@@ -1,8 +1,9 @@
 import {energyFits} from './nutrients';
-import {UNIVERSAL_DENSITY_CEILING,preparedEstimateRefusal} from './prepared-reference';
+import {preparedEstimateRefusal} from './prepared-reference';
 import {resolutionBudgetError} from "./resolution-budget";
 import type { FdcFood } from "./client";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
+import {brokenLimits,MAX_BREWED_CAFFEINE_PER_100G,MAX_KCAL_PER_100G,MAX_SODIUM_PER_100G} from '../nutrition/limits';
 import { recordCall } from "@/lib/trace/record";
 
 // Owner ruling (Nov 4): a blank value is worse than a bad estimate. When no
@@ -19,7 +20,7 @@ const DRINK_CATEGORY: Record<string, string> = { coffee: "coffee", tea: "tea", "
 const nutrient = (nutrientId: number, nutrientName: string, unitName: string, value: number | null) => value === null ? [] : [{ nutrientId, nutrientName, unitName, value }];
 const within = (value: number | null, max: number) => value === null || (Number.isFinite(value) && value >= 0 && value <= max);
 
-export async function estimateFood(name: string, caption: string, signal?: AbortSignal,portionText?:string|null): Promise<FdcFood | null> {
+export async function estimateFood(name: string, caption: string, signal?: AbortSignal,portionText?:string|null,drinkMl?:number): Promise<FdcFood | null> {
   return recordCall("fdc", { event: "food_estimate", name }, async () => {
     for(let estimateAttempt=0;estimateAttempt<2;estimateAttempt++){
     let result: Awaited<ReturnType<typeof createResponse>> | undefined;
@@ -48,21 +49,26 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
       if(estimateAttempt===0)continue;
       throw Object.assign(new MetaApiError(502,'Nutrition estimate had implausible energy.'),{noEstimate:true});
     }
-    if (![within(parsed.calories, UNIVERSAL_DENSITY_CEILING), within(parsed.protein_g, 100), within(parsed.carbs_g, 100), within(parsed.fat_g, 100), within(parsed.fibre_g, 100), within(parsed.sugar_g, 100), within(parsed.sodium_mg, 40000)].every(Boolean)) throw new MetaApiError(502, "Nutrition estimate was out of range.");
+    if (![within(parsed.calories, MAX_KCAL_PER_100G), within(parsed.protein_g, 100), within(parsed.carbs_g, 100), within(parsed.fat_g, 100), within(parsed.fibre_g, 100), within(parsed.sugar_g, 100), within(parsed.sodium_mg, MAX_SODIUM_PER_100G)].every(Boolean)) throw new MetaApiError(502, "Nutrition estimate was out of range.");
     if ((parsed.drink === 'coffee' || parsed.drink === 'tea') &&
-        (typeof parsed.caffeine_mg !== 'number' || !Number.isFinite(parsed.caffeine_mg) || parsed.caffeine_mg < 0 || parsed.caffeine_mg > 400)) {
+        (typeof parsed.caffeine_mg !== 'number' || !Number.isFinite(parsed.caffeine_mg) || parsed.caffeine_mg < 0 || parsed.caffeine_mg > MAX_BREWED_CAFFEINE_PER_100G)) {
       throw Object.assign(new MetaApiError(502, 'Nutrition estimate had no usable caffeine figure.'),
         {noEstimate: true, reason: 'no_caffeine' as const, foodCategory: DRINK_CATEGORY[parsed.drink]});
     }
     const basis = parsed.basis.trim();
     // Coffee and tea require a usable figure; other foods may have no caffeine nutrient.
     // A model-stated zero for a drink is measured data, so its portion retains that known zero.
-    const caffeine = typeof parsed.caffeine_mg === "number" && (parsed.caffeine_mg > 0 || (parsed.caffeine_mg === 0 && parsed.drink !== "not a drink")) && parsed.caffeine_mg <= 400 ? parsed.caffeine_mg : null;
-    return {
+    const caffeine = typeof parsed.caffeine_mg === "number" && (parsed.caffeine_mg > 0 || (parsed.caffeine_mg === 0 && parsed.drink !== "not a drink")) && parsed.caffeine_mg <= MAX_BREWED_CAFFEINE_PER_100G ? parsed.caffeine_mg : null;
+    const estimate:FdcFood = {
       fdcId: 0, description: `Model estimate: ${basis}`, dataType: "Estimate", ...(DRINK_CATEGORY[parsed.drink] ? { foodCategory: DRINK_CATEGORY[parsed.drink] } : {}),
       foodNutrients: [...nutrient(1008, "Energy", "KCAL", parsed.calories), ...nutrient(1003, "Protein", "G", parsed.protein_g), ...nutrient(1005, "Carbohydrate, by difference", "G", parsed.carbs_g), ...nutrient(1004, "Total lipid (fat)", "G", parsed.fat_g), ...nutrient(1079, "Fiber, total dietary", "G", parsed.fibre_g), ...nutrient(2000, "Sugars, total including NLEA", "G", parsed.sugar_g), ...nutrient(1093, "Sodium, Na", "MG", parsed.sodium_mg), ...nutrient(1057, "Caffeine", "MG", caffeine)],
       approximation: { kind: "estimate", basis },
     };
+    if(brokenLimits(name,estimate,'g',drinkMl).length){
+      if(estimateAttempt===0)continue;
+      throw Object.assign(new MetaApiError(502,'Nutrition estimate had an impossible number.'),{noEstimate:true});
+    }
+    return estimate;
     }
     throw Object.assign(new MetaApiError(502,"Nutrition estimate had no usable numbers."),{noEstimate:true});
   }, food => ({ text: { source: food ? "estimate" : "unavailable", basis: food?.approximation?.basis ?? null }, fdcId: null }));

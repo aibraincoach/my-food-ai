@@ -43,7 +43,9 @@ test('actual WWEIA categories include waters, juices, milk, diet drinks and alco
 });
 test('drink limits, missing caffeine, no grams fallback and fully uneaten drinks', () => {
   const large = drinksFromItems([item({ portion_text: '6000 ml', micronutrients: [{ nutrientId: 1057, value: 1300, basis: 'portion' }] })])[0];
-  assert.equal(large.ml, 5000); assert.equal(large.amount, 1000);
+  assert.equal(large.ml, 5000);
+  // #1822: more caffeine than any drink holds is a wrong number: unknown, not cut to a figure that looks right.
+  assert.equal(large.amount, null); assert.equal(large.caffeineUnknown, true);
   // #987: a coffee with no portion caffeine has unknown caffeine: its volume stays logged, never as water.
   const unknown=drinksFromItems([item({ name: 'Coffee', portion_text: 'one cup', portion_grams: 240, micronutrients: [{ nutrientId: 1057, value: 95, basis: '100g' }] })])[0];assert.equal(unknown.amount,null);assert.equal(unknown.ml,null);assert.equal(unknown.caffeineUnknown,true);
   // Rule 5: a cola with no caffeine figure gets no assumed 32 mg per 330 ml; it is unknown, so its amount is null.

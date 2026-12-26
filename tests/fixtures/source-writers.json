@@ -236,7 +236,7 @@
       {
         "file": "src/lib/nutrition/hot-pot.ts",
         "kind": "property",
-        "expression": "PREFIX+JSON.stringify({kind,original:originalSharedNutrition(original)})"
+        "expression": "PREFIX+JSON.stringify({...(kind==='raw'?{kind:'sauce',cooked:true}:{kind}),original:originalSharedNutrition(original)})"
       },
       {
         "file": "src/lib/nutrition/portion.ts",

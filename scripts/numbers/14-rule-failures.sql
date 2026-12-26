@@ -55,6 +55,11 @@ with items as (
   select post_id, item_id, 'f' from items
   where calories < 0 or protein_g < 0 or carbs_g < 0 or fat_g < 0 or fibre_g < 0 or sugar_g < 0 or sodium_mg < 0
   union all
+  select post_id, item_id, 'h' from items
+  where sodium_mg > 400 * portion_grams or (portion_grams > 0 and exists (
+    select 1 from jsonb_array_elements(case when jsonb_typeof(micro) = 'array' then micro else '[]'::jsonb end) m
+    where m->>'nutrientId' = '1057' and m->>'basis' = 'portion' and (m->>'value')::numeric > case when name ~* '\m(macchiato|latte|cappuccino|cortado|flat white|mocha|americano)\M' then 320 else 1000 end))
+  union all
   select post_id, item_id, 'g1' from g1_candidates
   where record_description is not null and record_description !~* '\mmilk\M'
 ), failing as (

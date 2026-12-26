@@ -13,6 +13,7 @@ import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {nutritionTranslator} from '@/i18n/nutrition';
 const locale='en',tn=nutritionTranslator(locale);
+import {drinkSize} from '@/lib/nutrition/limits';
 import {uncountedKind} from '@/lib/nutrition/uncounted';
 import {keepsEdibleGap} from '@/lib/nutrition/edible-weight';
 import {sharedNutrition,thinPotPortion,PINNED_SOURCE as PACKAGE_SOURCE} from '@/lib/nutrition/hot-pot';
@@ -77,7 +78,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
         &&[stored.calories,stored.protein_g,stored.carbs_g,stored.fat_g,stored.fibre_g,stored.sugar_g,stored.sodium_mg].every(value=>value==null)
         &&Array.isArray(stored.micronutrients)&&stored.micronutrients.length===0;
       const prior = hiddenOnly?undefined:stored;
-      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch||keepsEdibleGap(prior)||/^mext:\d{5}$/.test(prior.source_ref??''))) {
+      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")||keepsEdibleGap(prior)) && (!nutritionUnavailable(prior)||rematch||keepsEdibleGap(prior)||/^mext:\d{5}$/.test(prior.source_ref??''))) {
         await traceNutritionReuse(item.name,prior,"existing_item",item.id);
         return null;
       }
@@ -94,7 +95,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
         const original=prior??(candidates.length===1?candidates[0]:candidates.length?{source_ref:null,candidates}:null);
         return{post_item_id:item.id,...sharedNutrition(excluded,original),...(stored?.name_ja?{name_ja:stored.name_ja}:{}),portion_grams:portion.grams};
       }
-      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(context.author_locale,stored?.name_ja));
+      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names,...drinkSize(item.name,item.portion_text,portion.grams)},foodSourceContext(context.author_locale,stored?.name_ja));
       const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,portion.grams,match.unavailable,signal);
       if(volume)quantities.push({id:item.id,portion_grams:volume.grams,portion_text:volume.portionText});
       const n = volume?.scaled??scaleFoodReference(match.reference??(match.food?{source:'usda',food:match.food}:null), portion.grams, match.unavailable);

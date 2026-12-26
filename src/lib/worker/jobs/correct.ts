@@ -17,6 +17,7 @@ import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-dr
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
+import {drinkSize} from '@/lib/nutrition/limits';
 import {uncountedKind} from '@/lib/nutrition/uncounted';
 import {keepsEdibleGap} from '@/lib/nutrition/edible-weight';
 import {recordCall} from '@/lib/trace/record';
@@ -213,7 +214,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
    if(retained&&(!nutritionUnavailable(retained)||/^mext:\d{5}$/.test(retained.source_ref??'')||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(author.author_locale,item.name_ja));
+   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names,...drinkSize(item.name,item.portion_text,grams)},foodSourceContext(author.author_locale,item.name_ja));
    const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
    if(volume){grams=volume.grams;item.portion_grams=volume.grams;item.portion_text=volume.portionText;}
    const n=volume?.scaled??scaleFoodReference(match.reference??(match.food?{source:'usda',food:match.food}:null),grams,match.unavailable);

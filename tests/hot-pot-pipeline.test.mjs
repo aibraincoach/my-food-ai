@@ -15,7 +15,7 @@ import {matchFood}from'../src/lib/fdc/match.ts';
 import {createMealFoodMatcher}from'../src/lib/fdc/meal-match.ts';
 import * as sourceContext from'../src/lib/mext/context.ts';
 import {scaleFoodReference}from'../src/lib/mext/resolve.ts';
-const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
+const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:4},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
 function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain,author_locale}={}){
  const traces=[],matches=[],writes=[],sourceContexts=[];
  const dependencies={
@@ -205,7 +205,7 @@ for(const [label,author_locale]of[['new English post','en'],['stored NULL post',
   const saved=h.writes.find(row=>row.name==='persist_analysis_with_facts').args;
   const pork=saved.p_items[0],broth=saved.p_items[1];
   assert.equal(pork.portion_grams,30);
-  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:0.6,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(pork.nutrition[key],value,key);
+  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:1.2,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(pork.nutrition[key],value,key);
   assert.equal(pork.nutrition.source_ref,'777');assert.equal(pork.nutrition.record_description,food.description);
   assert.equal(broth.portion_grams,100);assert.equal(broth.nutrition.calories,0);assert.ok(policy.sharedPotMarker(broth.nutrition.source_ref));
   assert.deepEqual(h.matches.map(row=>row.name),['Pork for shabu']);
@@ -218,7 +218,7 @@ for(const [label,author_locale]of[['new English post','en'],['stored NULL post',
   await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly:[{name:'Broth',portionText:'30 g consumed',portionGrams:30,confidence:1}],summary:'ignored'});
   const saved=h.writes.find(row=>row.name==='persist_analysis_with_facts').args,row=saved.p_items[0];
   assert.equal(row.portion_grams,30);assert.equal(row.portion_text,'30 g consumed');
-  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:0.6,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(row.nutrition[key],value,key);
+  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:1.2,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(row.nutrition[key],value,key);
   assert.equal(row.nutrition.source_ref,'777');assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null);assert.equal(row.nutrition.record_description,food.description);assert.equal(row.nutrition.record_data_type,food.dataType);
   assert.deepEqual(h.matches.map(row=>row.name),['Broth']);assert.equal(h.traces.length,0,'explicit intake needs no shared-zero or thin-slice adjustment');
   assert.match(commentMessages.formatCommentMessage(saved.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
@@ -236,7 +236,12 @@ test('actual persist counts raw meat beside the same meat cooked once',async()=>
 test('actual correction counts the raw meat once the person says it was eaten',async()=>{
  const old=['Raw beef slices','Grilled beef slices'].map((name,index)=>({...(index?{calories:200,protein_g:20,carbs_g:0,fat_g:4,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'777'}:policy.sharedNutrition('raw')),id:'i'+index,name,portion_text:'200 g',portion_grams:200,box:null,mask_path:null,source:'model'}));
  const correction={items:old.map((item,region_index)=>({name:item.name,portion_text:'200 g',portion_grams:200,region_index,keep:item.id})),reply:'counted',needs_input:null};
- for(const [body,calories] of [['I ate the raw beef too',200],['The kimchi was small',0]]){const h=harness('src/lib/worker/jobs/correct.ts',{correction});assert.equal((await h.exports.replayCorrection(h.db,'fixture',old,[{author:'user',body}])).rows[0].nutrition.calories,calories,body);}
+ for(const [body,calories] of [['I ate the raw beef too',200],['The kimchi was small',0],['I ate raw cabbage too',0]]){const h=harness('src/lib/worker/jobs/correct.ts',{correction});assert.equal((await h.exports.replayCorrection(h.db,'fixture',old,[{author:'user',body}])).rows[0].nutrition.calories,calories,body);}
+});
+test('raw meat counts again when the cooked meat is taken out of the meal',async()=>{
+ const old=[{...policy.sharedNutrition('raw'),id:'i0',name:'Raw beef slices',portion_text:'200 g',portion_grams:200,box:null,mask_path:null,source:'model'}];
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction:{items:[{name:'Raw beef slices',portion_text:'200 g',portion_grams:200,region_index:0,keep:'i0'}],reply:'ok',needs_input:null}});
+ assert.equal((await h.exports.replayCorrection(h.db,'fixture',old,[{author:'user',body:'Remove the grilled beef'}])).rows[0].nutrition.calories,200);
 });
 test('actual persist gives food in its shell no number unless the shell was left out',async()=>{
  for(const [inediblePart,calories,ref] of [[null,null,/^unavailable:edible_weight_unknown:/],['shell',60,/^777$/],[undefined,60,/^777$/]])for(const where of ['caption','photo']){

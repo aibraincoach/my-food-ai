@@ -2,6 +2,7 @@ import type{FdcFood}from'./client';
 import{kcalPer100g,nutritionBasis}from'./nutrients';
 import{isDrinkItem}from'../intake/drinks-from-items';
 import{nameKinds}from'./record-kind';
+import{MAX_KCAL_PER_100G}from'../nutrition/limits';
 // USDA FNDDS2021–23, Nutrient Values.xlsx SHA256518ea282df6e9dc949cbcfff0e95d458ae479ce7b19244fd36e66457939ea77a.
 // Per100g edible portion, official source:
 // https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx
@@ -62,7 +63,7 @@ export function referenceStateRefusal(name:string,state:string):boolean {
 // USDA SR28 NDB04001 beef tallow is902kcal/100g. Planner14:22 sets910
 // above real pure-fat records; general Atwater9 is not an exact upper bound.
 // https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17
-export const UNIVERSAL_DENSITY_CEILING=910;
+export const UNIVERSAL_DENSITY_CEILING=MAX_KCAL_PER_100G;
 type PreparedRefusal='as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null;
 export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):PreparedRefusal{
  return preparedFoodRefusal(name,food,portionText,false);

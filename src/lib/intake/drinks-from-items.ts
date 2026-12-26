@@ -1,5 +1,6 @@
 import {sharedPotMarker} from '../nutrition/hot-pot';
 import {ALCOHOLIC_NAME,alcoholGrams,itemCaffeineUnknown,isAlcoholic,itemAlcoholUnknown,keepsCaffeine} from './alcohol';
+import { MAX_DRINK_CAFFEINE_MG } from '@/lib/nutrition/limits';
 import { toNumber, type Numeric, type StoredNutrient } from '@/lib/nutrition/totals';
 
 // WWEIA names: https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/2123/Food_Category_List_2021-2023.pdf
@@ -53,9 +54,11 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     if (ml!==null&&(!Number.isFinite(ml)||ml<1)||ml===null&&item.portion_grams!=null&&toNumber(item.portion_grams)<=0) return [];
     const measured = item.micronutrients?.find(n => n.nutrientId === 1057 && n.basis === 'portion');
     const nutrient = keepsCaffeine(item) ? measured : undefined;
-    const caffeineMg = Math.min(1000, Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0)));
+    const recorded = Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0));
+    // #1822: a stored figure no drink can hold is unknown; it is not cut down to a limit.
+    const impossible = recorded > MAX_DRINK_CAFFEINE_MG, caffeineMg = impossible ? 0 : recorded;
     // #987: a coffee, tea or cola with no caffeine figure is not logged as water: its caffeine is unknown, not zero.
-    if (itemCaffeineUnknown(item)) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
+    if (itemCaffeineUnknown(item) || (impossible && !isAlcoholic(item))) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
     // 0097 keeps unknown item alcohol explicit without losing its known caffeine.
     if(itemAlcoholUnknown(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:null}];
     if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0&&ml===null&&caffeineMg<1)return [];
