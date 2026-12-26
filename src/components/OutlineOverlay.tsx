@@ -39,6 +39,7 @@ import {MealFailed,RefusedPhoto} from '@/components/OwnerMealNotices';
 import PostCaption from "@/components/PostCaption";
 import {usePostAuthor,type PostAuthorRow} from "@/components/PostHandle";
 import PhotoRail from '@/components/PhotoRail';
+import MealWaiting from '@/components/MealWaiting';
 import {SharedNumbersBox} from '@/components/social/SharedNumbers';
 import type {ReactNode} from "react";
 
@@ -237,7 +238,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
-      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{!owner ? null : status === "needs_input" ? t('quickQuestion') : t('processingLow')}</div>}
+      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" || redoing ? <div {...(status==='failed'?{role:'status','aria-label':t('loadingMeal')}:{'aria-hidden':true})} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{owner && status === "needs_input" ? t('quickQuestion') : null}</div>}
       {!readOnly&&status==='ready'&&firstSlide?.kind==='photo'&&firstSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={firstSlide.postId??postId} mediaId={firstSlide.id} notEaten={Boolean(firstSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten&&(entry.postId??postId)===(firstSlide.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
     </div>
     {visibleSlides.slice(1).map((entry,i)=><div key={entry.id??entry.url??i} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{height}}>{entry.kind==='photo'?<DetailImage photo={{id:entry.id,url:entry.url,previewUrl:entry.previewUrl,width:entry.width??1,height:entry.height??1,not_eaten:entry.not_eaten}} alt={entry.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,i+2,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/>}{!readOnly&&status==='ready'&&entry.kind==='photo'&&entry.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={entry.postId??postId} mediaId={entry.id} notEaten={Boolean(entry.not_eaten)} foodCount={remainingSlides.filter(e=>e.kind==='photo'&&!e.not_eaten&&(e.postId??postId)===(entry.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}</div>)}
@@ -278,7 +279,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     </div>
     </>}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {redoing&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
+    {redoing&&!showNutrition ? <div className="px-inset py-2"><MealWaiting failReason={failReason}/></div> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

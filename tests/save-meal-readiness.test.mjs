@@ -23,7 +23,7 @@ function mount(status,saved=false,locale="en"){
  const events=new EventTarget(),savedEvents=[],blocked=[];events.addEventListener('save-meal',e=>savedEvents.push(e.detail));events.addEventListener('save-meal-blocked',e=>blocked.push(e.detail));
  const post={id:'post',status,caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
  const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink:false};
- const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail','PostWaitingStatus']);
+ const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail','PostWaitingStatus','MealWaiting']);
  const modules=new Map(),jsx=(type,props)=>({type,props});
  function load(name){
   if(modules.has(name))return modules.get(name);
@@ -58,7 +58,6 @@ function mount(status,saved=false,locale="en"){
    if(id==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390},detail:{}}};
    if(id==='@/components/LocalTime')return{useDeviceTimeZone:()=> 'UTC',useLocalTime:()=>'',useLocalDate:()=>'',LocalTime:()=>null};
    if(id==='@/components/PostHandle')return{usePostHandle:()=> 'test',usePostAuthor:()=>({handle:'test',userId:'owner',avatarMediaId:null}),AgentAttribution:()=>null};
-   if(id==='@/components/MealWaiting')return{default:()=>null};
    if(id==='@/components/OwnerMealNotices')return{useRetryMeal:()=>({retrying:false,error:null,retry(){}}),useUpdateFailReason:()=>'',noticeSecondary:'',MealFailed:()=>null,RefusedPhoto:()=>null};
    if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
    if(id==='@/lib/pipeline/pending-items')return{readPendingItems:()=>[]};

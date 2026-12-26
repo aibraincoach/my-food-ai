@@ -8,14 +8,12 @@ import {cardMedia,isSheetDrink} from '@/lib/posts/card-media';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {useLocale,useTranslations} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
-import {formatEnergy,formatNumber} from '@/i18n/format';
+import {formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import ExampleMark from '@/components/social/ExampleMark';
 import {MealFailed,RefusedPhoto,noticeSecondary,useRetryMeal,useUpdateFailReason} from "@/components/OwnerMealNotices";
 import PostWaitingStatus from "@/components/PostWaitingStatus";
-import { tokens } from "@/lib/theme/tokens";
-import {readPendingItems} from '@/lib/pipeline/pending-items';
-import { Shimmer } from "@/components/ui/Shimmer";
+import MealWaiting,{useQueueTraffic} from "@/components/MealWaiting";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {pendingUploadLine} from "@/lib/posts/pending-upload-line";
@@ -34,7 +32,6 @@ import { formatConsumed, sumNutrition } from "@/lib/nutrition/totals";
 import LiveNutritionCard from "@/components/LiveNutritionCard";
 import {CaptionTile,PendingPhoto,SharedNumbersBox} from "@/components/social/SharedNumbers";
 import {hasNumbers} from "@/lib/social/shared-numbers";
-import { currentTraffic } from "@/components/QueueTicker";
 import { useDrinkCard } from "@/components/useDrinkCard";
 import type { DrinkCardData } from "@/lib/intake/hydration";
 import Carousel from "@/components/Carousel";
@@ -51,12 +48,7 @@ function CaptionCard({ post, drink }: { post: FeedCardPost; drink?: DrinkCardDat
 function StatusLine({ post }: { post: FeedCardPost }) {
  const tn=useTranslations('nutrition');
   const t=useTranslations('post'),locale=useLocale() as Locale;
-  const [traffic,setTraffic]=useState(currentTraffic);
-  useEffect(()=>{
-    const receive=(event:Event)=>setTraffic((event as CustomEvent<{traffic:string}>).detail.traffic);
-    window.addEventListener("queue-traffic",receive);
-    return ()=>window.removeEventListener("queue-traffic",receive);
-  },[]);
+  const traffic=useQueueTraffic();
   const retried=()=>window.dispatchEvent(new CustomEvent("post-created",{detail:{id:post.id,post}}));
   const {retrying,error,retry}=useRetryMeal(post.id,retried),why=useUpdateFailReason(post.fail_reason);
   const old=post.previousItems?.length?formatConsumed(sumNutrition(post.previousItems),tn,locale):null;
@@ -78,11 +70,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     <p className="text-detail text-muted opacity-50">{old}</p>
     <PostWaitingStatus again failReason={post.fail_reason} traffic={traffic}/>
   </div>;
-  const pending=readPendingItems((post as FeedPost&{pendingItems?:unknown}).pendingItems);
-  return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
-{pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
-    <PostWaitingStatus failReason={(post as FeedPost & { fail_reason?: string | null }).fail_reason} traffic={traffic}/>
-  </div>;
+  return <MealWaiting failReason={post.fail_reason} pendingItems={(post as FeedPost&{pendingItems?:unknown}).pendingItems}/>;
 }
 
 export default function PostCard({ post, showDate = false, upload, priority = false, showReactions = false, headerAction, page }: { headerAction?:ReactNode;/** The shared meal page: the photo comes first, and these reactions sit under the poster. */page?:ReactNode;showReactions?:boolean;publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
