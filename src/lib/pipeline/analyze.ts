@@ -1,5 +1,4 @@
 import {abortSignals} from '@/lib/cancellation';
-import {tryQuickPhotoCheck} from "@/lib/moderation/quick-photo-check";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {writePendingNames,pendingNames} from './pending-items';
 import {filterQuestionFromSitting} from './sitting-question-read';
@@ -256,11 +255,7 @@ export async function analyzePost(
       .abortSignal(abortSignals.timeout(3000)).maybeSingle();
     if(profile?.identify_provider === "open")provider="open";
   } catch { /* An unavailable optional setting retains the normal Meta path. */ }
-  // Side by side, so the check costs no time: the food answer takes several times as long. If that fails, the check stops too.
-  const stopCheck=new AbortController(),check=tryQuickPhotoCheck(photo?[photo,...additionalPhotos]:[],stopCheck.signal);
-  const named = await identifyMeal(photo, "image/jpeg", post.caption, segmented, prior,additionalPhotos,additionalRegionHints.join('\n'),provider,post.author_locale)
-    .catch(async error=>{stopCheck.abort();await check;throw error;});
-  await check;
+  const named = await identifyMeal(photo, "image/jpeg", post.caption, segmented, prior,additionalPhotos,additionalRegionHints.join('\n'),provider,post.author_locale);
   if(named.nutritionLabel && !named.captionOnly.length && !named.regions.some(r=>r.item) && photo){
     const reading=await readLabelFromPhotos([photo,...additionalPhotos]);
     if(reading.is_label&&reading.serving&&reading.per_serving){
