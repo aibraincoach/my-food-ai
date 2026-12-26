@@ -334,6 +334,7 @@ begin
       'meal_caption', coalesce(p.caption, ''), 'meal_deleted', (p.id is null or p.deleted_at is not null),
       'photo_id', case when p.deleted_at is null then (
         select m.id from public.post_media m join public.shown_photos v on v.id = m.id
+        join public.shown_meals s on s.id = m.post_id
         where m.post_id = p.id order by m.position, m.id limit 1) end
     ) as entry
     from page e

@@ -26,9 +26,8 @@ export function useWaitTipsShown(postId: string, stats: { hintsSeen: string[]; m
   return useSyncExternalStore((onStore) => subscribeWaitTipSync(postId, onStore), wanted, () => false);
 }
 
-export default function WaitTips({ postId }: { postId: string }) {
+export default function WaitTips({ postId, index, onIndex }: { postId: string; index: number; onIndex: (index: number) => void }) {
   const t = useTranslations('post');
-  const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const dismissForever = async () => {
     if (busy) return;
@@ -63,7 +62,7 @@ export default function WaitTips({ postId }: { postId: string }) {
         <p data-wait-tip className="phrases mt-1 pr-11">{t(TIP_KEYS[index])}</p>
         <div className="mt-2 flex flex-wrap gap-x-4">
           {index < TIP_KEYS.length - 1 ? (
-            <button type="button" className={`${link} text-text`} onClick={() => setIndex((value) => value + 1)}>
+            <button type="button" className={`${link} text-text`} onClick={() => onIndex(index + 1)}>
               {t('waitTipNext')}
             </button>
           ) : null}

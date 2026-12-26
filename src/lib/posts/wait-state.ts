@@ -28,6 +28,7 @@ export type WaitStateLines = {
     | 'leaveNotifyBlocked'
     | 'longerNotifyOn'
     | 'longerNotifyOff'
+    | 'longerNotifyOffer'
     | null;
   showTurnOn: boolean;
   showTips: boolean;
@@ -48,7 +49,7 @@ export function waitStateLines(input: WaitStateInput): WaitStateLines {
 
   let leaveLine: WaitStateLines['leaveLine'] = null;
   const waiting = !input.uploading && input.status !== 'failed' && input.status !== 'ready';
-  if (waiting && takingLonger) leaveLine = input.push === 'on' ? 'longerNotifyOn' : 'longerNotifyOff';
+  if (waiting && takingLonger) leaveLine = input.push === 'on' ? 'longerNotifyOn' : input.push === 'prompt' ? 'longerNotifyOffer' : 'longerNotifyOff';
   else if (waiting) {
     if (input.push === 'on') leaveLine = 'leaveNotifyOn';
     else if (input.push === 'prompt') leaveLine = 'leaveNotifyPrompt';

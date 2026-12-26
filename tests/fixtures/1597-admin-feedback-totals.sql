@@ -60,6 +60,12 @@ begin
   insert into public.post_photo_screens (media_id, post_id, source_sha256, verdict) values (photo, p2, null, 'pending') on conflict (media_id) do update set source_sha256 = null, verdict = 'pending';
   if (select e->>'photo_id' from jsonb_array_elements(public.admin_report_lists(owner)->'down') e where e->>'post_id' = p2::text) is not null then raise exception 'a photo still being checked is shown'; end if;
   if exists (select 1 from jsonb_array_elements(public.admin_report_lists(admin)->'down') e where e->>'post_id' = p2::text) then raise exception 'an admin sees a report of a held meal'; end if;
+  -- A meal we took down keeps its photo to itself, also when that photo passed the check.
+  update public.post_photo_screens set source_sha256 = repeat('a', 64), verdict = 'none' where media_id = photo;
+  if (select e->>'photo_id' from jsonb_array_elements(public.admin_report_lists(owner)->'down') e where e->>'post_id' = p2::text) is distinct from photo::text then raise exception 'a photo that passed is named'; end if;
+  insert into public.photo_screen_decisions (actor_id, post_id, media_id, generation, source_sha256, action, verdict, inspection_id)
+    values (owner, p2, photo, gen_random_uuid(), repeat('a', 64), 'remove', 'violence', gen_random_uuid());
+  if (select e->>'photo_id' from jsonb_array_elements(public.admin_report_lists(owner)->'down') e where e->>'post_id' = p2::text) is not null then raise exception 'a photo of a meal we took down is shown'; end if;
   begin perform public.admin_report_lists(user1); raise exception 'ordinary user reads the lists'; exception when sqlstate '42501' then null; end;
   if has_function_privilege('authenticated', 'public.admin_report_lists(uuid,integer,integer)', 'execute') then raise exception 'lists open to signed-in users'; end if;
   begin perform public.admin_feedback_totals(user1); raise exception 'ordinary user allowed'; exception when sqlstate '42501' then null; end;

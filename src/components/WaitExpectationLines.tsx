@@ -61,17 +61,18 @@ export default function WaitExpectationLines({ post, postId, again, page = false
   };
   const lines = waitStateLines(input);
   const tipsShown = useWaitTipsShown(postId, page && lines.showTips ? stats : null);
+  const [tip, setTip] = useState(0);
   // The first tip says the same as this line.
-  const leaveLine = tipsShown && lines.leaveLine === 'leaveNotifyBlocked' ? null : lines.leaveLine;
+  const leaveLine = tipsShown && tip === 0 && lines.leaveLine === 'leaveNotifyBlocked' ? null : lines.leaveLine;
 
   const reason = lines.databaseMessage && t(lines.databaseMessage);
   if (again) return <>
     {again === 'full' && lines.workingOut && <p className="text-detail text-muted">{t('workingOutNew')}</p>}
-    {reason && <p className="text-detail text-muted">{reason}</p>}
+    {reason && <p className="phrases text-detail text-muted">{reason}</p>}
   </>;
 
   if (!page) {
-    return <div className="flex flex-col gap-1 text-detail text-muted">
+    return <div className="phrases flex flex-col gap-1 text-detail text-muted">
       {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
       <p data-wait-reason className="min-h-[2lh]">{reason ?? (lines.takingLonger ? t('waitTakingLonger') + gap + t('longerNotifyOff') : lines.leaveLine && t('leaveNotifyBlocked'))}</p>
       {foreverBar && <ForeverBar />}
@@ -80,7 +81,7 @@ export default function WaitExpectationLines({ post, postId, again, page = false
 
   const time = lines.waitCopy;
   return (
-    <div className="flex flex-col gap-1 text-detail text-muted">
+    <div className="phrases flex flex-col gap-1 text-detail text-muted">
       {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
       {reason && <p>{reason}</p>}
       {lines.takingLonger && <p>{t('waitTakingLonger')}</p>}
@@ -92,7 +93,7 @@ export default function WaitExpectationLines({ post, postId, again, page = false
       {lines.showTurnOn && <button type="button" className="relative mb-1 mt-1 self-start text-[13px] font-semibold text-text underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-[13px]" onClick={() => window.dispatchEvent(new CustomEvent('meal-push-prompt-open'))}>
         {t('waitTurnOn')}
       </button>}
-      {tipsShown && <WaitTips postId={postId} />}
+      {tipsShown && <WaitTips postId={postId} index={tip} onIndex={setTip} />}
       {foreverBar && <ForeverBar />}
     </div>
   );
