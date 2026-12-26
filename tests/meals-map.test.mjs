@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import {photoLimit,isPhotoLimitFull} from '../src/lib/posts/photo-limit.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -98,6 +99,7 @@ function loadRoute(path, deps) {
   const exports = {};
   vm.runInNewContext(source(path), {exports, Response, URL, AbortController, console, require(name) {
     if (name in deps) return deps[name];
+    if (sharedNumbersModules[name]) return sharedNumbersModules[name];
     throw Error('Unexpected import ' + name);
   }});
   return exports;
@@ -408,6 +410,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
   const exports = {};
   vm.runInNewContext(source(path), {exports, fetch: fetchImpl, Response, AbortController, console, process:{env:{}}, CustomEvent: class {}, window: {dispatchEvent() {}}, require(name) {
     if (name in base) return base[name];
+    if (sharedNumbersModules[name]) return sharedNumbersModules[name];
     throw Error('Unexpected import ' + name + ' in ' + path);
   }});
   const render = () => { cursor = 0; return exports.default(props); };
@@ -451,6 +454,7 @@ test('Discover opens on the list; the Map button switches to the map and back to
     if (name === '@/lib/cancellation') return {abortSignals: {scope: () => ({signal: new AbortController().signal, dispose() {}}), timeout: () => undefined}};
     if (name === '@/lib/nutrition/totals') return nutrition;
     if (name === '@/lib/social/follow-name') return {followNameKey: () => 'follow'};
+    if (sharedNumbersModules[name]) return sharedNumbersModules[name];
     throw Error('Unexpected Discover import ' + name);
   }});
   const render = () => { cursor = 0; return exports.default({initialTab: 'meals', signedIn: true}); };

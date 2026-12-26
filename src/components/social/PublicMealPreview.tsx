@@ -1,4 +1,6 @@
 'use client';
+import {hasNumbers,numbersOf} from '@/lib/social/shared-numbers';
+import {SharedNumbersBox} from './SharedNumbers';
 import ExampleMark from './ExampleMark';
 import Link from 'next/link';
 import {useLocale,useTranslations} from 'next-intl';
@@ -12,7 +14,7 @@ export function PublicMealNumbers({card}:{card:SharedCard}){const t=useTranslati
 export default function PublicMealPreview({
  card,priority=false,detail=false,relativeTime,
 }:{card:SharedCard;priority?:boolean;detail?:boolean;relativeTime?:string}) {
- const content=<>
+ const social=useTranslations('social'),content=<>
   <div className="flex min-h-[52px] items-center gap-2 px-screen-x text-[14px]">
    <Avatar handle={card.handle} publicUrl={card.avatar_url} sizePx={32}/>
    <span className="font-semibold" data-i18n-stored="handle">{card.handle}</span>
@@ -28,6 +30,7 @@ export default function PublicMealPreview({
     <img src={card.photos[0].url} alt="" width={card.photos[0].width??1080} height={card.photos[0].height??1080}
      loading={priority?'eager':'lazy'} decoding="async" className="size-full object-cover"/>}
   </div>
-  <PublicMealNumbers card={card}/>
+  {hasNumbers(card)?<PublicMealNumbers card={card}/>:numbersOf(card)==='coming'&&<div className="px-screen-x py-3"><SharedNumbersBox numbers={numbersOf(card)}>{null}</SharedNumbersBox></div>}
+  {numbersOf(card)==='updating'&&<p className="px-screen-x pb-3 text-label text-muted">{social('numbersUpdating')}</p>}
  </>; return detail?content:<Link href={'/social/'+card.id} className="block">{content}</Link>;
 }

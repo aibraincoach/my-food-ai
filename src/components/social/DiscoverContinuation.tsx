@@ -1,11 +1,10 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {useTranslations} from 'next-intl';
-import PostCard from '@/components/PostCard';
+import SharedPostCard from './SharedPostCard';
 import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 import {Icon} from '@/components/ui/Icon';
-import {socialCardPost} from '@/lib/social/card';
 import {abortSignals} from '@/lib/cancellation';
 import {followNameKey} from '@/lib/social/follow-name';
 import type {DiscoverMeal,DiscoverPage} from '@/lib/social/discover';
@@ -31,7 +30,7 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
   const controller=new AbortController();request.current=controller;
   const budget=abortSignals.scope([controller.signal],9000);
   try{
-   const response=await fetch('/api/discover?tab=meals&unfollowed=1'+(cursor?'&before='+encodeURIComponent(cursor):''),{cache:'no-store',signal:budget.signal});
+   const response=await fetch('/api/discover?tab=meals&unfollowed=1&unfinished=1'+(cursor?'&before='+encodeURIComponent(cursor):''),{cache:'no-store',signal:budget.signal});
    if(!response.ok)throw Error();
    const result=await response.json() as DiscoverPage<DiscoverMeal>;
    if(!Array.isArray(result.items)||(result.next!==null&&typeof result.next!=='string')||(result.next!==null&&result.next===cursor))throw Error();
@@ -65,7 +64,7 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
     const request=followRequests.get(card.handle);
     const state=request==='accepted'?'accepted':request==='sending'||request==='pending'?'pending':card.follow_state;
     const settled=state==='accepted'||(state==='pending'&&request!=='sending');
-    return <PostCard key={card.id} post={socialCardPost(card)} showDate showReactions headerAction={
+    return <SharedPostCard key={card.id} card={card} showDate showReactions headerAction={
       <ActionButton variant="plain" busyLabel={t('loading')} pending={request==='sending'} disabled={settled} done={settled}
        aria-label={t(followNameKey(state),{handle:card.handle})}
        doneLabel={t(state==='accepted'?'following':'requested')}

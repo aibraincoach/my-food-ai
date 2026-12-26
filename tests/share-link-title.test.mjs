@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import {abortSignals} from '../src/lib/cancellation.ts';
 import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {mealShareTitle} from '../src/lib/sharing/share.ts';
@@ -22,6 +23,7 @@ function fixture(caption,names,{locale='en',showName=false,handle=null,avatarUrl
  if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',publicAppUrl:path=>'https://noexcusesfoodapp.tech'+path};
  if(name==='@/components/ResultsCard')return{ResultsCard:'nutrition-card'};
  if(name==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({})};
+ if(sharedNumbersModules[name])return sharedNumbersModules[name];
  throw Error(name);
  }});return exports;}
 async function expand(node){if(node==null||typeof node!=='object')return node;if(Array.isArray(node))return Promise.all(node.map(expand));if(typeof node.type==='function')return expand(await node.type(node.props));return{...node,props:{...node.props,children:await expand(node.props?.children)}};}

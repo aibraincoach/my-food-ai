@@ -1,6 +1,7 @@
 import {createClient} from '@/lib/supabase/server';
 import {abortSignals} from '@/lib/cancellation';
 import {distinctPeople, MAP_MIN_PEOPLE_PER_AREA, parseAreaRows, parseBounds, type AreaMeal, type AreaMapData} from '@/lib/map/map';
+import {forPage, numbersOf, takesUnfinished} from '@/lib/social/shared-numbers';
 import {readPublicMeals} from '@/lib/social/public-read';
 
 const headers = {'Cache-Control': 'private, no-store'};
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     for (let index = 0; index < ids.length; index += 20) {
       cards.push(...await readPublicMeals(db, ids.slice(index, index + 20)));
     }
-    const byId = new Map(cards.map(card => [card.id, card]));
+    const byId = new Map(forPage(cards, takesUnfinished(new URL(request.url).searchParams)).map(card => [card.id, card]));
     const areas: AreaMapData['areas'] = [];
     for (const row of rows) {
       const meals: AreaMeal[] = row.meal_ids.flatMap(id => {
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
         if (!card || card.visibility !== 'everyone') return [];
         return [{
           id: card.id, handle: card.handle, avatar_url: card.avatar_url,
-          eaten_at: card.eaten_at, caption: card.caption, photos: card.photos, items: card.items,
+          eaten_at: card.eaten_at, caption: card.caption, photos: card.photos, items: card.items, numbers: numbersOf(card),
         }];
       });
       if (!meals.length || distinctPeople(meals) < MAP_MIN_PEOPLE_PER_AREA) continue;
