@@ -2218,6 +2218,7 @@
     "change": "変更",
     "addPlace": "場所を追加",
     "onlyYouSee": "これはあなただけに表示されます。",
+    "onlyYouSeeThem": "あなただけに表示されます。",
     "removePlace": "場所を削除",
     "removeTitle": "場所を削除しますか？",
     "removeBody": "食事はそのままです。お店の情報だけが外れます。",

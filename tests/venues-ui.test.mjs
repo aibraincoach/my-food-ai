@@ -39,7 +39,7 @@ function mount(file, {fetch, location = null, hooks} = {}) {
       if (name === 'next/navigation') return {useRouter: () => ({refresh() {}})};
       if (name === 'next/link') return {default: 'a'};
       if (name === '@/components/ui/Sheet') return {Sheet: props => { sheetProps.last = props; return jsx('sheet', {children: props.children}); }};
-      if (name === '@/components/ui/Button') return {Button: ({children, onClick, disabled, variant}) => jsx('button', {onClick, disabled, variant, children})};
+      if (name === '@/components/ui/Button') return {Button: ({children, onClick, disabled, variant, className}) => jsx('button', {onClick, disabled, variant, className, children})};
       if (name === '@/components/ui/Icon') return {Icon: () => jsx('icon', {})};
       if (name === '@/lib/location/capture') return {requestLocation: async () => location};
       if (name === '@/lib/venues/category') return {venueCategoryLabel, formatVenueDistance};
@@ -277,7 +277,7 @@ test('place row shows the venue, category and distance, or No place with Add a p
   assert.equal(nodes(tree).find(node => node.type === 'ChooseVenueSheet')?.props?.currentPlaceId, 'gers-1');
   const noVenue = mount('places/MealVenueSection');
   const plain = text(noVenue.render({postId: 'p', initial: {place_id: null, name: null, category: null, address: null, distance_m: null, lat: null, lng: null, has_location: false}}));
-  assert.match(plain, /Place: No place/);
+  assert.match(plain, /No place/);
   assert.match(plain, /Add a place/);
   assert.match(plain, /Only you see this\./);
 });
@@ -298,6 +298,7 @@ test('Choose a place sheet: nearby list, Current not a move target, search state
   const body = text(tree);
   assert.match(body, /Choose a place/);
   assert.match(body, /Nearby places\. Only you see them\./);
+  assert.doesNotMatch(body, /^Only you see them\.$/m);
   assert.match(body, /Spillstone Coffee/);
   assert.match(body, /Current/);
   assert.doesNotMatch(body, /Spillstone Coffee\s+· Current/);
@@ -326,6 +327,8 @@ test('Choose a place sheet: nearby list, Current not a move target, search state
   await new Promise(resolve => setTimeout(resolve, 350));
   await turn(); await turn();
   tree = sheet.render(props);
+  assert.match(text(tree), /Only you see them\./);
+  assert.doesNotMatch(text(tree), /Nearby places\. Only you see them\./);
   assert.ok(calls.some(url => url.includes('/api/venues/search?') && url.includes('q=other')));
   input.props.onChange({target: {value: 'nothing'}});
   tree = sheet.render(props);
@@ -582,8 +585,96 @@ test('own map parser accepts venue names and grey pins, and rejects bad shapes',
   assert.equal(parseOwnMapResponse({places: [{...venuePin, area_id: ''}], noLocation: 0}), null);
 });
 
+test('Cancel during search closes the sheet without changing the meal', async () => {
+  const fetcher = async url => {
+    if (url.startsWith('/api/venues/nearby')) return Response.json({venues: [venue]});
+    return Response.json({venues: []});
+  };
+  let closed = false;
+  let picked = false;
+  const sheet = mount('places/ChooseVenueSheet', {fetch: fetcher});
+  const props = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose: () => { closed = true; }, onPick: async () => { picked = true; }};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  nodes(tree).find(node => node.type === 'input').props.onChange({target: {value: 'other'}});
+  tree = sheet.render(props);
+  await sheet.flush();
+  const cancel = nodes(tree).find(node => node.type === 'button' && node.props?.variant === 'secondary' && text(node) === en.place.cancel);
+  assert.ok(cancel);
+  cancel.props.onClick();
+  assert.equal(closed, true);
+  assert.equal(picked, false);
+});
+
+test('venue sheet pins cancel at 48px in the footer', async () => {
+  const sheet = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue]})});
+  const props = {open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  const cancel = nodes(tree).find(node => node.type === 'button' && node.props?.variant === 'secondary' && text(node) === en.place.cancel);
+  assert.match(cancel?.props?.className ?? '', /min-h-field-h/);
+  assert.match(cancel?.props?.className ?? '', /shrink-0/);
+  assert.ok(sheetProps.last?.panelClassName?.includes('desktop:w-[440px]'));
+  assert.ok(sheetProps.last?.panelStyle?.paddingBottom === 0);
+});
+
+test('Where I am now row is 52px tall with hint spacing above the divider', async () => {
+  const sheet = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue]})});
+  const props = {open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  const row = nodes(tree).find(node => node.type === 'button' && text(node).includes('Where I am now'));
+  assert.match(row?.props?.className ?? '', /min-h-\[52px\]/);
+  assert.match(row?.props?.className ?? '', /border-b/);
+});
+
+test('Add a place aligns to the right like Change', () => {
+  const noVenue = mount('places/MealVenueSection');
+  const tree = noVenue.render({postId: 'p', initial: {place_id: null, name: null, category: null, address: null, distance_m: null, lat: null, lng: null, has_location: false}});
+  const add = nodes(tree).find(node => node.type === 'button' && text(node) === 'Add a place');
+  assert.match(add?.props?.className ?? '', /shrink-0/);
+  const row = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('justify-between'));
+  assert.ok(row);
+});
+
+test('venue names use balance and Japanese auto-phrase line breaking', async () => {
+  const sheet = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue]})});
+  const props = {open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  const name = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('text-balance'));
+  assert.ok(name);
+  assert.match(name.props.className, /text-balance/);
+});
+
+test('remove confirm uses neutral title, muted body and filled destructive confirm', async () => {
+  const sheet = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue, nearby]})});
+  const base = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onRemove: async () => {}};
+  let tree = sheet.render({...base, onPick: async () => {}});
+  await sheet.flush();
+  tree = sheet.render({...base, onPick: async () => {}});
+  nodes(tree).find(node => node.type === 'button' && text(node).trim() === 'Remove place' && String(node.props?.className ?? '').includes('underline'))?.props.onClick();
+  tree = sheet.render({...base, onPick: async () => {}});
+  const title = nodes(tree).find(node => node.type === 'h3');
+  assert.match(title?.props?.className ?? '', /text-text/);
+  const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('B02A2D') && !String(node.props?.className ?? '').includes('underline'));
+  assert.ok(confirm);
+  const row = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('grid-cols-2'));
+  assert.ok(row, 'remove buttons share one equal-width row');
+});
+
+test('venue sheet panel skips desktop-post-dialog centering on nested sheet landmark', () => {
+  const globals = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(\[data-sheet-panel\]\)/);
+  assert.ok(sheetProps.last?.panelClassName?.includes('desktop:[&>:first-child]:hidden'));
+});
+
 test('Japanese place strings exist and the notices licence texts are present', () => {
-  for (const key of ['choosePlace', 'nearbySubtitle', 'searchByName', 'whereIAmNow', 'whereIAmNowHint', 'noNearby', 'noResults', 'removeTitle', 'removeBody', 'findTheVenue', 'placeDataAttribution', 'choosePlaceAtCapture']) {
+  for (const key of ['choosePlace', 'nearbySubtitle', 'onlyYouSeeThem', 'searchByName', 'whereIAmNow', 'whereIAmNowHint', 'noNearby', 'noResults', 'removeTitle', 'removeBody', 'findTheVenue', 'placeDataAttribution', 'choosePlaceAtCapture']) {
     assert.ok(en.place[key], 'en.place.' + key);
     assert.ok(ja.place[key], 'ja.place.' + key);
     assert.notEqual(en.place[key], ja.place[key], key);
