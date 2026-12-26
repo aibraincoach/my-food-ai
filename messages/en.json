@@ -2133,7 +2133,8 @@
     "zoomOut": "Zoom out",
     "close": "Close",
     "openMeal": "Open meal",
-    "attributionProtomaps": "Protomaps"
+    "attributionProtomaps": "Protomaps",
+    "mergedPlaces": "Choose a place"
   },
   "follow": {
     "label": "Follow request",
@@ -2230,6 +2231,7 @@
     "searching": "Searching…",
     "clearSearch": "Clear",
     "whereIAmNow": "Where I am now",
+    "whereIAmNowHint": "Uses your location once.",
     "findingLocation": "Finding your location…",
     "loadingNearby": "Loading nearby places…",
     "noNearby": "No places found nearby. Search by name.",

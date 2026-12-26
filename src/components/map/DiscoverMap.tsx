@@ -115,6 +115,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
     {!failed && <div className={desktop ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-4' : ''}>
       <MealMap center={center} zoom={zoom} minZoom={MAP_DEFAULT_ZOOM} maxZoom={MAP_AREA_MAX_ZOOM}
         markers={markers} selectedId={selectedId} onMarker={setSelectedId}
+        onMarkerList={ids => setSelectedId(ids[0] ?? null)}
         onBoundsChange={changeBounds} onTilesFailed={() => setTilesFailed(true)}/>
       {desktop && areaPanel && <aside className="rounded-card border border-line bg-white p-4" aria-label={t('areaOf500')}>{areaPanel}</aside>}
     </div>}
