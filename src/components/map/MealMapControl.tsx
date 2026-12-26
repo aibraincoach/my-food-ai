@@ -9,8 +9,8 @@ const subscribeReady = () => () => {};
 
 /** Owner-only "Show on the map" switch on a meal page. Off by default; it can
  * only be on for an Everyone meal with a saved location. */
-export default function MealMapControl({postId, showOnMap, hasLocation, visibility, status}: {
-  postId: string; showOnMap: boolean; hasLocation: boolean; visibility: MealVisibility; status: string;
+export default function MealMapControl({postId, showOnMap, hasLocation, visibility}: {
+  postId: string; showOnMap: boolean; hasLocation: boolean; visibility: MealVisibility;
 }) {
   const t = useTranslations('map');
   const ready = useSyncExternalStore(subscribeReady, () => true, () => false);
@@ -23,7 +23,7 @@ export default function MealMapControl({postId, showOnMap, hasLocation, visibili
     setServer({showOnMap, visibility});
     setOn(showOnMap);
   }
-  const reason = status !== 'ready' ? 'wait' : visibility !== 'everyone' ? 'everyone' : !hasLocation ? 'location' : null;
+  const reason = visibility !== 'everyone' ? 'everyone' : !hasLocation ? 'location' : null;
   const toggle = async () => {
     if (busy || reason) return;
     const next = !on;
@@ -43,7 +43,7 @@ export default function MealMapControl({postId, showOnMap, hasLocation, visibili
       setFailed(true);
     } finally { setBusy(false); }
   };
-  const reasonText = reason === 'everyone' ? t('showOnMapNeedsEveryone') : reason === 'location' ? t('showOnMapNeedsLocation') : reason === 'wait' ? t('loading') : null;
+  const reasonText = reason === 'everyone' ? t('showOnMapNeedsEveryone') : reason === 'location' ? t('showOnMapNeedsLocation') : null;
   return <div className="mx-screen-x border-b border-hairline py-3" data-meal-map-control>
     <div className="flex min-h-tap items-center justify-between gap-3">
       <div className="min-w-0 flex-1">

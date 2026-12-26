@@ -24,7 +24,7 @@ function ReportsNavBadge({state}:{state:ReportsNavState}) {
   }
   if (state.count <= 0) return null;
   return (
-    <span className="flex size-6 items-center justify-center rounded-circle bg-accent text-[12px] font-semibold text-white">
+    <span className="flex size-6 items-center justify-center rounded-circle bg-text text-[12px] font-semibold text-white">
       {state.count}
     </span>
   );
@@ -62,7 +62,7 @@ export function ConsoleFrame({
     >
       <aside className="border-b border-hairline p-4 desktop:border-r desktop:border-b-0">
         <p className="mb-6 text-sheet-title">
-          {APP_NAME} <span className="font-normal">{copy.admin}</span>
+          {APP_NAME.split(/ (?=Food App$)/).map(line => <span key={line} className="block">{line}</span>)}<span className="block font-normal text-muted">{copy.admin}</span>
         </p>
         <nav className="flex flex-wrap gap-2 desktop:flex-col">
           {navItems.map(({key, label, href}) => (

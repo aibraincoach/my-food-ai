@@ -206,6 +206,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}, overrides 
     '@/components/ModeStrip': {default: noop, BarcodeGlyph: noop, useModeSwipe: () => ({})},
     '@/components/FoodSearchPanel': {default: noop},
     '@/components/places/ChooseVenueSheet': {default: noop},
+    '@/lib/venues/display': {displayVenueName: name => name ?? ''},
     '@/components/ui/Button': {Button: 'button'},
     '@/components/ui/Field': {Field: 'input'},
     '@/components/ui/Icon': {Icon: 'span'},

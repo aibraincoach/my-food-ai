@@ -28,7 +28,7 @@ assert(drain.includes("60_000") || drain.includes("WORK_MS"), "drain stops after
 assert(drain.includes("releaseLease"), "drain releases the lease");
 const tick = read("src/lib/queue/tick.ts");
 assert(tick.includes("tryAcquireLease"), "tick acquires the lease only when work waits");
-assert(tick.includes("trafficForDepth"), "tick reports traffic");
+assert(tick.includes("countDueQueued"), "tick reads due queued depth");
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secret = process.env.SUPABASE_SECRET_KEY;

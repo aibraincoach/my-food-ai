@@ -27,7 +27,9 @@ export function reportMail(outboxId:string,postId:string,reports:unknown,origin:
   const snapshot=r.snapshot&&typeof r.snapshot==='object'?r.snapshot as Record<string,unknown>:{};
   const total=snapshot.total&&typeof snapshot.total==='object'?snapshot.total as Record<string,unknown>:{};
   text.push(`Meal total: kcal ${number(total.calories)}, protein ${number(total.protein_g)}g, carbs ${number(total.carbs_g)}g, fat ${number(total.fat_g)}g (unknown food values excluded; see admin snapshot)`);
-  text.push(`${safe(r.kind,12)}: ${safe(r.reason,20)}`,safe(r.note,280));
+  const reasons=Array.isArray(r.reasons)&&r.reasons.length?r.reasons:typeof r.reason==='string'&&r.reason?[r.reason]:[];
+  const reasonLine=reasons.map((value)=>safe(value,20)).filter(Boolean).join(', ')||'unknown';
+  text.push(`${safe(r.kind,12)}: ${reasonLine}`,safe(r.note,280));
   const items=Array.isArray(snapshot.items)?snapshot.items:[];
   const target=items.find(item=>item&&typeof item==='object'&&(item as Record<string,unknown>).id===r.target_item_id);
   text.push(r.target_item_id?`Target food: ${safe(target&&typeof target==='object'?(target as Record<string,unknown>).name:undefined,80)}`:'Target: meal total');

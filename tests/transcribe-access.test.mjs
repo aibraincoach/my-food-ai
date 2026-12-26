@@ -15,7 +15,7 @@ test('transcribe needs sign-in, checks ownership when a post is named, and accep
   checked(await admin.from('posts').insert({id:post,user_id:user.id,caption:'Transcribe access fixture',eaten_at:new Date().toISOString(),status:'ready',analysis_initialized_at:new Date().toISOString()}));
   assert.equal((await send({},null)).status,401,'no sign-in is refused');
   assert.equal((await send({postId:'bad'},cookie)).status,400,'a malformed post id is refused');
-  const foreign=await send({postId:post},other);assert.equal(foreign.status,404,'another account cannot name this post');assert.equal(captureEnglish(foreign.body.message_code),'Post not found.');
+  const foreign=await send({postId:post},other);assert.equal(foreign.status,404,'another account cannot name this post');assert.equal(captureEnglish(foreign.body.message_code),'Meal not found.');
   const own=await send({postId:post},cookie);assert.equal(own.status,400);assert.equal(captureEnglish(own.body.message_code),'Send a WAV recording up to two minutes.','the owner passes the post check');
   const none=await send({},cookie);assert.equal(none.status,400);assert.equal(captureEnglish(none.body.message_code),'Send a WAV recording up to two minutes.','no post passes the post check');
  }finally{checked(await admin.from('posts').delete().eq('id',post));}

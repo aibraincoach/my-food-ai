@@ -38,6 +38,7 @@ test('a thread uses the supplied fingerprint and makes no revision RPC on load',
   if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
   if(name==='@/components/PostHandle')return{usePostHandle:()=> 'owner'};
   if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
+  if(name==='@/components/OwnerMealNotices')return{noticeSecondary:''};
   if(name==='@/lib/worker/failure-message')return{failureMessageKey};
   if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};
   if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};

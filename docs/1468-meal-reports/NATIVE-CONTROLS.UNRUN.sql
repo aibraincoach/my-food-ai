@@ -25,7 +25,7 @@ begin
  begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','numbers',gen_random_uuid(),'low','');raise exception 'Foreign item accepted';exception when sqlstate '22023' then null;end;
  begin perform public.record_meal_report(p,request,model,revision->>'fingerprint','numbers',item,'low','');raise exception 'Request identity changed';exception when sqlstate '22023' then null;end;
  perform set_config('request.jwt.claim.sub',stranger::text,true);
- begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'none','');raise exception 'Other owner accepted';exception when sqlstate '42501' then null;end;
+ begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'too_slow','');raise exception 'Other owner accepted';exception when sqlstate '42501' then null;end;
  execute 'set local role authenticated';
  if exists(select 1 from public.meal_reports where post_id=p) then raise exception 'Stranger read report';end if;
  begin perform 1 from public.meal_report_outbox where id=o;raise exception 'Stranger read outbox';exception when sqlstate '42501' then null;end;
@@ -35,7 +35,7 @@ begin
  if has_table_privilege('authenticated','public.meal_reports','update') or has_table_privilege('authenticated','public.meal_reports','insert') then raise exception 'Direct snapshot mutation granted';end if;
  execute 'reset role';
  -- Down and flag coalesce into the SAME logical notification, snapshots append.
- perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'none','');
+ perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'too_slow','');
  if (select count(*) from public.meal_reports where outbox_id=o)<>2 or (select count(*) from public.meal_report_outbox where post_id=p)<>1 then raise exception 'Coalescing lost reports';end if;
  select id into j from public.jobs where kind='report_mail' and payload->>'outboxId'=o::text limit 1;
  update public.jobs set status='running' where id=j;
@@ -84,7 +84,7 @@ begin
  or not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='30' and g->>'dimension'='person' and g->>'key'=u::text and g->>'count'='3')
  or not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='7' and g->>'dimension'='food' and g->>'identity_state'='unresolved' and g->>'source_kind'='unrecorded' and g->>'key' is null and g->>'count'='3') then raise exception 'Admin grouping/count mismatch';end if;
  execute 'set local role authenticated';
- begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'none','');raise exception 'Admin spoofed reporter';exception when sqlstate '42501' then null;end;
+ begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'too_slow','');raise exception 'Admin spoofed reporter';exception when sqlstate '42501' then null;end;
  execute 'reset role';
  if exists(select 1 from public.jobs where kind='report_mail' and payload->>'outboxId' in (o::text,second::text) and post_id is not null) then raise exception 'Mail job can mutate meal analysis';end if;
  select count(*) into before_count from public.meal_reports where post_id=p;

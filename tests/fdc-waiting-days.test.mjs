@@ -9,7 +9,7 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
 import {dayTotalFromMeals, getDayTotals, getMonthSummary, getDays} from '../src/lib/posts/days.ts';
 import {dayWaitCause, fdcWaitCause, FDC_OUTAGE_WAITING, FDC_RATE_LIMITED} from '../src/lib/posts/fdc-wait.ts';
-import {postWaitingView} from '../src/lib/posts/post-waiting.ts';
+import {waitStateLines} from '../src/lib/posts/wait-state.ts';
 import {daySummaryView} from '../src/lib/posts/day-summary.ts';
 import {sumNutrition} from '../src/lib/nutrition/totals.ts';
 import * as days from '../src/lib/posts/days.ts';
@@ -87,19 +87,20 @@ test('getDayTotals and getMonthSummary read every logged status and carry pendin
   assert.deepEqual(day.waiting.map(meal => [meal.name, meal.cause]), [['Soup', 'down'], ['Toast', 'busy']]);
 });
 
-test('PostWaitingStatus lines: down, busy, ordinary wait', () => {
-  assert.deepEqual(postWaitingView(FDC_OUTAGE_WAITING), {message: 'databaseOutage', workingOut: false, traffic: false});
-  assert.deepEqual(postWaitingView(FDC_RATE_LIMITED), {message: 'databaseBusy', workingOut: true, traffic: false});
-  assert.deepEqual(postWaitingView(null), {message: null, workingOut: true, traffic: true});
-  assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true, traffic: true});
-  const source = readFileSync(new URL('../src/components/PostWaitingStatus.tsx', import.meta.url), 'utf8');
-  assert.match(source, /t\(view\.message\)/);
+test('waiting card lines: down, busy, ordinary wait', () => {
+  const base = { status: 'processing', mealKind: 'photo', push: 'on' };
+  assert.equal(waitStateLines({ ...base, failReason: FDC_OUTAGE_WAITING }).databaseMessage, 'databaseOutage');
+  assert.equal(waitStateLines({ ...base, failReason: FDC_RATE_LIMITED }).databaseMessage, 'databaseBusy');
+  assert.equal(waitStateLines({ ...base, failReason: null }).databaseMessage, null);
+  assert.equal(waitStateLines({ ...base, failReason: 'fdc: unavailable' }).databaseMessage, null);
+  const source = readFileSync(new URL('../src/components/WaitExpectationLines.tsx', import.meta.url), 'utf8');
+  assert.match(source, /lines\.databaseMessage/);
   assert.match(source, /t\('workingOutNutrition'\)/);
-  assert.match(source, /t\('processingTraffic'/);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /<PostWaitingStatus failReason=.*traffic=\{traffic\}\/>/);
+  assert.match(card, /<WaitExpectationLines[^>]*post=/);
+  assert.doesNotMatch(card, /queue-traffic/);
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
-  assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");
+  assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it’s back.");
   assert.equal(messages.post.databaseBusy, 'The USDA food database is busy. Retrying automatically.');
   assert.equal(messages.post.workingOutNutrition, 'Working out the nutrition…');
 });
@@ -203,7 +204,7 @@ test('the day summary and notice copy follow the waiting state', () => {
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   assert.equal(messages.days.consumedSoFarSummary, 'Consumed so far: {kcal} kcal · {count, plural, one {1 meal} other {{count} meals}}, {waiting} waiting');
   assert.equal(messages.days.waitingDatabaseSummary, 'Waiting for the food database · {count, plural, one {1 meal} other {{count} meals}}');
-  assert.equal(messages.days.dayOutageDown, "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it's back.");
+  assert.equal(messages.days.dayOutageDown, "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it’s back.");
   assert.equal(messages.days.dayOutageBusy, 'The food database is busy. {count, plural, =1 {This meal} other {These meals}} will finish soon.');
   assert.equal(messages.days.waitingRowLabel, 'Waiting');
 });
@@ -217,7 +218,7 @@ test('DaysView shows a waiting day summary, notice and waiting rows, and no empt
   const tree = renderComponent('DaysView', {desktop: false, days: {}}, {initialMonths: {'2026-12': summary}, earliest: '2026-12-01', today: '2026-12-21', zone: 'UTC', initialDay: day});
   const body = text(tree);
   assert.match(body, /Waiting for the food database · 2 meals/);
-  assert.match(body, /The USDA food database is down\. 2 meals will finish when it's back\./);
+  assert.match(body, /The USDA food database is down\. 2 meals will finish when it’s back\./);
   assert.match(body, /Soup/);
   assert.match(body, /Meal/);
   assert.match(body, /Waiting/);

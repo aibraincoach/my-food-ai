@@ -101,7 +101,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const editing = phase === 'form' || phase === 'sending' || phase === 'failed' || phase === 'stale';
   return <>
     <button type="button" onClick={() => void openSheet()} className="min-h-tap text-detail underline">{t('reportWrongNumber')}</button>
-    <Sheet open={open} modal onClose={close} label={t('reportWrongNumber')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
+    <Sheet open={open} modal onClose={close} label={t('reportWrongNumber')} panelStyle={{paddingTop: 12}}>
       <h2 className="text-sheet-head text-text">{t('reportWrongNumber')}</h2>
       {phase === 'loading' && <p role="status" className="text-detail text-muted">{t('loadingMeal')}</p>}
       {phase === 'gone' && <><p role="status" className="text-detail">{t('reportGone')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}

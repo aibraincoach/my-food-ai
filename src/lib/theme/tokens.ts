@@ -9,7 +9,7 @@ export const tokens = {
     surface: '#FAFAF9', text: '#1A1917', muted: '#6E6A63', faint: '#B4AFA7', off: '#C9C5BD',
     hairline: '#EDEAE4', line: '#E3E0DA', ring: '#D6D2CB', field: '#F1EEE8', card: '#F3F1EC',
     'shimmer-a': '#EFECE6', 'shimmer-b': '#F7F5F1', white: '#FFFFFF',
-    'accent-deep': 'oklch(0.52 0.17 25)',
+    'accent-deep': '#B02A2D',
     accent: 'oklch(0.62 0.15 25)', 'accent-halo': 'oklch(0.62 0.15 25 / 0.18)',
     camera: '#111111', 'camera-muted': '#9A958D', 'camera-field': 'rgba(255,255,255,0.10)',
     'camera-button': 'rgba(255,255,255,0.12)', scrim: 'rgba(26,25,23,0.40)',

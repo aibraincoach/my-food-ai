@@ -5,7 +5,6 @@ import {useTranslations} from 'next-intl';
 import Link from '@/components/DeferredPrefetchLink';
 import {useEffect,useRef,useState} from 'react';
 import {actionRowDots,type ActionRowBounds} from '@/lib/ui/post-action-dots';
-import ThumbsFeedback from '@/components/ThumbsFeedback';
 import {beginBookmark,finishBookmark} from '@/lib/posts/save-optimistic';
 import type {FeedPost} from '@/lib/posts/feed';
 import { Icon } from '@/components/ui/Icon';
@@ -17,7 +16,7 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
  const drink=secondary?secondary.data?.isDrink??true:givenDrink;
   const t=useTranslations('postMenu'),tp=useTranslations('post');
   const ready=(post?.status??status)==='ready';
-  const shareCode=!detail&&ready&&post?.visibility==='everyone'?post.share_code:undefined;
+  const shareCode=!detail&&post?.visibility==='everyone'?post.share_code:undefined;
   const ref=useRef<HTMLDivElement>(null),[bounds,setBounds]=useState<ActionRowBounds|null>(null);
   useEffect(()=>{if(slides<2)return;const element=ref.current;if(!element)return;
    const left=[...element.querySelectorAll<HTMLElement>('[data-post-action-left]')],right=[...element.querySelectorAll<HTMLElement>('[data-post-action-right]')];
@@ -51,12 +50,11 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
   };
   const dots=actionRowDots(bounds,slides);
   return <><div ref={ref} className={`relative flex items-center gap-[18px] px-inset pt-[10px] ${detail?"pb-[6px]":"pb-1"}`}>
-    {!drink && <div className="w-[66px] shrink-0" data-feedback-slot data-post-action-left>{ready?<ThumbsFeedback postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} compact />:<span aria-hidden="true" className="block h-6"/>}</div>}
     <Link prefetch={ready?undefined:false} data-post-action-left href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>
     <button type="button" data-post-action-left aria-label={tp('eatAgain')} className="-m-[10px] flex size-11 items-center justify-center" onClick={()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId,post}}))}><Icon name="log-again" /></button>
     {!detail&&<Link data-post-action-left prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}
     {dots&&<div className="pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-[5px] overflow-hidden" style={{left:dots.center,width:dots.width}} aria-hidden="true">{Array.from({length:slides},(_,i)=><span key={i} className={`size-[6px] shrink-0 rounded-circle ${i===index?'bg-text':'bg-ring'}`} />)}</div>}
-    <button type="button" data-post-action-right aria-label={visibleSaved?t('unsaveMeal'):tp('saveMeal')} aria-pressed={visibleSaved} className={`-my-[10px] ml-auto flex size-11 items-center justify-center text-text`} onClick={save}><Icon name="bookmark" active={visibleSaved} /></button>
-    {shareCode&&<div data-post-action-right className="shrink-0"><MealShare postId={postId} code={shareCode} caption={post?.caption??''}/></div>}
+    {shareCode&&<div data-post-action-right className="-mr-[18px] ml-auto shrink-0"><MealShare postId={postId} code={shareCode} caption={post?.caption??''} icon/></div>}
+    <button type="button" data-post-action-right aria-label={visibleSaved?t('unsaveMeal'):tp('saveMeal')} aria-pressed={visibleSaved} className={`-my-[10px] ${shareCode?'':'ml-auto '}flex size-11 items-center justify-center text-text`} onClick={save}><Icon name="bookmark" active={visibleSaved} /></button>
   </div>{notice&&!ready?<p role="alert" className="px-inset pb-1 text-detail text-muted">{t(notice.key)}</p>:null}</>;
 }

@@ -11,8 +11,8 @@ test('a new readable photo failure names its Try again and Delete controls',()=>
  assert.doesNotMatch(showFailure(PHOTO_NOT_POSTED),/phone|kept|saved/i);
  assert.equal(pendingUploadLine({state:'uploading'}),'Uploading photo…');
 });
-test('a new lost photo names Delete this post and never the chip’s Remove or an ignored retry',()=>{
- for(const kind of [undefined,'drink'])assert.equal(pendingUploadLine({kind,state:'failed',photoLost:true}),'Photo lost. Delete this post.');
+test('a new lost photo names Delete this meal and never the chip’s Remove or an ignored retry',()=>{
+ for(const kind of [undefined,'drink'])assert.equal(pendingUploadLine({kind,state:'failed',photoLost:true}),'Photo lost. Delete this meal.');
  const card=readFileSync(new URL('../src/components/PostCard.tsx',import.meta.url),'utf8');
  assert.match(card,/upload\.state==='failed'&&!upload\.photoLost&&!upload\.previewUrl&&/);
 });
