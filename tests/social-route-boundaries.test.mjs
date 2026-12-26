@@ -20,7 +20,7 @@ const visibility=require('../src/lib/social/visibility.ts'),cursor=require('../s
 const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-8000-000000000002',post='14660000-0000-4000-8000-000000000003',media='14660000-0000-4000-8000-000000000004',secret='a'.repeat(32);
 function load(path,{user=actor,guest=false,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null,example:false}]}={}){
  let mealVisibility='followers';
- const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
+ const calls={rpc:[],writes:[],queries:[],downloads:[],told:[],auth:0};
  const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user,is_anonymous:guest}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='set_meal_visibility'?{id:args.p_post_id,visibility:args.p_visibility}:['read_social_cards','read_profile_cards'].includes(name)?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
   if(table==='profiles'&&query.filters.some(([key])=>key==='avatar_secret')){const mediaFilter=query.filters.find(([key])=>key==='avatar_media_id');return{data:query.filters.some(([key,value])=>key==='avatar_secret'&&value===profileSecret)&&(!mediaFilter||mediaFilter[1]===media)?{id:owner}:null,error:null};}
   const ownerFilter=query.filters.find(([key])=>key===(table==='profiles'?'id':'user_id'));
@@ -34,7 +34,8 @@ function load(path,{user=actor,guest=false,owner=actor,cardRows=[],profileSecret
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
   if(name==='@/lib/media/store/read-server')return readStore;
   if(name==='@/lib/media/store/types')return mediaTypes;
-  if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
+  if(name==='@/lib/social/follow-notice')return{sendFollowNotices:async(_admin,follower)=>{calls.told.push(follower);}};
+  if(name==='next/server')return{NextResponse:Response,after:run=>{void run();}};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
   if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
    if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
@@ -63,6 +64,18 @@ test('valid own visibility persists and invalid levels never call the RPC',async
 test('follow actions cannot supply an acting user id and reject unknown actions',async()=>{
  const h=load('src/app/api/social/follow/route.ts');assert.equal((await h.api.POST(request('/x','POST',{handle:'Mother',action:'approve',actor_id:other}))).status,200);assert.equal(h.calls.rpc[0].name,'act_social_follow');assert.deepEqual(Object.keys(h.calls.rpc[0].args).sort(),['p_action','p_handle']);
  assert.equal((await h.api.POST(request('/x','POST',{handle:'Mother',action:'accepted'}))).status,400);assert.equal(h.calls.rpc.length,1);
+});
+test('#2018: the approval sends what the button said, an older page keeps the plain approval, and nothing else gets through',async()=>{
+ const h=load('src/app/api/social/follow/route.ts'),post=body=>h.api.POST(request('/x','POST',{handle:'Mother',...body}));
+ for(const back of ['at_once','request',null]){assert.equal((await post({action:'approve',follow_back:back,actor_id:other})).status,200);const call=h.calls.rpc.at(-1);assert.equal(call.name,'approve_follow');assert.deepEqual({...call.args},{p_handle:'Mother',p_follow_back:back});}
+ assert.equal((await post({action:'follow_back'})).status,200);assert.equal(h.calls.rpc.at(-1).name,'follow_back');assert.deepEqual({...h.calls.rpc.at(-1).args},{p_handle:'Mother'});
+ const count=h.calls.rpc.length;for(const back of ['accepted',true,'',undefined,{}])if(back!==undefined)assert.equal((await post({action:'approve',follow_back:back})).status,400);assert.equal(h.calls.rpc.length,count);
+});
+test('#2018: a waiting request tells the person asked, by the verified asker; nothing else does',async()=>{
+ const h=load('src/app/api/social/follow/route.ts'),post=body=>h.api.POST(request('/x','POST',{handle:'Mother',actor_id:other,...body}));
+ for(const action of ['approve','decline','cancel','unfollow','remove','follow_back'])await post({action});await post({action:'approve',follow_back:'at_once'});assert.deepEqual(h.calls.told,[]);
+ await post({action:'request'});assert.deepEqual(h.calls.told,[actor]);
+ const failed=load('src/app/api/social/follow/route.ts',{rpcError:{code:'P0002'}});assert.equal((await failed.api.POST(request('/x','POST',{handle:'Mother',action:'request'}))).status,404);assert.deepEqual(failed.calls.told,[]);
 });
 test('settings bind direct updates to the verified profile and bulk changes to auth.uid RPC',async()=>{
  const h=load('src/app/api/social/settings/route.ts');assert.equal((await h.api.PATCH(request('/x','PATCH',{setting:'default_visibility',value:'only_me',apply_earlier:false,user_id:other}))).status,200);assert.ok(h.calls.writes[0].filters.some(([key,value])=>key==='id'&&value===actor));
@@ -209,6 +222,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
    if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
+   if(name==='@/lib/auth/fetch-as')return{fetchAs:(_person,...request)=>send(...request)};if(name==='@/lib/auth/use-drawn-for')return{useDrawnFor:()=>({current:'viewer'})};
    if(name==='@/lib/social/follow-name')return require('../src/lib/social/follow-name.ts');
    if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
@@ -219,8 +233,9 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='./ExampleMark')return{default:'ExampleMark'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
+  const send=async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});};
   const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,queueMicrotask,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
+  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,queueMicrotask,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:send});
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};

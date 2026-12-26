@@ -3,6 +3,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
+import type {FollowNews} from './follow-news';
 import type {SharedNumbers} from './shared-numbers';
 import {withMealEngagement,type MealEngagement} from './engagement';
 import {groupSocialCards} from './groups';
@@ -108,7 +109,12 @@ function socialCards(data:unknown):SharedCard[]{
  return (data as SharedCard[]).map(card=>({...card,items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
 }
 
-export type SocialPerson={display_name:string|null;handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null;example:boolean};
+/** Everything Home and Notifications show about follows; null when it can't be read. */
+export async function readFollowNews(db:SupabaseClient):Promise<FollowNews[]|null>{
+ const {data,error}=await db.rpc('follow_news');
+ return error||!Array.isArray(data)?null:data as FollowNews[];
+}
+export type SocialPerson={display_name:string|null;handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null;example:boolean;follows_you?:boolean;follow_back?:'at_once'|'request'|null};
 export async function readSocialPerson(db:SupabaseClient,handle:string,signedIn=true):Promise<SocialPerson|null>{
  const {data,error}=await db.rpc(signedIn?'social_person':'read_public_profile_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');if(data[0]&&(!storedDisplayName(data[0].display_name)||typeof data[0].example!=='boolean'))throw Error('Invalid person response');return data[0]??null;
 }

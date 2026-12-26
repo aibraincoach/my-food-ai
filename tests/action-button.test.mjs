@@ -83,7 +83,7 @@ test('action button delays progress, keeps its label, and restores rest or shows
 
 test('Follow is the drawn dark 44 px button; only Requested is outlined', () => {
   const source = readFileSync(new URL('../src/components/social/PersonProfile.tsx', import.meta.url), 'utf8');
-  const follow = source.match(/<ActionButton(?:(?!<\/ActionButton>).)*?\{t\('actions\.request'\)\}<\/ActionButton>/s)?.[0];
+  const follow = source.match(/<ActionButton(?:(?!<\/ActionButton>).)*?t\('actions\.request'\)\}<\/ActionButton>/s)?.[0];
   assert.ok(follow, 'Follow ActionButton missing');
   assert.doesNotMatch(follow, /variant=/);
   // Round 45: Follow and Share profile share the profile action style (44 px, 14 px semibold).

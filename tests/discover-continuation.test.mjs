@@ -28,6 +28,7 @@ function mount(props,fetchImpl=async()=>{throw Error('no fetch expected');}){
   if(name==='react')return react;
   if(name==='@/lib/cancellation')return cancellation;
   if(name==='@/lib/social/follow-onboarding')return followOnboarding;
+  if(name==='@/lib/auth/fetch-as')return{fetchAs:(_person,...request)=>fetchImpl(...request)};if(name==='@/lib/auth/use-drawn-for')return{useDrawnFor:()=>({current:'viewer'})};
   throw Error('Unexpected hook import '+name);
  }});
  const exports={};

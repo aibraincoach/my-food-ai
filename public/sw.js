@@ -366,6 +366,20 @@ self.addEventListener("push", (event) => {
     })());
     return;
   }
+  // #2018: a follow request. Phones without buttons ignore the actions. Most show only two: then following back is offered, and a plain approval is a tap away
+  // in the app.
+  if (payload?.kind === "follow-request" && typeof payload.handle === "string" && typeof payload.title === "string" && typeof payload.for === "string") {
+    const plain = { action: "approve", title: payload.approve }, decline = { action: "decline", title: payload.decline };
+    const back = payload.approveBack ? { action: "approve-back", title: payload.approveBack } : null;
+    const three = (self.Notification?.maxActions ?? 2) >= 3;
+    event.waitUntil(self.registration.showNotification(payload.title, {
+      body: typeof payload.body === "string" ? payload.body : undefined,
+      icon: "/icons/icon-192.png", tag: `follow:${payload.handle}`,
+      actions: back ? (three ? [back, plain, decline] : [back, decline]) : [plain, decline],
+      data: { kind: "follow-request", handle: payload.handle, for: payload.for },
+    }));
+    return;
+  }
   if (!payload || !/^[0-9a-f-]{36}$/i.test(payload.postId)) return;
   // #1468: a second action where the phone shows notification actions; the
   // lock-screen text stays exactly what #1465 sends (no extra numbers).
@@ -383,6 +397,32 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.notification.data?.kind === "follow-request") {
+    const { handle, for: person } = event.notification.data;
+    event.waitUntil((async () => {
+      // Home puts this request first, or says it was withdrawn; `for` keeps that from anyone else signed in on this phone.
+      let path = `/?${new URLSearchParams({ asked: handle, for: person })}`;
+      const answer = { approve: { action: "approve", follow_back: null }, "approve-back": { action: "approve", follow_back: "at_once" }, decline: { action: "decline" } }[event.action];
+      if (answer) {
+        // Answered as the person who was asked, or not at all: any refusal opens the app, which shows the request as it is.
+        const answered = await fetch("/api/social/follow", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Signed-In-As": person },
+          body: JSON.stringify({ ...answer, handle }),
+        }).then(async (response) => response.ok ? (await response.json()).result : null).catch(() => null);
+        // Approved, but following back had become a request: Notifications shows what was done and what wasn't.
+        if (answered === "approved_but_changed") path = "/notifications";
+        else if (answered !== null && !["gone", "not_waiting"].includes(answered)) return;
+      }
+      const url = new URL(path, self.location.origin).href;
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const window of windows) {
+        if (new URL(window.url).origin !== self.location.origin) continue;
+        await window.navigate(url); await window.focus(); return;
+      }
+      await self.clients.openWindow(url);
+    })());
+    return;
+  }
   const groupAnchor = event.notification.data?.kind === "meal-group-question" ? event.notification.data?.anchorPostId : null;
   const id = groupAnchor || event.notification.data?.postId;
   if (!/^[0-9a-f-]{36}$/i.test(id || "")) return;
