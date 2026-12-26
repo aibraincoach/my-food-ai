@@ -31,7 +31,7 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  if(failure==='admin_client')admin.createAdminClient=()=>{throw privateError();};
  const crypt=load('src/lib/sharing/link-crypto.ts',{'server-only':{},'./diagnostics':diagnostics});
  const capability=load('src/lib/sharing/capability.ts',{'server-only':{},'./link-crypto':crypt,'./diagnostics':diagnostics});
- const read=load('src/lib/sharing/link-read.ts',{'server-only':{},'@/lib/cancellation':cancellation,'@/lib/supabase/admin':admin,'./capability':capability,'./diagnostics':diagnostics});
+ const read=load('src/lib/sharing/link-read.ts',{'server-only':{},'@/lib/cancellation':cancellation,'@/lib/supabase/admin':admin,'./capability':capability,'./diagnostics':diagnostics,'@/lib/social/shared-numbers':load('src/lib/social/shared-numbers.ts',{})});
  const forbidden=()=>{throw Error('Capability middleware must not construct Auth or read account data');};
  const sharedReturn=load('src/lib/auth/shared-return.ts',{});
  const middlewarePrivileged={admin:0,audit:0};
