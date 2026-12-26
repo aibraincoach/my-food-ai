@@ -10,7 +10,8 @@ export function validSubscription(value: unknown): value is webpush.PushSubscrip
     const url = new URL(subscription.endpoint);
     return typeof subscription.endpoint === "string" && subscription.endpoint.length <= 4096 &&
       url.protocol === "https:" && !url.port && !url.username && !url.password && (
-        url.hostname === "fcm.googleapis.com" || url.hostname === "web.push.apple.com" ||
+        // #2036: Chrome Beta, Dev and Canary and Chromium builds get jmt17 (Chromium's push_messaging_constants.cc).
+        url.hostname === "fcm.googleapis.com" || url.hostname === "jmt17.google.com" || url.hostname === "web.push.apple.com" ||
         url.hostname === "updates.push.services.mozilla.com" || url.hostname.endsWith(".notify.windows.com")
       ) && /^[A-Za-z0-9_-]{87}$/.test(subscription.keys?.p256dh ?? "") && /^[A-Za-z0-9_-]{22}$/.test(subscription.keys?.auth ?? "");
   } catch { return false; }
