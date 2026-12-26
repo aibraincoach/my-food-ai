@@ -11,7 +11,7 @@ export default function RevokeSheet({ id, name, isLink=false, open, onClose, onR
  const t=useTranslations('agents');
   const desktop=useDesktop();
   const [pending, setPending] = useState(false); const [error, setError] = useState('');
-  return <Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10 }} open={open} onClose={() => !pending && onClose()} label={t(isLink?'revokeLinkTitle':'revokeTitle',{name})}>
+  return <Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10, paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }} open={open} onClose={() => !pending && onClose()} label={t(isLink?'revokeLinkTitle':'revokeTitle',{name})}>
     <h2 className="text-sheet-head">{t(isLink?'revokeLinkTitle':'revokeTitle',{name})}</h2>
     <p className="text-[15px] leading-[1.5] text-text">{t(isLink?'revokeLinkExplanation':'revokeExplanation')}</p>
     {error && <p role="alert" className="text-detail">{error}</p>}

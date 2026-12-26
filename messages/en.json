@@ -1437,7 +1437,7 @@
     "route_57691a365e05": "The correction could not be saved",
     "route_58e8c760062c": "Use the photo from this label reading.",
     "route_5935b5454120": "Worker re-tick failed: {v0}",
-    "route_5ac2b1cd154e": "The post was saved, but the barcode correction could not be kept. Retry to keep it.",
+    "route_5ac2b1cd154e": "The meal was saved, but the barcode correction could not be kept. Retry to keep it.",
     "route_5d297e77fe56": "Meal could not be restored.",
     "route_5e56bcb7c8d1": "Enter a name up to 40 characters.",
     "route_5fa4e89696f8": "Choose a name, volume and nutrition.",

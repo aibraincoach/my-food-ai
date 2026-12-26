@@ -98,7 +98,11 @@ const small=async(locale,all)=>{const s=all.post.share;
   const got=await sheet.evaluate(node=>({under:node.getBoundingClientRect().bottom-Math.max(...[...node.querySelectorAll('button')].map(one=>one.getBoundingClientRect().bottom)),wrap:getComputedStyle(node.querySelector('h2')).textWrap||getComputedStyle(node.querySelector('h2')).textWrapStyle,text:node.innerText}));
   assert.equal(Math.round(got.under),24,`${name}: 24 px under the last button`);if(got.wrap)assert.match(got.wrap,/balance/);assert.doesNotMatch(got.text,/[a-z]'[a-z]/i,'curly apostrophes');if(locale==='ja')assert.doesNotMatch(got.text,/。[ \t]+\S/);
   if(name==='delete'){assert.ok(got.text.replaceAll('\u200b','').includes(locale==='ja'?'この食事を削除しますか？':'Delete this meal?'));assert.equal(await sheet.getByRole('button',{name:all.postMenu.deletePost}).evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(176, 42, 45)');}
-  assert.deepEqual(errors,[]);await close();}};
+  assert.deepEqual(errors,[]);await close();}
+ // A sheet that leaves the bottom bar usable keeps its last button above the bar on a phone.
+ for(const [width,under] of [[390,112],[1280,24]]){const {page,errors,close}=await open(`page=1&states=ready&locale=${locale}`,'none',width);
+  await page.locator('[data-meal-header] summary').last().click();await page.getByRole('menuitem',{name:all.postMenu.editCaption}).or(page.getByRole('button',{name:all.postMenu.editCaption})).first().click();
+  const sheet=page.getByRole('dialog',{name:all.postMenu.editCaption});await sheet.waitFor();assert.equal(await sheet.evaluate(node=>parseFloat(getComputedStyle(node).paddingBottom)),under,`${width}: room under the sheet's last button`);assert.deepEqual(errors,[]);await close();}};
 // The question under the numbers, its answers, and what a refusal looks like.
 const thumbsRow=async(locale,all)=>{const p=all.postMenu;for(const [query,width,size] of [['',390,'home'],['',1280,'desktop'],['page=1&',390,'page']]){
  const {page,errors,close}=await open(`${query}states=ready&locale=${locale}`,'none',width),up=page.getByRole('button',{name:p.acceptAnalysis}).first(),down=page.getByRole('button',{name:p.correctAnalysis}).first();
