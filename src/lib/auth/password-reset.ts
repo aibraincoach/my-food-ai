@@ -5,6 +5,7 @@ import {withAuthError,type AuthError} from '@/lib/auth/error-codes';
 import {headers} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {createClient} from '@/lib/supabase/server';
+import {hasHandle} from '@/lib/auth/has-handle';
 import {recoverySession} from '@/lib/auth/recovery-session';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 
@@ -36,7 +37,7 @@ export async function requestPasswordReset(form:FormData):Promise<void>{
 export async function updatePassword(form:FormData):Promise<void>{
   const password=String(form.get('password')??'');
   if(password.length<8)fail('/new-password','passwordLength');
-  let failed=false,missingUser=false;
+  let failed=false,missingUser=false,home=true;
   try{
     const supabase=await createClient(abortSignals.timeout(8000));
     const {data:{user},error:identityError}=await supabase.auth.getUser();
@@ -46,9 +47,10 @@ export async function updatePassword(form:FormData):Promise<void>{
     else{
       const {error}=await supabase.auth.updateUser({password});
       failed=Boolean(error);
+      if(!failed)home=await hasHandle(supabase,user.id);
     }
   }catch{failed=true;}
   if(missingUser)fail('/reset-password','invalidReset');
   if(failed)fail('/new-password','passwordFailure');
-  redirect('/');
+  redirect(home?'/':'/choose-handle');
 }

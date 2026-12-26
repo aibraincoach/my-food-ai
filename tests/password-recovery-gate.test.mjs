@@ -6,7 +6,7 @@ function helper(){const exports={};vm.runInNewContext(ts.transpileModule(fs.read
 function fixture(claims){const writes=[],exports={},deps={
  '@/lib/brand':{SITE_URL:'https://noexcusesfoodapp.tech'},
  'next-intl/server':englishIntlServer,'next/headers':{headers:async()=>({get:()=>null})},'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/auth/redirect-origin':{authRedirectOrigin:()=>null},
- '@/lib/auth/error-codes':errorCodes,'@/lib/auth/recovery-session':new Proxy({},{get:(_,key)=>helper()[key]}),
+ '@/lib/auth/has-handle':{hasHandle:async()=>true},'@/lib/auth/error-codes':errorCodes,'@/lib/auth/recovery-session':new Proxy({},{get:(_,key)=>helper()[key]}),
  '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'verified'}},error:null}),getClaims:async()=>({data:{claims},error:null}),updateUser:async value=>{writes.push(value);return{error:null}}}})},
 };vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/password-reset.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,AbortSignal,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name]}});return{exports,writes,deps};}
 for(const [name,claims] of [['password',{amr:[{method:'password',timestamp:Math.floor(Date.now()/1000)}]}],['stale recovery',{amr:[{method:'recovery',timestamp:Math.floor(Date.now()/1000)-901}]}]]){
