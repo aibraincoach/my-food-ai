@@ -1,6 +1,6 @@
-/** Owner wrong-number report: ready meal with an analysis comment the form can load. */
-export function wrongNumberReportEligible(status: string, modelCommentId: string | null | undefined): boolean {
-  return status === 'ready' && typeof modelCommentId === 'string' && modelCommentId.length > 0;
+/** Push and Notifications: finished meal where the report form can open (comment optional on the meal). */
+export function wrongNumberReportEligible(status: string): boolean {
+  return status === 'ready';
 }
 
 /** Keep ?report=1 while a re-analysis may finish into a reportable meal. */

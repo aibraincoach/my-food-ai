@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wrongNumberReportEligible, wrongNumberReportPending} from '../src/lib/reports/wrong-number-eligible.ts';
 
-test('wrong-number report needs a ready meal and a model analysis comment', () => {
-  assert.equal(wrongNumberReportEligible('ready', '22222222-2222-4222-8222-222222222222'), true);
+test('wrong-number report link: finished meal only', () => {
+  assert.equal(wrongNumberReportEligible('ready'), true);
   for (const status of ['queued', 'processing', 'failed', 'needs_input']) {
-    assert.equal(wrongNumberReportEligible(status, '22222222-2222-4222-8222-222222222222'), false);
+    assert.equal(wrongNumberReportEligible(status), false);
   }
-  assert.equal(wrongNumberReportEligible('ready', null), false);
-  assert.equal(wrongNumberReportEligible('ready', ''), false);
 });
 
 test('?report=1 stays during owner re-analysis', () => {

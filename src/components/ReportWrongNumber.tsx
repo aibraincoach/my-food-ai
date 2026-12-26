@@ -45,8 +45,10 @@ export default function ReportWrongNumber({postId, autoOpen = false, showEntry =
       if (!response.ok) { setPhase('loadFailed'); return; }
       const data = await response.json().catch(() => null);
       if (token !== loadToken.current) return;
-      if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('loadFailed'); return; }
-      setRevision({modelCommentId: data.revision.modelCommentId, fingerprint: data.revision.fingerprint});
+      const modelCommentId = data.revision?.modelCommentId;
+      if (!data || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)
+        || (modelCommentId !== null && typeof modelCommentId !== 'string')) { setPhase('loadFailed'); return; }
+      setRevision({modelCommentId: modelCommentId ?? null, fingerprint: data.revision.fingerprint});
       const loaded = data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string');
       setItems(loaded);
       const initial = initialReportChoice(loaded);

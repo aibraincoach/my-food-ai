@@ -33,17 +33,18 @@ test('send outcomes map to sent, stale (meal changed), gone (meal removed) and f
 
 test('?report=1 is cleared after initialized when the sheet cannot open (non-ready meal, other owner, or read-only)',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
- assert.match(overlay,/wrongNumberReportEligible\(status,modelCommentId\)/);
+ assert.match(overlay,/const showTile=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+ assert.match(overlay,/const canReport=showTile&&items\.length>0;/);
  assert.match(overlay,/wrongNumberReportPending/);
  assert.match(overlay,/if\(!initialized\|\|canReport\|\|reportPending\|\|typeof window==='undefined'\)return;/);
  assert.match(overlay,/url\.searchParams\.delete\('report'\)/);
  assert.match(overlay,/window\.history\.replaceState\(null,'',url\.pathname\+url\.search\+url\.hash\)/);
 });
 
-test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
+test('the report entry mounts only when the sheet can open now, and opens from ?report=1',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
- assert.match(overlay,/showEntry=\{canReport\}/);
- assert.match(overlay,/<ReportWrongNumber postId=\{postId\}/);
+ assert.match(overlay,/\{initialized&&canReport&&<div className="px-inset py-2"><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ assert.doesNotMatch(overlay,/reportPending\).*<ReportWrongNumber/);
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
   assert.match(sheet,/useSearchParams\(\)/);
   assert.match(sheet,/searchParams\?\.get\('report'\) === '1'/);

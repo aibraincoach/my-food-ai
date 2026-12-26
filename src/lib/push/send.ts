@@ -62,8 +62,7 @@ export async function sendPostPush(admin: SupabaseClient, postId: string, questi
         // A failed item read still notifies, with the fallback title and both unavailable phrases.
         message = buildReadyMessage({ locale, items: [], totals: { calories: null, protein_g: null }, caption: null });
       }
-      const {data: revision}=await admin.rpc('feedback_revision',{p_post_id:postId});
-      const report=wrongNumberReportEligible(post.status,revision?.modelCommentId);
+      const report=wrongNumberReportEligible(post.status);
       payload = JSON.stringify({title: message.title, body: message.body, postId, ...(report?{report:true}:{})});
     }
     await Promise.all(subscriptions.map(async (subscription) => {
