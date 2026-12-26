@@ -1,11 +1,11 @@
 // #1597, second round: the waiting text on Home keeps one height in every state, and on the meal's own page the photo stays
 // where it is from the first second to the numbers. The page is the real PostDetail with stand-ins for the database.
 //   ONLY_ENGINE=chromium|firefox MFA_PLAYWRIGHT_MODULE=<playwright-core/index.mjs> [SHOTS=<folder>] node tests/browser/wait-states-1597.mjs
-import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs';import {build} from 'esbuild';import {compile} from '@tailwindcss/node';import {Scanner} from '@tailwindcss/oxide';
+import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs';import {build} from 'esbuild';import {splitPhrases} from './japanese-lines.mjs';import {compile} from '@tailwindcss/node';import {Scanner} from '@tailwindcss/oxide';
 const root=new URL('../..',import.meta.url).pathname,engine=process.env.ONLY_ENGINE??'chromium',shots=process.env.SHOTS;
 const modules={'next/link':`import React from 'react';export default ({prefetch,scroll,...props})=><a {...props}/>;`,
  'next/navigation':`const router={refresh(){},push(){},replace(){},prefetch(){}};export const useRouter=()=>router;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();export const notFound=()=>{throw Error('not found')};export const redirect=to=>{throw Error('redirect '+to)};`,
- 'next/server':'export const connection=async()=>{};',
+ 'next/server':'export const connection=async()=>{};','@/components/Sidebar':'export default ()=>null;','next/font/local':`export default ()=>({className:'',variable:''});`,
  'next/headers':`export const cookies=async()=>({get:()=>({value:'UTC'})});export const headers=async()=>new Headers();`,
  'next-intl/server':`import {createTranslator} from 'next-intl';export const getTranslations=async namespace=>createTranslator({locale:window.__locale,messages:window.__messages,namespace});`,
  'node:crypto':`export const randomUUID=()=>'00000000-0000-4000-8000-0000000000aa';`,
@@ -18,15 +18,16 @@ const modules={'next/link':`import React from 'react';export default ({prefetch,
   export const createClient=()=>({auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user:session.user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:()=>row,rpc:()=>row,channel:()=>channel,removeChannel:async()=>{}});`};
 const names=Object.keys(modules).map(name=>name.replace(/[/.]/g,'\\$&')).join('|');
 const entry=`import React,{Suspense} from 'react';import {createRoot} from 'react-dom/client';import {NextIntlClientProvider} from 'next-intl';
-import en from './messages/en.json';import ja from './messages/ja.json';import Card from './src/components/PostCard.tsx';import PostDetail from './src/components/PostDetail.tsx';
+import en from './messages/en.json';import ja from './messages/ja.json';import Card from './src/components/PostCard.tsx';import PostDetail from './src/components/PostDetail.tsx';import Shell from './src/components/PostPageShell.tsx';import PushPrompt from './src/components/PushPrompt.tsx';import DeletePostSheet from './src/components/DeletePostSheet.tsx';
 const q=new URLSearchParams(location.search),locale=q.get('locale')??'en',messages=locale==='ja'?ja:en;window.__locale=locale;window.__messages=messages;window.__events=[];for(const name of ['meal-push-prompt-open','delete-post'])window.addEventListener(name,event=>window.__events.push([name,event.detail?.id]));
 const show=node=>createRoot(document.getElementById('app')).render(<NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">{node}</NextIntlClientProvider>);
-if(q.get('page'))PostDetail({id:window.__detail.post.id}).then(node=>show(<main className="mx-auto max-w-phone">{node}</main>));else show(<main className="mx-auto max-w-phone">{window.__posts.map(post=><Card key={post.id} post={post}/>)}</main>);`;
+if(q.get('page'))PostDetail({id:window.__detail.post.id}).then(node=>show(<Shell>{node}</Shell>));else show(<main className="mx-auto max-w-phone">{window.__posts.map(post=><Card key={post.id} post={post}/>)}<PushPrompt/><DeletePostSheet/></main>);`;
 const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'iife',jsx:'automatic',logLevel:'error',alias:{'@':root+'src'},define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY':'"test"','process.env.NEXT_PUBLIC_SUPABASE_URL':'"http://127.0.0.1:1"','process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY':'"test"','process.env':'{}'},
  plugins:[{name:'stand-ins',setup(api){api.onResolve({filter:new RegExp('^('+names+')$')},({path})=>({path,namespace:'next'}));api.onLoad({filter:/.*/,namespace:'next'},({path})=>({contents:modules[path],loader:'jsx',resolveDir:root}));}}]});
 const css=(await compile(fs.readFileSync(root+'src/app/globals.css','utf8'),{base:root+'src/app',onDependency(){}})).build(new Scanner({sources:[{base:root+'src',pattern:'**/*.{ts,tsx}',negated:false}]}).scan());
 const EN=JSON.parse(fs.readFileSync(root+'messages/en.json','utf8')),JA=JSON.parse(fs.readFileSync(root+'messages/ja.json','utf8')),fdc=await import('../../src/lib/posts/fdc-wait.ts');
 const item={id:'i1',name:'Fried rice',portion_text:'1 plate',portion_grams:300,calories:520,protein_g:14,carbs_g:70,fat_g:18,fibre_g:3,sugar_g:4,sodium_mg:900,micronutrients:[]},photo={id:'p1',url:'/photo.svg',kind:'photo',width:800,height:800};
+const locales=(process.env.ONLY_LOCALE??'en,ja').split(',');
 const make=(id,more)=>({id:'00000000-0000-4000-8000-00000000000'+id,user_id:'me',handle:'mei',caption:'Lunch with Grandma',eaten_at:'2026-12-25T12:00:00Z',created_at:new Date().toISOString(),analysis_initialized_at:null,servings:1,visibility:'everyone',share_code:'Ab3dEf5h',photoUrl:'/photo.svg',slides:[photo],items:[],status:'processing',...more});
 const old={created_at:'2026-12-25T12:00:00Z'},words={photoUrl:null,slides:[]},done={status:'ready',modelCommentId:'00000000-0000-4000-8000-0000000000c1',analysisFingerprint:'fingerprint',items:[item],analysis_initialized_at:'2026-12-25T12:00:00Z'};
 const states={working:make(1,{}),busy:make(2,{fail_reason:fdc.FDC_RATE_LIMITED}),outage:make(3,{fail_reason:fdc.FDC_OUTAGE_WAITING}),longer:make(4,old),typed:make(5,words),ready:make(1,done),typedReady:make(5,{...words,...done}),failed:make(6,{status:'failed',fail_reason:'x'}),failedTyped:make(7,{...words,status:'failed',fail_reason:'meta: 400'}),failedBusy:make(8,{status:'failed',fail_reason:'fdc: 429'})};
@@ -61,13 +62,26 @@ const shot=async(page,name)=>{if(!shots)return;await page.evaluate(async()=>{awa
 const top=async locator=>Math.round((await locator.boundingBox()).y),height=async locator=>Math.round((await locator.boundingBox()).height);
 const bold=async(_,locale)=>{const {page,close}=await open(`page=1&states=working&locale=${locale}`);await page.locator('[data-meal-waiting] b').first().waitFor();const words=await page.locator('[data-meal-waiting] b').allInnerTexts();await close();return words;};
 // The failed meal: what happened, the photo is kept, and three buttons of one kind.
-const failed=async(locale,all,m)=>{for(const [query,width,size] of [['',390,'phone'],['',1280,'desktop'],['page=1&',390,'page']])for(const [state,text] of [['failed',m.nutritionFailedPhoto],['failedTyped',m.nutritionFailedMeal],['failedBusy',m.failureDatabaseBusy]]){
+const failed=async(locale,all,m)=>{for(const [query,width,size] of [['',390,'phone'],['',1280,'desktop'],['page=1&',390,'page'],['',320,'narrow']])for(const [state,text] of [['failed',m.nutritionFailedPhoto],['failedTyped',m.nutritionFailedMeal],['failedBusy',m.failureDatabaseBusy]]){
  const {page,errors,close}=await open(`${query}states=${state}&locale=${locale}`,'none',width),box=page.locator('[data-meal-failed]');await box.waitFor();
  assert.equal((await box.locator('p').first().innerText()).trim(),text);assert.equal(await box.locator('p').first().evaluate(node=>getComputedStyle(node).color),'rgb(26, 25, 23)');
  const buttons=box.locator('button,a');assert.deepEqual(await buttons.allInnerTexts(),[m.tryAgain,m.editMeal,m.delete]);
  for(let n=0;n<3;n++){assert.equal(await height(buttons.nth(n)),44);assert.equal(await buttons.nth(n).evaluate(node=>getComputedStyle(node).borderRadius),'8px');}
- assert.equal(new Set(await buttons.evaluateAll(all=>all.map(node=>Math.round(node.getBoundingClientRect().y)))).size,1,'one row');
- await buttons.nth(2).click();assert.deepEqual(await page.evaluate(()=>window.__events),[['delete-post',states[state].id]]);assert.deepEqual(errors,[]);await shot(page,`${size}-${state}-${locale}`);await close();}};
+ assert.equal(new Set(await buttons.evaluateAll(all=>all.map(node=>Math.round(node.getBoundingClientRect().y)))).size,1,'one row');assert.ok(await buttons.last().evaluate(node=>node.getBoundingClientRect().right<=innerWidth-16),'inside the screen');
+ await shot(page,`${size}-${state}-${locale}`);await buttons.nth(2).click();assert.deepEqual(await page.evaluate(()=>window.__events),[['delete-post',states[state].id]]);assert.deepEqual(errors,[]);
+ if(size==='phone'&&state==='failed'){const p=all.postMenu,sheet=page.getByRole('dialog');await sheet.getByText(p.deletePost,{exact:true}).waitFor();assert.ok((await sheet.innerText()).includes('Lunch with Grandma'));if(locale==='ja')assert.deepEqual(await splitPhrases(page,'[role="dialog"]'),[]);await page.setViewportSize({width:390,height:844});if(shots)await page.screenshot({path:`${shots}/${engine}-delete-sheet-${locale}.png`});await sheet.getByRole('button',{name:p.cancel}).click();await sheet.waitFor({state:'detached'});}
+ await close();}};
+// On Home the link is an icon beside the bookmark in every state of a meal everyone can see; the meal's page keeps the words.
+const link=async(locale,all)=>{const s=all.post.share;for(const width of [390,320]){const {page,errors,close}=await open(`states=working,ready,typed,failed,workingFollowers,readyFollowers&locale=${locale}`,'none',width),card=n=>page.locator('article').nth(n);
+ await page.addInitScript(()=>{});await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:undefined});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}});});
+ const seen=[];for(const n of [0,1,2,3]){const button=card(n).getByRole('button',{name:s.copyLink,exact:true});await button.waitFor();const box=await button.boundingBox();assert.deepEqual([box.width,box.height].map(Math.round),[44,44]);assert.equal((await button.innerText()).trim(),'');
+  const mark=await card(n).locator('[data-bookmark],button[aria-pressed]').last().boundingBox();seen.push([Math.round(box.x),Math.round(mark.x)]);assert.ok(mark.x>box.x,'the bookmark is last');assert.ok(mark.x+mark.width<=width);}
+ assert.equal(new Set(seen.map(String)).size,1,'the same places on every card: '+seen.join(' | '));
+ for(const n of [4,5])assert.equal(await card(n).getByRole('button',{name:s.copyLink,exact:true}).count(),0,'no link to a meal for followers');
+ await shot(page,`link-${width}-${locale}`);await page.setViewportSize({width,height:844});await card(0).getByRole('button',{name:s.copyLink,exact:true}).click();const toast=page.getByRole('status').filter({hasText:s.linkCopiedToast});await toast.waitFor();assert.match(await page.evaluate(()=>window.__copied),/\/m\/|Ab3dEf5h/);
+ if(shots)await page.screenshot({path:`${shots}/${engine}-link-copied-${width}-${locale}.png`});assert.deepEqual(errors,[]);await close();}};
+const pushSheet=async(locale,all)=>{const f=all.feed,{page,errors,close}=await open(`states=working&locale=${locale}`,'default');await page.evaluate(()=>window.dispatchEvent(new Event('meal-push-prompt-open')));const sheet=page.getByRole('dialog');await sheet.getByRole('button',{name:f.enableNotifications}).waitFor();if(shots){await page.waitForTimeout(300);await page.screenshot({path:`${shots}/${engine}-push-sheet-${locale}.png`});}
+ if(locale==='ja')assert.deepEqual(await splitPhrases(page,'[role="dialog"]'),[]);await sheet.getByRole('button',{name:f.notNow}).click();await sheet.waitFor({state:'detached'});assert.deepEqual(errors,[]);await close();};
 // The question under the numbers, its answers, and what a refusal looks like.
 const thumbsRow=async(locale,all)=>{const p=all.postMenu;for(const [query,width,size] of [['',390,'home'],['',1280,'desktop'],['page=1&',390,'page']]){
  const {page,errors,close}=await open(`${query}states=ready&locale=${locale}`,'none',width),up=page.getByRole('button',{name:p.acceptAnalysis}).first(),down=page.getByRole('button',{name:p.correctAnalysis}).first();
@@ -85,14 +99,18 @@ const thumbsRow=async(locale,all)=>{const p=all.postMenu;for(const [query,width,
   assert.equal(await down.getAttribute('aria-pressed'),'true');await shot(page,`${size}-saved-${locale}`);
   await page.reload();await down.click();await rows.first().click();await send.click();await page.getByRole('status').filter({hasText:p.estimateThanksSaved}).waitFor();assert.equal(await page.getByRole('link',{name:p.estimateCorrectIt}).count(),0,'only after a wrong food or amount');}
  assert.deepEqual(errors,[]);await close();}};
+// ONLY_PART=waits|answers runs one half, so the halves can run side by side.
+const part=process.env.ONLY_PART;
 try{
- for(const locale of ['en','ja'])for(const width of [390,1280]){const m=(locale==='ja'?JA:EN).post,size=width===390?'phone':'desktop';
+ if(part!=='waits')for(const locale of locales){const all=locale==='ja'?JA:EN;await failed(locale,all,all.post);await thumbsRow(locale,all);await link(locale,all);await pushSheet(locale,all);}
+ if(part!=='answers'){
+ for(const locale of locales)for(const width of [390,1280]){const m=(locale==='ja'?JA:EN).post,size=width===390?'phone':'desktop';
   const heights=new Set();
   for(const push of ['none','default','denied','on']){
    const {page,errors,close}=await open('states=working,busy,outage,longer,typed&locale='+locale,push,width),block=n=>page.locator('article').nth(n).locator('[data-meal-waiting]');
    await page.getByText(m.waitTakingLonger).first().waitFor();await page.waitForTimeout(300);
    for(const n of [0,1,2,3,4]){const text=await block(n).innerText();heights.add(await height(block(n)));assert.ok(text.startsWith(m.workingOutNutrition),'the same first line in every state');
-    assert.doesNotMatch(text,/Usually about|Most finish|通常、約|以内に終わり/,'no time on Home');assert.equal(await block(n).getByRole('button').count(),0,'nothing to press on Home');assert.ok(!text.includes(m.leaveNotifyPrompt),'no promise without the button');}
+    assert.doesNotMatch(text,/Usually about|Most finish|通常、\u200b?約|以内に\u200b?終わり/,'no time on Home');assert.equal(await block(n).getByRole('button').count(),0,'nothing to press on Home');assert.ok(!text.includes(m.leaveNotifyPrompt),'no promise without the button');}
    assert.ok((await block(1).innerText()).includes(m.databaseBusy));assert.ok((await block(2).innerText()).includes(m.databaseOutage));assert.ok((await block(3).innerText()).includes(m.waitTakingLonger));
    assert.ok((await block(0).innerText()).includes(m.leaveNotifyBlocked));
    // My own words hold the photo's place, once.
@@ -102,7 +120,7 @@ try{
   assert.equal(heights.size,1,`${locale} ${width}: the waiting text has one height, not ${[...heights]}`);
  }
  {const {page,close}=await open('states=typedReady');assert.equal(await page.locator('[data-caption-tile]').count(),0,'the numbers take the place of my words');await close();}
- for(const locale of ['en','ja']){const m=(locale==='ja'?JA:EN).post,all=locale==='ja'?JA:EN;
+ for(const locale of locales){const m=(locale==='ja'?JA:EN).post,all=locale==='ja'?JA:EN;
   for(const kind of ['','Followers']){const tops={};
    for(const state of ['working','ready']){const {page,errors,close}=await open(`page=1&states=${state+kind}&locale=${locale}`),image=page.locator('img[src*="photo.svg"]').first();
     await page.locator('[data-post-detail-secondary-ready]').waitFor({state:'attached'});await image.waitFor();tops[state]=await top(image);
@@ -114,7 +132,7 @@ try{
   const seen={};
   for(const [name,state,push] of [['time','working','none'],['offer','working','default'],['blocked','working','denied'],['on','working','on'],['busy','busy','none'],['longer','longer','none'],['longerOn','longer','on'],['longerOffer','longer','default']]){
    const {page,errors,close}=await open(`page=1&states=${state}&locale=${locale}`,push),block=page.locator('[data-meal-waiting]');await block.waitFor();
-   await page.getByText(name.startsWith('longer')?m.waitTakingLonger:name==='busy'?m.databaseBusy:/Usually about 1 minute|通常、約1分/).waitFor();if(name.toLowerCase().endsWith('offer'))await block.getByRole('button',{name:m.waitTurnOn}).waitFor();if(name==='longer')await block.getByText(m.longerNotifyOff).waitFor();if(name==='longerOn')await block.getByText(m.longerNotifyOn).waitFor();if(name==='on')await block.getByText(m.leaveNotifyOn).waitFor();
+   await page.getByText(name.startsWith('longer')?m.waitTakingLonger:name==='busy'?m.databaseBusy:/Usually about 1 minute|通常、\u200b?約1分/).waitFor();if(name.toLowerCase().endsWith('offer'))await block.getByRole('button',{name:m.waitTurnOn}).waitFor();if(name==='longer')await block.getByText(m.longerNotifyOff).waitFor();if(name==='longerOn')await block.getByText(m.longerNotifyOn).waitFor();if(name==='on')await block.getByText(m.leaveNotifyOn).waitFor();
    seen[name]=await block.innerText();assert.ok(seen[name].startsWith(m.workingOutNutrition));assert.equal(await block.getByRole('button').count(),name.toLowerCase().endsWith('offer')?1:0);
    if(name==='offer'){const button=block.getByRole('button');await button.scrollIntoViewIfNeeded();const box=await button.boundingBox(),look=await button.evaluate(node=>{const style=getComputedStyle(node);return[style.fontSize,style.fontWeight,style.textDecorationLine];});
     assert.deepEqual(look,['13px','600','underline']);await page.mouse.click(box.x+4,box.y-10);assert.equal(await page.evaluate(()=>window.__events[0]?.[0]),'meal-push-prompt-open','44 px to press');}
@@ -123,10 +141,11 @@ try{
   }
   if(locale==='en'){assert.match(seen.time,/Usually about 1 minute right now\. Most finish within 3 minutes\./);assert.doesNotMatch(seen.time,/notification/i);assert.doesNotMatch(seen.longer,/Usually about/);}
   else assert.doesNotMatch(Object.values(seen).join('\n'),/。[ \t]+\S/,'no space after a Japanese full stop');
-  const typed=await open(`page=1&states=typed&locale=${locale}`);await typed.page.getByText(/Usually about 1 minute right now|通常、約1分/).waitFor();assert.doesNotMatch(await typed.page.locator('[data-meal-waiting]').innerText(),/Most finish|以内に/,'the same number is not said twice');await typed.close();
-  const tips=await open(`page=1&tips=1&states=working&locale=${locale}`);await tips.page.locator('[data-wait-tip]').waitFor();await shot(tips.page,`page-tip-${locale}`);await tips.page.getByRole('button',{name:m.waitTipNext}).click();await shot(tips.page,`page-tip2-${locale}`);await tips.close();
+  const typed=await open(`page=1&states=typed&locale=${locale}`);await typed.page.getByText(/Usually about 1 minute right now|通常、\u200b?約1分/).waitFor();assert.doesNotMatch(await typed.page.locator('[data-meal-waiting]').innerText(),/Most finish|以内に/,'the same number is not said twice');await typed.close();
+  const tips=await open(`page=1&tips=1&states=working&locale=${locale}`);await tips.page.locator('[data-wait-tip]').waitFor();assert.ok(!(await tips.page.locator('[data-meal-waiting]').innerText()).includes(m.leaveNotifyBlocked)&&!(await tips.page.locator('[data-meal-waiting]').innerText()).includes(m.leaveNotifyPrompt),'the first tip already says it');await shot(tips.page,`page-tip-${locale}`);await tips.page.getByRole('button',{name:m.waitTipNext}).click();await shot(tips.page,`page-tip2-${locale}`);await tips.close();
   assert.deepEqual(await bold(typed0=>typed0,locale),locale==='ja'?['1分','3分']:['1 minute','3 minutes']);
-  await failed(locale,all,m);await thumbsRow(locale,all);
+
+ }
  }
  console.log(engine+': ok');
 }finally{await browser.close();server.close();}

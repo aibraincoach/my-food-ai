@@ -640,7 +640,7 @@ test('Add a place aligns to the right like Change', () => {
   assert.ok(row);
 });
 
-test('venue names use balance and Japanese auto-phrase line breaking', async () => {
+test('venue names are balanced, and a Japanese name breaks only between its parts', async () => {
   const sheet = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [venue]})});
   const props = {open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
   let tree = sheet.render(props);
@@ -667,9 +667,9 @@ test('remove confirm uses neutral title, muted body and filled destructive confi
   assert.ok(row, 'remove buttons share one equal-width row');
 });
 
-test('venue sheet panel skips desktop-post-dialog centering on nested sheet landmark', () => {
+test('only the place sheet skips the centred style of a sheet over a meal on desktop', () => {
   const globals = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
-  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(\[data-sheet-panel\]\)/);
+  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(:has\(\[data-venue-sheet\]\)\)/);
   assert.ok(sheetProps.last?.panelClassName?.includes('desktop:[&>:first-child]:hidden'));
 });
 

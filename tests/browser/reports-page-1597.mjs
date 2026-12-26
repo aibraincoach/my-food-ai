@@ -34,23 +34,31 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await(await import(process.env.MFA_PLAYWRIGHT_MODULE))[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{}),base=`http://127.0.0.1:${server.address().port}/admin/reports`;
 try{for(const [size,width] of [['desktop',1280],['phone',390]])for(const name of ['owner','admin','empty']){
  const page=await(await browser.newContext({viewport:{width,height:900}})).newPage(),shot=async part=>{if(!shots)return;await page.evaluate(()=>Promise.all([...document.images].map(image=>{image.loading='eager';return image.decode().catch(()=>{});})));fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:`${shots}/${engine}-reports-${size}-${name}${part}.png`,fullPage:true});};
- await page.goto(base+'?case='+name);const rows=page.locator('[data-report-row]');await page.getByRole('heading',{name:'Reports',exact:true}).waitFor();
+ await page.goto(base+'?case='+name);const phone=size==='phone',rows=page.locator(phone?'[data-report-card]':'[data-report-row]');await page.getByRole('heading',{name:'Reports',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'the page itself does not scroll sideways');
  const strip=page.getByText('One thumbs-down can have several reasons');assert.equal(await strip.count(),name==='admin'?0:1,'only the owner is told the totals');assert.equal(await page.getByText('The totals could not be read.').count(),0);
  if(name==='empty'){await page.getByText('No thumbs-down yet.').waitFor();await page.getByText('No wrong-number reports yet.').waitFor();await shot('');await page.close();continue;}
- assert.equal(await rows.count(),25);assert.equal(await page.locator('[data-number-report-row]').count(),2);
- if(name==='owner'){const table=page.locator('table').first();assert.deepEqual((await table.locator('thead').innerText()).split(/\s*[\t\n]\s*/).filter(Boolean),['Thumbs up','Thumbs down','Too slow','Data wrong','Other','No reason']);
+ if(phone){// Nothing on a phone has to be moved sideways, and every report's meal opens with a thumb.
+  assert.equal(await page.locator('table').evaluateAll(nodes=>nodes.some(node=>node.getClientRects().length)),false,'no table on a phone');
+  assert.deepEqual(await page.locator('main *').evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length&&node.getBoundingClientRect().right>innerWidth+.5).map(node=>node.outerHTML.slice(0,120))),[]);
+  const open=await rows.nth(0).getByRole('link',{name:'Open meal'}).evaluate(node=>node.parentElement.getBoundingClientRect().height);assert.ok(open>=43.5,'Open meal '+open);
+  const head=rows.nth(0).locator('p').first();assert.match(await head.innerText(),/^@ayu_t\s+Dec 25/);
+  if(name==='owner'){const blocks=page.locator('[data-totals-block]');assert.equal(await blocks.count(),2);assert.deepEqual(await blocks.nth(0).locator('dt').allInnerTexts(),['Thumbs up','Thumbs down','Too slow','Data wrong','Other','No reason']);assert.deepEqual((await blocks.nth(0).locator('dd').allInnerTexts()).map(text=>text.replace(/\s+/g,' ')),['184','37 17% of answers','14','19','6','9']);
+   assert.deepEqual(await blocks.nth(0).getByText('184',{exact:true}).evaluate(node=>{const s=getComputedStyle(node);return[s.fontSize,s.fontWeight];}),['24px','300']);}
+ }
+ assert.equal(await rows.count(),25);assert.equal(await page.locator(phone?'[data-number-report-card]':'[data-number-report-row]').count(),2);
+ if(name==='owner'&&!phone){const table=page.locator('table').first();assert.deepEqual((await table.locator('thead').innerText()).split(/\s*[\t\n]\s*/).filter(Boolean),['Thumbs up','Thumbs down','Too slow','Data wrong','Other','No reason']);
   assert.match(await table.innerText(),/37\s*17% of answers/);const big=table.getByText('184',{exact:true});assert.deepEqual(await big.evaluate(node=>{const s=getComputedStyle(node);return[s.fontSize,s.fontWeight,s.color];}),['24px','300','rgb(26, 25, 23)']);}
  const slow=rows.nth(1);assert.match(await slow.innerText(),/4 min 31 s\s*Photo · slower than 9 in 10/);assert.doesNotMatch(await rows.nth(0).innerText(),/slower/);assert.match(await rows.nth(3).innerText(),/No reason/);
  assert.deepEqual(await rows.nth(2).locator('li').allInnerTexts(),['Too slow','Wrong amount or numbers']);
  const tile=await rows.nth(0).locator('img').boundingBox();assert.deepEqual([tile.width,tile.height].map(Math.round),[48,48]);assert.equal(await rows.nth(6).locator('img').count(),0,'a typed meal has a pencil');
  // No word is cut in the middle: every cell is as wide as its longest word.
- assert.equal(await rows.nth(7).locator('td').nth(3).evaluate(cell=>{const range=document.createRange();range.selectNodeContents(cell);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;})<=2,true,'Meal removed: two words, at most two lines');
+ assert.equal(await rows.nth(7).locator('span',{hasText:'Meal removed'}).last().evaluate(cell=>{const range=document.createRange();range.selectNodeContents(cell);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;})<=2,true,'Meal removed: two words, at most two lines');assert.equal(await rows.nth(7).getByRole('link').count(),0,'a removed meal has nothing to open');
  for(const [what,cell] of [['the date',rows.nth(0).locator('time')],['a reason',rows.nth(2).locator('li').last()]])assert.ok(await cell.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;})<=(what==='the date'?2:1),what+' is not broken up');
  if(size==='desktop')assert.equal(await page.locator('table').nth(name==='owner'?1:0).evaluate(node=>node.scrollWidth<=node.parentElement.clientWidth),true,'the list fits at 1280');
  // Everything in a row starts on one line.
- const line=async locator=>{const box=await locator.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getClientRects()[0];return r.top+r.height/2;});return box;};
- const person=await line(rows.nth(1).locator('td').nth(1)),open=await line(rows.nth(1).getByRole('link',{name:'Open meal'}));assert.ok(Math.abs(person-open)<=1,'Open meal sits on the line of the row');
+ if(!phone){const line=async locator=>{const box=await locator.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getClientRects()[0];return r.top+r.height/2;});return box;};
+ const person=await line(rows.nth(1).locator('td').nth(1)),open=await line(rows.nth(1).getByRole('link',{name:'Open meal'}));assert.ok(Math.abs(person-open)<=1,'Open meal sits on the line of the row');}
  assert.equal(await rows.nth(3).getByRole('link').getAttribute('href'),'/admin/posts/'+id(1004));
  await shot('');await page.getByRole('link',{name:'Show more'}).click();await page.waitForURL(/down=50/);if(name==='owner'){assert.equal(await rows.count(),30);assert.equal(await page.getByRole('link',{name:'Show more'}).count(),0);assert.equal(await rows.nth(0).getByRole('link').getAttribute('href'),'/admin/reports/'+id(1)+'?down=50');}
  await page.close();}

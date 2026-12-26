@@ -11,8 +11,8 @@ import {splitPhrases} from './japanese-lines.mjs';
 const root = new URL('../..', import.meta.url).pathname;
 const engine = process.env.ONLY_ENGINE ?? 'chromium';
 const shots = process.env.SHOTS;
-const memFreeKb = Number(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemFree:\s+(\d+)/m)?.[1] ?? 0);
-if (memFreeKb < 3 * 1024 * 1024) throw Error(`Resource gate: MemFree ${memFreeKb} KiB (need >3 GiB free)`);
+const availableKb = Number(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m)?.[1] ?? 0);
+if (availableKb < 3 * 1024 * 1024) throw Error(`Resource gate: MemAvailable ${availableKb} KiB (need >3 GiB available)`);
 
 const modules = {
   '@/lib/location/capture': `export async function requestLocation(){return {lat:3.15,lng:101.7,accuracy_m:12};}`,
@@ -48,6 +48,7 @@ const bundle = await build({
 const css = (await compile(fs.readFileSync(root + 'src/app/globals.css', 'utf8'), {base: root + 'src/app', onDependency() {}}))
   .build(new Scanner({sources: [{base: root + 'src', pattern: '**/*.{ts,tsx}', negated: false}]}).scan());
 
+const messages = JSON.parse(fs.readFileSync(root + 'messages/en.json', 'utf8'));
 const jaLong1 = 'こめらく海鮮ごはんと和のスープ。渋谷地下街店';
 const jaLong2 = 'ダーツカフェデルタ 渋谷店 DartsCafeDELTA 渋谷店';
 const venue = (id, name, extra = {}) => ({
@@ -125,10 +126,10 @@ const shot = async (page, name) => {
   await page.screenshot({path: `${shots}/${engine}-${name}.png`, fullPage: true});
 };
 
-const open = async (query, viewport) => {
-  nearbyHold = null;
-  nearbyPayload = many;
-  searchPayload = null;
+const open = async (query, viewport, {nearby = many, search = null, hold = null} = {}) => {
+  nearbyHold = hold;
+  nearbyPayload = nearby;
+  searchPayload = search;
   searchDelay = 0;
   const page = await browser.newPage({viewport});
   const errors = [];
@@ -150,9 +151,8 @@ const cancelBtn = (page, locale) => page.getByRole('button', {name: locale === '
 try {
   for (const locale of ['en', 'ja']) {
     const venues = locale === 'ja' ? jaVenues : many;
-    nearbyPayload = venues;
     for (const [width, height, queryExtra] of [[390, 844, ''], [375, 553, ''], [1280, 900, ''], [1280, 600, '']]) {
-      const {page, errors} = await open(`locale=${locale}${queryExtra}`, {width, height});
+      const {page, errors} = await open(`locale=${locale}${queryExtra}`, {width, height}, {nearby: venues});
       await page.locator('[data-venue-search]').waitFor();
       if (width >= 1024) {
         const panel = await panelBox(page);
@@ -209,8 +209,8 @@ try {
   }
 
   {// pinned header while list scrolls
-    nearbyPayload = many;
     const {page, errors} = await open('locale=en', {width: 390, height: 844});
+    await page.locator('[data-venue-sheet] li').nth(19).waitFor();
     const before = await page.evaluate(() => {
       const field = document.querySelector('[data-venue-search]');
       const close = document.querySelector('[data-sheet-panel] button[aria-label]');
@@ -219,6 +219,7 @@ try {
       return {field: box(field), close: box(close), title: box(title)};
     });
     await page.locator('[data-venue-sheet] .overflow-y-auto').evaluate(el => { el.scrollTop = 400; });
+    assert.ok(await page.locator('[data-venue-sheet] .overflow-y-auto').evaluate(el => el.scrollTop) > 0, 'the list scrolled');
     await page.waitForTimeout(100);
     const after = await page.evaluate(() => {
       const field = document.querySelector('[data-venue-search]');
@@ -235,11 +236,10 @@ try {
   }
 
   for (const locale of ['en', 'ja']) {
-    nearbyPayload = locale === 'ja' ? jaVenues : many;
-    const {page, errors} = await open(`locale=${locale}`, {width: 390, height: 844});
+    const venues = locale === 'ja' ? jaVenues : many;
+    const {page, errors} = await open(`locale=${locale}`, {width: 390, height: 844}, {nearby: venues, search: venues.slice(0, 3)});
     await page.locator('[data-venue-search]').fill(locale === 'ja' ? 'コメ' : 'coffee');
     await page.waitForTimeout(400);
-    searchPayload = locale === 'ja' ? jaVenues.slice(0, 3) : many.slice(0, 3);
     await page.locator('[data-venue-search]').fill(locale === 'ja' ? '渋谷' : 'nearby');
     await page.waitForTimeout(400);
     const sub = await page.locator('[data-venue-sheet] p').first().innerText();
@@ -252,7 +252,6 @@ try {
   }
 
   {// remove confirm computed styles + outside safe area
-    nearbyPayload = many;
     const {page, errors} = await open('locale=en', {width: 390, height: 844});
     await page.getByRole('button', {name: 'Remove place', exact: true}).first().click();
     const confirm = page.getByRole('button', {name: 'Remove place', exact: true}).last();
@@ -286,24 +285,21 @@ try {
   }
 
   if (engine === 'chromium') {
-    nearbyPayload = jaVenues;
-    const {page} = await open('locale=ja', {width: 390, height: 844});
-    await page.waitForTimeout(300);
+    const {page} = await open('locale=ja', {width: 390, height: 844}, {nearby: jaVenues, search: jaVenues.slice(1, 3)});
+    await page.getByText(jaLong1).waitFor();
     const bad = await splitPhrases(page, '[data-venue-sheet] [class*="text-balance"]');
     assert.deepEqual(bad, [], `lonely JA chars: ${bad.join(', ')}`);
     await page.locator('[data-venue-search]').fill('渋谷');
-    await page.waitForTimeout(500);
-    searchPayload = jaVenues;
-    await page.waitForTimeout(300);
+    await page.locator('[data-venue-sheet] li').nth(2).waitFor({state: 'detached'});
+    await page.getByText(jaLong2).waitFor();
     const bad2 = await splitPhrases(page, '[data-venue-sheet] [class*="text-balance"]');
     assert.deepEqual(bad2, [], `lonely JA chars search: ${bad2.join(', ')}`);
     await page.close();
   }
 
   {// keyboard: field stays above y=508 with 0/1/20 results
-    nearbyPayload = many;
     for (const [label, results] of [['zero', []], ['one', [many[1]]], ['twenty', many]]) {
-      const {page, errors} = await open('locale=en', {width: 390, height: 844});
+      const {page, errors} = await open('locale=en', {width: 390, height: 844}, {search: results});
       await page.evaluate(() => {
         const vv = window.visualViewport;
         Object.defineProperty(window, 'visualViewport', {
@@ -324,7 +320,6 @@ try {
         }
       });
       await page.locator('[data-venue-search]').focus();
-      searchPayload = results;
       await page.locator('[data-venue-search]').fill('test');
       await page.waitForTimeout(450);
       const bottom = (await fieldBox(page))?.y + (await fieldBox(page))?.height;
@@ -348,9 +343,7 @@ try {
   }
 
   {// cancel during search
-    nearbyPayload = many;
-    searchPayload = many.slice(0, 2);
-    const {page, errors} = await open('locale=en', {width: 390, height: 844});
+    const {page, errors} = await open('locale=en', {width: 390, height: 844}, {search: many.slice(0, 2)});
     await page.locator('[data-venue-search]').fill('coffee');
     await page.waitForTimeout(400);
     await cancelBtn(page, 'en').click();
@@ -362,15 +355,12 @@ try {
   }
 
   {// loading / none nearby shots
-    nearbyHold = new Promise(() => {});
-    nearbyPayload = [];
-    const loading = await open('locale=en', {width: 390, height: 844});
+    const loading = await open('locale=en', {width: 390, height: 844}, {nearby: [], hold: new Promise(() => {})});
+    await loading.page.getByText(messages.place.loadingNearby).waitFor();
     await shot(loading.page, 'loading');
     await loading.page.close();
-    nearbyHold = null;
-    nearbyPayload = [];
-    const none = await open('locale=en', {width: 390, height: 844});
-    await none.page.waitForTimeout(500);
+    const none = await open('locale=en', {width: 390, height: 844}, {nearby: []});
+    await none.page.getByText(messages.place.noNearby).waitFor();
     await shot(none.page, 'none-nearby');
     await none.page.close();
   }
@@ -378,5 +368,6 @@ try {
   console.log(`${engine}: ok`);
 } finally {
   await browser.close();
+  server.closeAllConnections();
   server.close();
 }

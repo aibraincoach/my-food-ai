@@ -27,8 +27,8 @@ test('multi-slide indicators reserve measured left/right hit rectangles and obse
 function nodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(nodes);return[node,...nodes(node.props?.children)];}
 for(const status of ['queued','processing','needs_input','failed','ready',undefined])test(`share status and right-end owner placement: ${status}`,()=>{
  const f=fixture(1,status),all=nodes(f.tree);// #1597: the question and its thumbs have their own row above this one.
- assert.equal(all.some(n=>n.type==='thumbs'||'data-feedback-slot'in(n.props??{})),false);const shares=all.filter(n=>n.type==='meal-share');assert.equal(shares.length,status==='ready'?1:0);
- if(status==='ready'){const row=all.find(n=>n.props.ref),last=row.props.children.filter(Boolean).at(-1);assert.equal(last.props['data-post-action-right'],true);assert.ok(nodes(last).includes(shares[0]));}
+ assert.equal(all.some(n=>n.type==='thumbs'||'data-feedback-slot'in(n.props??{})),false);const shares=all.filter(n=>n.type==='meal-share');assert.equal(shares.length,status?1:0,'a public meal can be shared before its numbers');assert.ok(shares.every(share=>share.props.icon));
+ if(status){const row=all.find(n=>n.props.ref),last=row.props.children.filter(Boolean).at(-1);assert.equal(last.props['data-post-action-right'],true);assert.equal(last.props['aria-label'],'saveMeal','the bookmark ends the row');assert.ok(nodes(row.props.children.filter(Boolean).at(-2)).includes(shares[0]),'the link is right before it');}
  f.cleanup();
 });
 test('a ready Followers post does not mount a public share action',()=>{

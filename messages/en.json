@@ -726,6 +726,7 @@
       "shareMeal": "Share meal",
       "shareProfile": "Share profile",
       "cancelShare": "Cancel",
+      "linkCopiedToast": "Link copied.",
       "linkCopied": "Link copied",
       "shareFailed": "The meal could not be shared. Try again.",
       "shareRestricted": "Only meals set to Everyone can be shared with a link.",

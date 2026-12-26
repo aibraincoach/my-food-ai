@@ -28,7 +28,7 @@ export function useUpdateFailReason(reason:string|null|undefined):string{
 }
 const small='flex h-11 items-center justify-center rounded-[22px] px-[18px] text-[14px] font-semibold disabled:opacity-50 ';
 export const noticePrimary=small+'bg-text text-surface',noticeSecondary=small+'border border-line bg-white text-text';
-const failedButton='flex h-11 items-center justify-center rounded-thumb px-[18px] text-[14px] font-semibold disabled:opacity-50 ',failedPlain=failedButton+'border border-line bg-white text-text';
+const failedButton='flex h-11 items-center justify-center rounded-thumb px-[18px] whitespace-nowrap max-[359px]:flex-auto max-[359px]:px-2 text-[14px] font-semibold disabled:opacity-50 ',failedPlain=failedButton+'border border-line bg-white text-text';
 const box='phrases flex flex-col gap-2.5 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-[13px] leading-[1.5] text-accent-deep';
 /** A meal that never got its numbers. On its own page, editing means the correction field below; elsewhere it opens that page. */
 export function MealFailed({postId,reason,photo,page=false,onRetried,onDelete}:{postId:string;reason:string|null|undefined;photo:boolean;page?:boolean;onRetried:()=>void;onDelete:()=>void}){
@@ -36,7 +36,7 @@ export function MealFailed({postId,reason,photo,page=false,onRetried,onDelete}:{
  const why=key==='failureMeal'||key==='failureAnalysisRefused'?t(photo?'nutritionFailedPhoto':'nutritionFailedMeal'):said;
  return <div data-meal-failed className="phrases flex flex-col gap-2.5 text-[13px] leading-[1.5]">
   <p className="flex gap-2 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-text"><Icon name="alert" size={18} className="mt-px shrink-0 text-accent-deep"/><span className="min-w-0">{why}</span></p>
-  <div className="flex flex-wrap gap-2"><button type="button" disabled={retrying} onClick={retry} className={failedButton+'bg-text text-surface'}>{retrying?t('retrying'):t('tryAgain')}</button>
+  <div className="flex flex-wrap gap-2 max-[359px]:flex-nowrap"><button type="button" disabled={retrying} onClick={retry} className={failedButton+'bg-text text-surface'}>{retrying?t('retrying'):t('tryAgain')}</button>
    {page?<button type="button" onClick={()=>document.getElementById('comment-field')?.focus()} className={failedPlain}>{t('editMeal')}</button>:<Link href={`/posts/${postId}#comment-field`} className={failedPlain}>{t('editMeal')}</Link>}
    <button type="button" onClick={onDelete} className={failedPlain}>{t('delete')}</button></div>
   {error&&<p role="alert">{t(error.key)}</p>}

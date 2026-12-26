@@ -15,8 +15,7 @@ const VENUE_SHEET_PANEL =
   'gap-0 overflow-hidden overflow-y-hidden pb-0 pt-sheet-top desktop:bottom-auto desktop:top-1/2 desktop:left-1/2 desktop:max-h-[min(660px,calc(100dvh-48px))] desktop:w-[440px] desktop:max-w-[440px] desktop:-translate-x-1/2 desktop:-translate-y-1/2 desktop:rounded-[20px] desktop:shadow-[0_12px_40px_rgba(26,25,23,0.2)] desktop:inset-x-auto desktop:[&>:first-child]:hidden !outline-none focus:!outline-none focus-visible:!outline-none';
 
 function venueNameClass(locale: string) {
-  const base = 'block text-balance text-[15px] font-semibold text-text [overflow-wrap:anywhere]';
-  return locale === 'ja' ? `${base} [word-break:auto-phrase]` : base;
+  return 'block text-balance text-[15px] font-semibold text-text ' + (locale === 'ja' ? 'phrases' : '[overflow-wrap:anywhere]');
 }
 
 function venueLine(venue: VenueResult, current: boolean, t: ReturnType<typeof useTranslations>, locale: string) {
@@ -170,7 +169,7 @@ function ChooseVenueSheetBody({
   const searchOpen = Boolean(query.trim());
 
   return (
-    <div data-venue-sheet="" className={`flex min-h-0 flex-1 flex-col ${searchOpen ? 'min-h-[min(68dvh,580px)]' : ''}`}>
+    <div data-venue-sheet="" className={`flex flex-1 flex-col ${searchOpen ? 'min-h-[min(68dvh,580px)]' : 'min-h-0'}`}>
       <div className="shrink-0">
         <div className="flex min-h-tap items-center justify-between gap-3">
           <h2 className="text-sheet-head">{t('choosePlace')}</h2>

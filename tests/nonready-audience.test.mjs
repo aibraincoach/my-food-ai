@@ -34,7 +34,7 @@ test('widening requires confirmation and cancel writes nothing',async()=>{const 
 for(const mode of ['lost','wrong'])test(`${mode} save outcome locks stale handlers until authenticated reinspection`,async()=>{
  const f=fixture({start:'only_me',mode});await f.open();await f.choose('everyone');const stale=f.button('makePublic').props.onClick;await stale();await f.flush();assert.equal(f.sheet().props.disabled,true);assert.equal(f.sheet().props.value,'only_me');await stale();await f.choose('followers');assert.equal(f.updates.length,1);f.sheet().props.onClose();await f.flush();await f.open();assert.equal(f.sheet().props.value,'everyone');assert.equal(f.sheet().props.disabled,false);assert.deepEqual(f.calls,['GET','PATCH','GET']);
 });
-test('owner-only non-ready editor is mounted in the real detail and only an owner's meal for everyone can be shared',()=>{
+test('owner-only non-ready editor is mounted in the real detail and only the meal of its owner, open to everyone, can be shared',()=>{
  const detail=readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8');assert.match(detail,/owner&&detail.post.visibility!=='everyone'&&<MealVisibilityControl/);
  const header=readFileSync(new URL('../src/components/PostDetailHeader.tsx',import.meta.url),'utf8');assert.match(header,/owner&&post\?\.visibility==='everyone'&&post.share_code&&<MealShare/);
 });
