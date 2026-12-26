@@ -82,6 +82,23 @@ const link=async(locale,all)=>{const s=all.post.share;for(const width of [390,32
  if(shots)await page.screenshot({path:`${shots}/${engine}-link-copied-${width}-${locale}.png`});assert.deepEqual(errors,[]);await close();}};
 const pushSheet=async(locale,all)=>{const f=all.feed,{page,errors,close}=await open(`states=working&locale=${locale}`,'default');await page.evaluate(()=>window.dispatchEvent(new Event('meal-push-prompt-open')));const sheet=page.getByRole('dialog');await sheet.getByRole('button',{name:f.enableNotifications}).waitFor();if(shots){await page.waitForTimeout(300);await page.screenshot({path:`${shots}/${engine}-push-sheet-${locale}.png`});}
  if(locale==='ja')assert.deepEqual(await splitPhrases(page,'[role="dialog"]'),[]);await sheet.getByRole('button',{name:f.notNow}).click();await sheet.waitFor({state:'detached'});assert.deepEqual(errors,[]);await close();};
+// The designer's last points, measured.
+const small=async(locale,all)=>{const s=all.post.share;
+ for(const state of ['working','ready']){const {page,errors,close}=await open(`page=1&states=${state}&locale=${locale}`),head=page.locator('[data-meal-header]').last();await head.getByRole('button',{name:s.copyLink}).waitFor();await page.getByRole('button',{name:locale==='ja'?/食分の数を編集/:/Edit servings/}).first().waitFor();
+  const got=await head.evaluate((node,label)=>{const handle=node.querySelector('[data-i18n-stored=handle]'),button=[...node.querySelectorAll('button')].find(one=>(one.getAttribute('aria-label')??one.textContent).trim()===label||one.textContent.includes(label)),range=document.createRange();range.selectNodeContents([...button.querySelectorAll('[data-action-label]')].find(one=>one.textContent.trim()===label)??button);return{shown:handle.clientWidth,needed:handle.scrollWidth,text:range.getBoundingClientRect().right};},s.copyLink);
+  assert.ok(got.needed<=got.shown,`${locale} ${state}: the handle is whole `+JSON.stringify(got));assert.ok(Math.abs(got.text-321)<=4&&got.text<=330,`Copy link ends at the menu `+JSON.stringify(got));
+  // Only a handle longer than its room is cut, and the amount beside it never is.
+  const long=await head.evaluate(node=>{const handle=node.querySelector('[data-i18n-stored=handle]'),was=handle.textContent;handle.textContent='mei_the_very_long_handle';const amount=handle.nextElementSibling,out={cut:handle.scrollWidth>handle.clientWidth,room:handle.clientWidth,amount:amount.scrollWidth<=amount.clientWidth+1};handle.textContent=was;return out;});
+  assert.ok(long.cut&&long.amount&&long.room>=(locale==='en'?90:80),`${locale} ${state} `+JSON.stringify(long));assert.deepEqual(errors,[]);await close();}
+ const {page,errors,close}=await open(`states=ready&locale=${locale}`),box=async one=>{const b=await one.boundingBox();return[b.x,b.x+b.width,b.width,b.height].map(Math.round);},icon=page.getByRole('button',{name:s.copyLink,exact:true}),mark=page.locator('[data-bookmark],article button[aria-pressed]').last();await icon.waitFor();
+ const a=await box(icon),b=await box(mark);assert.equal(a[1],b[0],'the two 44 px areas touch: '+a+' | '+b);const drawn=await box(icon.locator('svg'));assert.ok(Math.abs((drawn[0]+drawn[1])/2-307.5)<=1.5,'the icon, drawn from 299 to 316 inside its 24 px: '+drawn);
+ assert.deepEqual(errors,[]);await close();
+ for(const [name,start,last] of [['push',page=>page.evaluate(()=>window.dispatchEvent(new Event('meal-push-prompt-open'))),all.feed.notNow],['delete',page=>page.evaluate(id=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id,post:window.__posts[0]}})),states.ready.id),null]]){
+  const {page,errors,close}=await open(`states=ready&locale=${locale}`,'default');await start(page);const sheet=page.getByRole('dialog');await sheet.locator('button').last().waitFor();await page.waitForTimeout(350);if(last)await sheet.getByRole('button',{name:last}).waitFor();
+  const got=await sheet.evaluate(node=>({under:node.getBoundingClientRect().bottom-Math.max(...[...node.querySelectorAll('button')].map(one=>one.getBoundingClientRect().bottom)),wrap:getComputedStyle(node.querySelector('h2')).textWrap||getComputedStyle(node.querySelector('h2')).textWrapStyle,text:node.innerText}));
+  assert.equal(Math.round(got.under),24,`${name}: 24 px under the last button`);if(got.wrap)assert.match(got.wrap,/balance/);assert.doesNotMatch(got.text,/[a-z]'[a-z]/i,'curly apostrophes');if(locale==='ja')assert.doesNotMatch(got.text,/。[ \t]+\S/);
+  if(name==='delete'){assert.ok(got.text.replaceAll('\u200b','').includes(locale==='ja'?'この食事を削除しますか？':'Delete this meal?'));assert.equal(await sheet.getByRole('button',{name:all.postMenu.deletePost}).evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(176, 42, 45)');}
+  assert.deepEqual(errors,[]);await close();}};
 // The question under the numbers, its answers, and what a refusal looks like.
 const thumbsRow=async(locale,all)=>{const p=all.postMenu;for(const [query,width,size] of [['',390,'home'],['',1280,'desktop'],['page=1&',390,'page']]){
  const {page,errors,close}=await open(`${query}states=ready&locale=${locale}`,'none',width),up=page.getByRole('button',{name:p.acceptAnalysis}).first(),down=page.getByRole('button',{name:p.correctAnalysis}).first();
@@ -102,8 +119,8 @@ const thumbsRow=async(locale,all)=>{const p=all.postMenu;for(const [query,width,
 // ONLY_PART=waits|answers runs one half, so the halves can run side by side.
 const part=process.env.ONLY_PART;
 try{
- if(part!=='waits')for(const locale of locales){const all=locale==='ja'?JA:EN;await failed(locale,all,all.post);await thumbsRow(locale,all);await link(locale,all);await pushSheet(locale,all);}
- if(part!=='answers'){
+ if(part!=='waits')for(const locale of locales){const all=locale==='ja'?JA:EN;if(part==='small'){await small(locale,all);continue;}await failed(locale,all,all.post);await thumbsRow(locale,all);await link(locale,all);await small(locale,all);await pushSheet(locale,all);}
+ if(part!=='answers'&&part!=='small'){
  for(const locale of locales)for(const width of [390,1280]){const m=(locale==='ja'?JA:EN).post,size=width===390?'phone':'desktop';
   const heights=new Set();
   for(const push of ['none','default','denied','on']){
@@ -132,18 +149,18 @@ try{
   const seen={};
   for(const [name,state,push] of [['time','working','none'],['offer','working','default'],['blocked','working','denied'],['on','working','on'],['busy','busy','none'],['longer','longer','none'],['longerOn','longer','on'],['longerOffer','longer','default']]){
    const {page,errors,close}=await open(`page=1&states=${state}&locale=${locale}`,push),block=page.locator('[data-meal-waiting]');await block.waitFor();
-   await page.getByText(name.startsWith('longer')?m.waitTakingLonger:name==='busy'?m.databaseBusy:/Usually about 1 minute|通常、\u200b?約1分/).waitFor();if(name.toLowerCase().endsWith('offer'))await block.getByRole('button',{name:m.waitTurnOn}).waitFor();if(name==='longer')await block.getByText(m.longerNotifyOff).waitFor();if(name==='longerOn')await block.getByText(m.longerNotifyOn).waitFor();if(name==='on')await block.getByText(m.leaveNotifyOn).waitFor();
+   await page.getByText(name.startsWith('longer')?m.waitTakingLonger:name==='busy'?m.databaseBusy:/Usually about 1\u00a0minute|通常、\u200b?約1分/).waitFor();if(name.toLowerCase().endsWith('offer'))await block.getByRole('button',{name:m.waitTurnOn}).waitFor();if(name==='longer')await block.getByText(m.longerNotifyOff).waitFor();if(name==='longerOn')await block.getByText(m.longerNotifyOn).waitFor();if(name==='on')await block.getByText(m.leaveNotifyOn).waitFor();
    seen[name]=await block.innerText();assert.ok(seen[name].startsWith(m.workingOutNutrition));assert.equal(await block.getByRole('button').count(),name.toLowerCase().endsWith('offer')?1:0);
    if(name==='offer'){const button=block.getByRole('button');await button.scrollIntoViewIfNeeded();const box=await button.boundingBox(),look=await button.evaluate(node=>{const style=getComputedStyle(node);return[style.fontSize,style.fontWeight,style.textDecorationLine];});
     assert.deepEqual(look,['13px','600','underline']);await page.mouse.click(box.x+4,box.y-10);assert.equal(await page.evaluate(()=>window.__events[0]?.[0]),'meal-push-prompt-open','44 px to press');}
    if(name==='blocked')assert.equal(seen[name].split('\n').filter(Boolean).at(-1),m.leaveNotifyBlocked,'one line, no button');
    assert.deepEqual(errors,[]);await shot(page,`page-${name}-${locale}`);await close();
   }
-  if(locale==='en'){assert.match(seen.time,/Usually about 1 minute right now\. Most finish within 3 minutes\./);assert.doesNotMatch(seen.time,/notification/i);assert.doesNotMatch(seen.longer,/Usually about/);}
+  if(locale==='en'){assert.match(seen.time,/Usually about 1\u00a0minute right now\. Most finish within 3\u00a0minutes\./);assert.doesNotMatch(seen.time,/notification/i);assert.doesNotMatch(seen.longer,/Usually about/);}
   else assert.doesNotMatch(Object.values(seen).join('\n'),/。[ \t]+\S/,'no space after a Japanese full stop');
-  const typed=await open(`page=1&states=typed&locale=${locale}`);await typed.page.getByText(/Usually about 1 minute right now|通常、\u200b?約1分/).waitFor();assert.doesNotMatch(await typed.page.locator('[data-meal-waiting]').innerText(),/Most finish|以内に/,'the same number is not said twice');await typed.close();
+  const typed=await open(`page=1&states=typed&locale=${locale}`);await typed.page.getByText(/Usually about 1\u00a0minute right now|通常、\u200b?約1分/).waitFor();assert.doesNotMatch(await typed.page.locator('[data-meal-waiting]').innerText(),/Most finish|以内に/,'the same number is not said twice');await typed.close();
   const tips=await open(`page=1&tips=1&states=working&locale=${locale}`);await tips.page.locator('[data-wait-tip]').waitFor();assert.ok(!(await tips.page.locator('[data-meal-waiting]').innerText()).includes(m.leaveNotifyBlocked)&&!(await tips.page.locator('[data-meal-waiting]').innerText()).includes(m.leaveNotifyPrompt),'the first tip already says it');await shot(tips.page,`page-tip-${locale}`);await tips.page.getByRole('button',{name:m.waitTipNext}).click();await shot(tips.page,`page-tip2-${locale}`);await tips.close();
-  assert.deepEqual(await bold(typed0=>typed0,locale),locale==='ja'?['1分','3分']:['1 minute','3 minutes']);
+  assert.deepEqual(await bold(typed0=>typed0,locale),locale==='ja'?['1分','3分']:['1\u00a0minute','3\u00a0minutes']);
 
  }
  }

@@ -100,7 +100,7 @@ test('waiting card lines: down, busy, ordinary wait', () => {
   assert.match(card, /<WaitExpectationLines[^>]*post=/);
   assert.doesNotMatch(card, /queue-traffic/);
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
-  assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");
+  assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it’s back.");
   assert.equal(messages.post.databaseBusy, 'The USDA food database is busy. Retrying automatically.');
   assert.equal(messages.post.workingOutNutrition, 'Working out the nutrition…');
 });
@@ -204,7 +204,7 @@ test('the day summary and notice copy follow the waiting state', () => {
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   assert.equal(messages.days.consumedSoFarSummary, 'Consumed so far: {kcal} kcal · {count, plural, one {1 meal} other {{count} meals}}, {waiting} waiting');
   assert.equal(messages.days.waitingDatabaseSummary, 'Waiting for the food database · {count, plural, one {1 meal} other {{count} meals}}');
-  assert.equal(messages.days.dayOutageDown, "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it's back.");
+  assert.equal(messages.days.dayOutageDown, "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it’s back.");
   assert.equal(messages.days.dayOutageBusy, 'The food database is busy. {count, plural, =1 {This meal} other {These meals}} will finish soon.');
   assert.equal(messages.days.waitingRowLabel, 'Waiting');
 });
@@ -218,7 +218,7 @@ test('DaysView shows a waiting day summary, notice and waiting rows, and no empt
   const tree = renderComponent('DaysView', {desktop: false, days: {}}, {initialMonths: {'2026-12': summary}, earliest: '2026-12-01', today: '2026-12-21', zone: 'UTC', initialDay: day});
   const body = text(tree);
   assert.match(body, /Waiting for the food database · 2 meals/);
-  assert.match(body, /The USDA food database is down\. 2 meals will finish when it's back\./);
+  assert.match(body, /The USDA food database is down\. 2 meals will finish when it’s back\./);
   assert.match(body, /Soup/);
   assert.match(body, /Meal/);
   assert.match(body, /Waiting/);

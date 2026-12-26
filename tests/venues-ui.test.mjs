@@ -661,7 +661,7 @@ test('remove confirm uses neutral title, muted body and filled destructive confi
   tree = sheet.render({...base, onPick: async () => {}});
   const title = nodes(tree).find(node => node.type === 'h3');
   assert.match(title?.props?.className ?? '', /text-text/);
-  const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('B02A2D') && !String(node.props?.className ?? '').includes('underline'));
+  const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('bg-accent-deep') && !String(node.props?.className ?? '').includes('underline'));
   assert.ok(confirm);
   const row = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('grid-cols-2'));
   assert.ok(row, 'remove buttons share one equal-width row');

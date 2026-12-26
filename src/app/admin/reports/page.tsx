@@ -68,7 +68,7 @@ function Reasons({report}:{report:AdminListedReport}){
 function Took({report,bench}:{report:AdminListedReport;bench:ReturnType<typeof parseWaitBenchmark>}){
  if(report.analysis_duration_ms===null)return null;
  const kind=mealKindLabel(report.meal_kind),slow=reportSlowerThanP90(report.analysis_duration_ms,report.meal_kind,bench);
- return <><span className="block font-semibold">{formatReportDuration(report.analysis_duration_ms/1000)}</span>{kind?<span className={'block text-[12px] '+(slow?'text-[#c62828]':'text-muted')}>{kind}{slow?' · '+copy.reportSlowerThanP90:null}</span>:null}</>;
+ return <><span className="block font-semibold">{formatReportDuration(report.analysis_duration_ms/1000)}</span>{kind?<span className={'block text-[12px] '+(slow?'text-accent-deep':'text-muted')}>{kind}{slow?' · '+copy.reportSlowerThanP90:null}</span>:null}</>;
 }
 /** On a phone every report is a card; a table there would have to be moved sideways. */
 function ReportCard({report,back,zone,number,children}:{report:AdminListedReport;back:string;zone:string;number?:boolean;children:ReactNode}){
@@ -76,6 +76,7 @@ function ReportCard({report,back,zone,number,children}:{report:AdminListedReport
   {number?null:<div className="shrink-0"><MealTile report={report}/></div>}
   <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
    <p className="flex w-full items-baseline justify-between gap-3"><b className="min-w-0 truncate font-semibold">{person(report)}</b><span className="shrink-0 text-[12px] text-muted"><ConsoleTime value={report.created_at} zone={zone}/></span></p>
+   {report.meal_deleted||!report.meal_caption.trim()?null:<p data-report-meal className="line-clamp-2 max-w-full [overflow-wrap:anywhere]">{report.meal_caption.trim()}</p>}
    {children}
    {report.note.trim()?<p className="max-w-full [overflow-wrap:anywhere]">{report.note.trim()}</p>:null}
    <span className="flex min-h-tap items-center"><MealLink report={report} back={back}/></span>

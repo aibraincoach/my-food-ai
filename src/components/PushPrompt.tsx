@@ -89,7 +89,7 @@ export default function PushPrompt() {
     finally { setBusy(false); }
   };
   if (!account) return null;
-  return <Sheet open={Boolean(account)} onClose={() => { if (!busy) dismiss(); }} label={t('notificationsQuestion')}>
+  return <Sheet modal open={Boolean(account)} onClose={() => { if (!busy) dismiss(); }} label={t('notificationsQuestion')}>
     <h2 className="phrases pr-11 text-[18px] font-semibold text-text">{t('notificationsQuestion')}</h2>
     <p className="phrases text-detail text-muted">{t('notificationsHint')}</p>
     {error && <p role="alert" className="phrases text-detail">{t('notificationsEnableFailed')}</p>}

@@ -149,7 +149,7 @@ function ChooseVenueSheetBody({
         {removeError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')}</p>}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" disabled={moving} className="min-h-field-h min-w-0 w-full truncate px-2" onClick={() => setConfirmRemove(false)}>{t('cancel')}</Button>
-          <button type="button" disabled={moving} className="min-h-field-h min-w-0 w-full truncate rounded-field bg-[#B02A2D] px-2 text-[15px] font-semibold text-white disabled:opacity-50" onClick={async () => {
+          <button type="button" disabled={moving} className="min-h-field-h min-w-0 w-full truncate rounded-field bg-accent-deep px-2 text-[15px] font-semibold text-white disabled:opacity-50" onClick={async () => {
             setMoving(true); setRemoveError(false);
             try { if (onRemove) await onRemove(); } catch { setRemoveError(true); } finally { setMoving(false); }
           }}>{moving ? t('moving') : t('removePlace')}</button>

@@ -43,6 +43,8 @@ try{for(const [size,width] of [['desktop',1280],['phone',390]])for(const name of
   assert.deepEqual(await page.locator('main *').evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length&&node.getBoundingClientRect().right>innerWidth+.5).map(node=>node.outerHTML.slice(0,120))),[]);
   const open=await rows.nth(0).getByRole('link',{name:'Open meal'}).evaluate(node=>node.parentElement.getBoundingClientRect().height);assert.ok(open>=43.5,'Open meal '+open);
   const head=rows.nth(0).locator('p').first();assert.match(await head.innerText(),/^@ayu_t\s+Dec 25/);
+  // The meal's own words, under the handle and before the reasons.
+  const meal=rows.nth(0).locator('[data-report-meal]');assert.equal(await meal.innerText(),'Breakfast at home');assert.deepEqual(await meal.evaluate(node=>{const s=getComputedStyle(node);return[s.fontSize,s.color];}),['13px','rgb(26, 25, 23)']);assert.ok((await meal.boundingBox()).y<(await rows.nth(0).locator('li').first().boundingBox()).y&&(await meal.boundingBox()).y>(await head.boundingBox()).y);assert.equal(await rows.nth(7).locator('[data-report-meal]').count(),0,'a removed meal has no words');
   if(name==='owner'){const blocks=page.locator('[data-totals-block]');assert.equal(await blocks.count(),2);assert.deepEqual(await blocks.nth(0).locator('dt').allInnerTexts(),['Thumbs up','Thumbs down','Too slow','Data wrong','Other','No reason']);assert.deepEqual((await blocks.nth(0).locator('dd').allInnerTexts()).map(text=>text.replace(/\s+/g,' ')),['184','37 17% of answers','14','19','6','9']);
    assert.deepEqual(await blocks.nth(0).getByText('184',{exact:true}).evaluate(node=>{const s=getComputedStyle(node);return[s.fontSize,s.fontWeight];}),['24px','300']);}
  }

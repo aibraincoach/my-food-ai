@@ -91,7 +91,7 @@ export default function EstimateFeedbackSheet({
   const chars = Array.from(note).length;
 
   return (
-    <Sheet open={open} onClose={close} label={t('estimateWhatWrong')} modal panelStyle={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
+    <Sheet open={open} onClose={close} label={t('estimateWhatWrong')} modal>
       <h2 className="pr-11 text-[18px] font-semibold text-text">{t('estimateWhatWrong')}</h2>
       <p className="text-detail text-muted">{t('estimateChooseReasons')}</p>
       <ul className="flex flex-col">

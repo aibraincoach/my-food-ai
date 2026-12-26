@@ -70,7 +70,7 @@ export default function TokenShown({token,mode,access_kind,expires_at,onLeave}:{
 
     </div>
     <div className="mt-auto px-inset pt-6 pb-[calc(34px+env(safe-area-inset-bottom))]"><Button variant="secondary" style={{ borderColor: 'var(--color-text)', borderWidth: 1.5, height: 50, borderRadius: 14 }} onClick={() => isLink || copied ? leave() : setLeaving(true)}>{t('done')}</Button><p className="mt-4 text-center text-[13px] font-semibold">{t(isLink?'noLinkAgain':'noTokenAgain')}</p></div>
-    {!isLink&&<Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }} open={leaving} onClose={() => setLeaving(false)} label={t('noTokenAgain')}>
+    {!isLink&&<Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10 }} open={leaving} onClose={() => setLeaving(false)} label={t('noTokenAgain')}>
       <h2 className="text-sheet-head">{t('noTokenAgain')}</h2>
       <Button onClick={leave}>{t('leave')}</Button><Button variant="secondary" onClick={() => setLeaving(false)}>{t('stay')}</Button>
     </Sheet>}

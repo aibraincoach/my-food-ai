@@ -35,7 +35,7 @@ export function MealFailed({postId,reason,photo,page=false,onRetried,onDelete}:{
  const t=useTranslations('post'),{retrying,error,retry}=useRetryMeal(postId,onRetried),said=useFailReason(reason),key=failureMessageKey(reason);
  const why=key==='failureMeal'||key==='failureAnalysisRefused'?t(photo?'nutritionFailedPhoto':'nutritionFailedMeal'):said;
  return <div data-meal-failed className="phrases flex flex-col gap-2.5 text-[13px] leading-[1.5]">
-  <p className="flex gap-2 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-text"><Icon name="alert" size={18} className="mt-px shrink-0 text-accent-deep"/><span className="min-w-0">{why}</span></p>
+  <p className="flex gap-2 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-text"><Icon name="alert" size={18} className="mt-px shrink-0 text-accent-deep"/><span className="min-w-0 text-pretty">{why}</span></p>
   <div className="flex flex-wrap gap-2 max-[359px]:flex-nowrap"><button type="button" disabled={retrying} onClick={retry} className={failedButton+'bg-text text-surface'}>{retrying?t('retrying'):t('tryAgain')}</button>
    {page?<button type="button" onClick={()=>document.getElementById('comment-field')?.focus()} className={failedPlain}>{t('editMeal')}</button>:<Link href={`/posts/${postId}#comment-field`} className={failedPlain}>{t('editMeal')}</Link>}
    <button type="button" onClick={onDelete} className={failedPlain}>{t('delete')}</button></div>
