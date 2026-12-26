@@ -61,7 +61,7 @@ try{
   asked=[];answers={[id(1)]:{...states.photo,numbers:'ready',items:[item],pending_photos:[]}};
   const {page,errors}=await open('states=photo,none',{clock:true}),first=page.locator('article').first(),second=page.locator('article').nth(1);
   const before=[await first.boundingBox(),await second.boundingBox()];
-  await page.clock.runFor(10_000);assert.equal(asked.length,0,'not asked at once');await page.clock.runFor(6_000);
+  await page.clock.runFor(8_000);assert.equal(asked.length,0,'not asked at once');await page.clock.runFor(6_000);
   await first.getByText(/520/).first().waitFor();await page.clock.runFor(1_000);
   const after=[await first.boundingBox(),await second.boundingBox()];assert.deepEqual(after,before,'the card and the one below stay where they were');
   await page.clock.runFor(400_000);assert.deepEqual(asked,[`/api/social/${id(1)}?unfinished=1`],'one answer is enough; a meal without a result isn\'t asked about');assert.deepEqual(errors,[]);await page.close();
@@ -78,10 +78,10 @@ try{
    assert.deepEqual(errors,[]);await page.close();
   }
  }
- {// A meal that stays unfinished is asked about four times, never for ever.
+ {// A meal that stays unfinished is asked about six times, never for ever.
   asked=[];answers={[id(1)]:states.photo};const {page}=await open('states=photo',{clock:true});
   for(let n=0;n<40;n++){await page.clock.runFor(10_000);await new Promise(resolve=>setTimeout(resolve,25));}
-  assert.equal(asked.length,4);await page.close();
+  assert.equal(asked.length,6);await page.close();
  }
  {// Signed out in the meantime, or no longer shared: it stops after the first answer.
   asked=[];answers={};const {page}=await open('states=photo',{clock:true});

@@ -31,5 +31,7 @@ test('a failed meal does not show the servings control (#1124)',()=>{
  const source=readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8');
  const header=readFileSync(new URL('../src/components/PostDetailHeader.tsx',import.meta.url),'utf8');
  assert.match(header,/!readOnly/,'drink and pending secondary state suppress servings in the streamed header');
- assert.match(source,/const showServings=detail\.post\.analysis_initialized_at!=null&&detail\.post\.status!=='failed';/);
+ assert.match(source,/const showServings=detail\.post\.status!=='failed';/);
+ assert.match(source,/servingsWait=\{detail\.post\.analysis_initialized_at==null\}/,'the amount is there from the start and can be changed once there are numbers');
+ assert.match(header,/disabled=\{busy\|\|wait\}/);
 });

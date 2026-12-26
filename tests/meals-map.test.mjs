@@ -633,9 +633,9 @@ test('composer: Show on the map is off by default and disabled with its reason',
 
 test('meal page control is owner-only, off unless public with a location, and saves through the owner route', async () => {
   const detail = readFileSync(new URL('../src/components/PostDetail.tsx', import.meta.url), 'utf8');
-  assert.match(detail, /owner&&detail\.post\.status==='ready'&&<MealMapControl/);
-  assert.match(detail, /owner&&\(detail\.post\.status!=='ready'\|\|detail\.post\.visibility!=='everyone'\)&&<MealVisibilityControl/);
-  const mounted = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'everyone', status: 'ready'}, {
+  assert.match(detail, /owner&&<MealMapControl/);
+  assert.match(detail, /owner&&detail\.post\.visibility!=='everyone'&&<MealVisibilityControl/);
+  const mounted = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'everyone'}, {
     fetch: async (url, init) => { assert.equal(url, `/api/posts/${uuid(1)}/map`); assert.equal(init.method, 'PATCH'); assert.deepEqual(JSON.parse(init.body), {show_on_map: true}); return Response.json({id: uuid(1), show_on_map: true}); },
   });
   let tree = mounted.render();
@@ -646,7 +646,7 @@ test('meal page control is owner-only, off unless public with a location, and sa
   tree = await mounted.flush();
   assert.equal(nodes(tree).find(node => node.type === 'button' && node.props.role === 'switch').props['aria-checked'], true);
 
-  const blocked = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'followers', status: 'ready'});
+  const blocked = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'followers'});
   tree = blocked.render();
   const disabled = nodes(tree).find(node => node.type === 'button' && node.props.role === 'switch');
   assert.equal(disabled.props.disabled, true);

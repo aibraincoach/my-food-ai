@@ -55,7 +55,6 @@ export async function GET(request: Request) {
     return NextResponse.json({
       queued: status.queued,
       running: status.running,
-      traffic: status.traffic,
     }, { headers });
   } catch (e) {
     return NextResponse.json(

@@ -110,7 +110,7 @@ export default function ProfileAvatarControl({
       </>}
       <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onPick} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
-      <Sheet open={menu} onClose={()=>{if(!busy){setError('');setMenu(false);}}} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
+      <Sheet open={menu} onClose={()=>{if(!busy){setError('');setMenu(false);}}} label={t('picture')} hideClose modal panelStyle={{paddingTop: 12}}>
        <h2 className="text-sheet-head">{t('picture')}</h2>
        <div className="my-1 flex justify-center"><Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={96} textClassName="text-[32px] font-semibold"/></div>
        {error?<><p role="alert" className="rounded-field bg-accent/10 px-[14px] py-3 text-[14px] text-accent-deep">{error}</p><Button disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col">

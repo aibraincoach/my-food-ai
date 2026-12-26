@@ -73,7 +73,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
           'Administrators can access meal records, captions, processing activity and reports to operate the service and investigate problems. Only me is an audience control for other app users; it does not prevent operational access by administrators.',
         ]},
         {title: 'Deleting meals and retaining records', paragraphs: [
-          'To delete a meal, open its menu and choose Delete post. It leaves the normal feed and its share link stops working. Profile → Recently deleted lets you restore it for 30 days. After that period, a scheduled purge deletes the meal’s database record and queues removal of its photos and derived images. Background cleanup can finish later; this is not an instant erasure of every copy.',
+          'To delete a meal, open its menu and choose Delete, then Delete meal. It leaves the normal feed and its share link stops working. Profile → Recently deleted lets you restore it for 30 days. After that period, a scheduled purge deletes the meal’s database record and queues removal of its photos and derived images. Background cleanup can finish later; this is not an instant erasure of every copy.',
           'To delete a Meds & vitamins entry, open it and choose Delete entry. It is deleted at once and is not kept in Recently deleted.',
           'The database cleanup rules select model-call traces older than 30 days, ordinary finished jobs older than 14 days, failed jobs older than 60 days and scheduler-run details older than 7 days. Jobs needed to reproduce corrections, leftovers or an active meal can remain with that meal. Cleanup runs in bounded batches, so these ages are eligibility thresholds rather than guaranteed deletion deadlines.',
           'The app does not currently offer a whole-account deletion button. Deleting a meal is not the same as deleting your account. Separate diagnostic records, operational records, provider records and backups do not all follow the meal’s 30-day restore window; no fixed erasure deadline for all of them is promised here.',
@@ -136,8 +136,8 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
           '管理者は、サービスの運用や問題の調査のために、食事、説明文、処理の記録、報告を見ることができます。「自分のみ」は他の利用者に対する公開範囲であり、運用する管理者によるアクセスを防ぐ設定ではありません。',
         ]},
         {title: '食事の削除と記録の保存', paragraphs: [
-          '食事のメニューから「投稿を削除」を選ぶと、通常のフィードから消え、共有リンクも使えなくなります。プロフィールの「最近削除した投稿」から30日間は復元できます。その後、定期処理で食事のデータを削除し、写真や派生画像の削除を順次実行します。バックグラウンドでの処理には時間がかかることがあり、すべてのコピーが即時に消えるわけではありません。',
-          '「薬・サプリ」の記録を削除するには、記録を開いて「記録を削除」を選びます。記録はすぐに削除され、「最近削除した投稿」には保存されません。',
+          '食事のメニューで「削除」、続けて「食事を削除」を選ぶと、通常のフィードから消え、共有リンクも使えなくなります。プロフィールの「削除した食事」から30日間は復元できます。その後、定期処理で食事のデータを削除し、写真や派生画像の削除を順次実行します。バックグラウンドでの処理には時間がかかることがあり、すべてのコピーが即時に消えるわけではありません。',
+          '「薬・サプリ」の記録を削除するには、記録を開いて「記録を削除」を選びます。記録はすぐに削除され、「削除した食事」には保存されません。',
           'データベースの削除規則では、モデル呼び出しの記録は30日、通常の完了した処理は14日、失敗した処理は60日、定期処理の実行詳細は7日を過ぎると削除対象になります。修正、食べ残し、実行中の食事に必要な処理の情報は、その食事とともに残ることがあります。少量ずつ削除するため、この日数は削除対象になる時期であり、削除完了の期限ではありません。',
           '現在、アプリ内にはアカウント全体を削除するボタンはありません。食事の削除はアカウントの削除とは異なります。診断情報、運用記録、提供者が保持する記録、バックアップのすべてが食事と同じ30日の復元期間に従うわけではなく、すべての消去に共通する期限は保証していません。',
         ]},

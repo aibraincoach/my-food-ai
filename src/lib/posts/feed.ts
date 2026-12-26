@@ -1,5 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import {optionalRead} from './optional-read';
+import {readRefusedPhotos} from './refused-photos';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
 import {mextFoodNumber} from '../mext/record';
@@ -48,6 +49,12 @@ export interface FeedPost extends Partial<MealEngagement> {
   share_code?:string;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   itemsUnavailable?: boolean;
+  /** #2019: the numbers a meal had before the work now running, or before it failed. Never counted as eaten. */
+  previousItems?: FeedItem[];
+  /** Not finished, but it had an answer before: its age says nothing about this wait. */
+  answeredBefore?: true;
+  /** #2019: photos of mine that others aren't shown. */
+  refusedPhotos?: string[];
   revisionUnavailable?: boolean;
   mediaUnavailable?: boolean;
   expectedMediaIds?: string[];
@@ -77,6 +84,8 @@ export interface FeedPost extends Partial<MealEngagement> {
   caption: string;
   eaten_at: string;
   status: PostStatus;
+  needs_input?: unknown | null;
+  question?: string | null;
   photoUrl: string | null;
   slides: {id?:string;url:string;kind?:"photo"|"card";not_eaten?:boolean;width?:number;height?:number}[];
   count_text?: string | null;
@@ -158,7 +167,9 @@ function requiredPhotoUrl(owner:string,post:string,media:string,secret:string|nu
  return url;
 }
 
+const answeredBefore=(row:PostRow)=>row.status!=='ready'&&row.analysis_initialized_at?{answeredBefore:true as const}:{};
 export interface PostRow {
+  analysis_initialized_at?: string | null;
   share_code?:string;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   fail_reason?: string | null;
@@ -201,12 +212,14 @@ export async function toFeedPost(
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides.find(slide=>slide.kind==='photo')?.url ?? null;
-  const [linkStatus, engagement] = await Promise.all([
+  const [linkStatus, engagement, refused] = await Promise.all([
     optionalRead('link-status',()=>ownerLinkStatuses(supabase,viewerId,[row]),new Map<string,boolean>()),
     optionalMealEngagement(supabase,[row.id]),
+    readRefusedPhotos(supabase,viewerId,[row.id]),
   ]);
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
+  const previousItems = row.status === "ready" ? [] : known?.items ?? toFeedItems(await optionalRead('previous-items', () => getCurrentItems(supabase, row.id), []));
 
   const {data:saved,error:savedError}=await supabase.from('saved_meals').select('id').eq('source_post_id',row.id).maybeSingle();
   if(savedError)throw new Error('Saved meal state could not be read.');
@@ -236,6 +249,7 @@ export async function toFeedPost(
     slides,
     created_at: row.created_at,
     items,
+    ...(previousItems.length?{previousItems}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}),
     count_text: (items[0] as FeedItem & {count_text?:string|null})?.count_text??null,
   };
 }
@@ -281,9 +295,11 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     return new Map((data ?? []).map(entry => [entry.id, {handle: String(entry.handle ?? ''), avatar_media_id: entry.avatar_media_id ?? null}]));
   }, new Map<string, {handle: string; avatar_media_id: string | null}>());
   const beforeRead = revisions();
+  const waiting = rows.filter(row => row.status !== 'ready').map(row => row.id);
+  const previousRead = waiting.length ? optionalRead('previous-items', () => getCurrentItemsForPosts(db, waiting), new Map<string, CurrentItem[]>()) : Promise.resolve(new Map<string, CurrentItem[]>());
   const nutritionRead = beforeRead.then(() => optionalRead('items', () => getCurrentItemsForPosts(db, ready.map(row => row.id)), new Map<string, CurrentItem[]>()));
   const afterRead = nutritionRead.then(() => revisions());
-  const [media, nutrition, saved, urls, profiles, before, after, linkStatus, engagement] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead, optionalMealEngagement(db,ids)]);
+  const [media, nutrition, saved, urls, profiles, before, after, linkStatus, engagement, previous, refused] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead, optionalMealEngagement(db,ids), previousRead, readRefusedPhotos(db,viewerId,ids)]);
   const unstable = new Set(ready.filter((_,index) => before === null || after === null || JSON.stringify(before[index]) !== JSON.stringify(after[index])).map(row=>row.id));
   const revisionById = new Map(ready.map((row,index) => [row.id, !unstable.has(row.id) ? after?.[index] : null]));
   return rows.map(row => {
@@ -302,7 +318,8 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
       user_id: row.user_id, handle: profile.handle, avatar_media_id: profile.avatar_media_id,
       id: row.id, ...(row.visibility?{visibility:row.visibility}:{}),
     ...(row.visibility==='everyone'&&row.user_id===viewerId&&row.share_code?{share_code:row.share_code}:{}),caption: row.caption, eaten_at: row.eaten_at, status: row.status, created_at: row.created_at,
-      photoUrl: slides.find(slide=>slide.kind==='photo')?.url ?? null, slides, items, count_text: items[0]?.count_text ?? null };
+      photoUrl: slides.find(slide=>slide.kind==='photo')?.url ?? null, slides, items, count_text: items[0]?.count_text ?? null,
+      ...(previous.get(row.id)?.length?{previousItems:toFeedItems(previous.get(row.id)!)}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}) };
   });
 }
 
@@ -318,7 +335,7 @@ export function eatenMicros(value: string): bigint {
 export const VISIBLE_MEAL_FILTER="needs_input.is.null,status.eq.failed";
 
 // Stable keyset pagination by eaten_at (when the meal was eaten): the ID breaks ties between equal timestamps.
-export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)";
+export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,analysis_initialized_at,agent_token_id,agent_tokens(name)";
 
 // One group card: the first photo's post with every photo's foods and slides.
 export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined, byId: Map<string, FeedPost>): FeedPost {
@@ -330,6 +347,9 @@ export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined
     ...card,
     caption: members.find(member => member.caption?.trim())?.caption ?? "",
     items: members.flatMap(member => member.items),
+    // One part's old numbers aren't the group's.
+    previousItems: undefined,
+    refusedPhotos: members.flatMap(member => member.refusedPhotos ?? []),
     slides: members.flatMap(member => member.slides),
     photoUrl: card.photoUrl ?? members.find(member => member.photoUrl)?.photoUrl ?? null,
     group: { id: link.groupId, postIds: link.postIds, eatenAtMin: times[0], eatenAtMax: times[times.length - 1] },

@@ -11,7 +11,7 @@ function clock(){let now=1000,next=0;const timers=new Map();return{Date:class ex
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
 test('QueueTicker performs no timed ticks for a nonempty global queue; focus wakes once',async()=>{
- const fake=clock(),events=new EventTarget(),effects=[];let ticks=0;const exports={};vm.runInNewContext(compile(readFileSync(new URL('../src/components/QueueTicker.tsx',import.meta.url),'utf8')),{exports,window:events,CustomEvent,AbortSignal,...fake,fetch:async()=>{ticks++;return Response.json({queued:3,running:0,traffic:'low'});},require:n=>{if(n==='@/lib/cancellation')return cancellationModule;if(n==='react')return{useEffect:fn=>effects.push(fn)};throw Error(n);}});
+ const fake=clock(),events=new EventTarget(),effects=[];let ticks=0;const exports={};vm.runInNewContext(compile(readFileSync(new URL('../src/components/QueueTicker.tsx',import.meta.url),'utf8')),{exports,window:events,CustomEvent,AbortSignal,...fake,fetch:async()=>{ticks++;return Response.json({queued:3,running:0});},require:n=>{if(n==='@/lib/cancellation')return cancellationModule;if(n==='react')return{useEffect:fn=>effects.push(fn)};throw Error(n);}});
  exports.default();const cleanup=effects[0]();await turn();assert.equal(ticks,1);await fake.advance(600000);assert.equal(ticks,1);events.dispatchEvent(new Event('focus'));await turn();assert.equal(ticks,2);cleanup();
 });
 test('an unsettled upload card waits for the tab event or tab return, with no timed reads and no channel of its own (#1095)',async()=>{

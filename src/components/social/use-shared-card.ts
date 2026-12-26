@@ -3,8 +3,8 @@ import {useEffect,useRef,useState} from 'react';
 import {abortSignals} from '@/lib/cancellation';
 import {numbersOf} from '@/lib/social/shared-numbers';
 import type {SharedCard} from '@/lib/social/read';
-// Analysis takes about 40 seconds. Four looks, further and further apart, then the next visit shows the rest.
-export const LOOK_AGAIN_MS=[15_000,30_000,60_000,120_000] as const;
+// Most meals are ready after 20 to 40 seconds: looks at 10, 20 and 35 s, then further apart, then the next visit shows the rest.
+export const LOOK_AGAIN_MS=[10_000,10_000,15_000,30_000,60_000,120_000] as const;
 export const waitsForMore=(card:SharedCard)=>!card.group&&(['coming','updating'].includes(numbersOf(card))||Boolean(card.pending_photos?.length));
 /** Someone else's meal as it is now. Asks again only while something is missing and the card is on screen.
  * The reader needs an account, so a visitor or a first-meal guest sees the rest on the next visit. */

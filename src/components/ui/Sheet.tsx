@@ -6,11 +6,11 @@ import {createPortal} from 'react-dom';
 import {lockBodyScroll} from '@/lib/ui/scroll-lock';
 import {MODAL_LAYER,openModalFocus,modalReturnTarget,type FocusReturn} from '@/lib/ui/modal';
 import {Icon} from '@/components/ui/Icon';
-type Props={open:boolean;onClose:()=>void;children:ReactNode;label:string;closeLabel?:string;hideClose?:boolean;hideHandle?:boolean;confirmation?:boolean;modal?:boolean;panelStyle?:CSSProperties;initialFocus?:string;returnFocus?:FocusReturn};
+type Props={open:boolean;onClose:()=>void;children:ReactNode;label:string;closeLabel?:string;hideClose?:boolean;hideHandle?:boolean;confirmation?:boolean;modal?:boolean;panelStyle?:CSSProperties;panelClassName?:string;initialFocus?:string;returnFocus?:FocusReturn};
 const mountedSheets:HTMLDivElement[]=[];
 const subscribeMounted=()=>()=>{};
-/** Default sheets share focus with the pill; modal edits cover it and retain focus inside. */
-export function Sheet({open,onClose,children,label:title,closeLabel,hideClose=false,hideHandle=false,confirmation=false,modal=false,panelStyle,initialFocus,returnFocus}:Props) {
+/** Default sheets share focus with the pill; modal edits cover it and retain focus inside. Under the last button: 24 px, and on a phone 112 px where the pill lies over the sheet. */
+export function Sheet({open,onClose,children,label:title,closeLabel,hideClose=false,hideHandle=false,confirmation=false,modal=false,panelStyle,panelClassName,initialFocus,returnFocus}:Props) {
  const label=spoken(title);
   const t=useTranslations('postMenu');
   const panel=useRef<HTMLDivElement>(null);const close=useRef(onClose);const swipe=useRef<number|null>(null);const mounted=useSyncExternalStore(subscribeMounted,()=>true,()=>false);
@@ -38,7 +38,7 @@ export function Sheet({open,onClose,children,label:title,closeLabel,hideClose=fa
   if(!open||!mounted)return null;
   return createPortal(<div className={`pointer-events-none fixed inset-0 ${confirmation||modal?MODAL_LAYER:'z-40'}`}>
     <button type="button" tabIndex={-1} aria-label={closeLabel??t('closeSheet',{label})} onClick={onClose} className={`pointer-events-auto absolute inset-0 size-full ${confirmation?'bg-scrim':'bg-scrim-32'}`}/>
-    <div ref={panel} data-sheet-panel="" style={panelStyle} role="dialog" aria-modal={confirmation||modal?true:undefined} aria-label={label} tabIndex={-1} className={`pointer-events-auto absolute inset-x-0 bottom-0 mx-auto flex max-h-[calc(100%-env(safe-area-inset-top))] max-w-phone flex-col overflow-y-auto rounded-t-sheet bg-surface px-screen-x ${confirmation?'gap-[14px] pt-[10px] pb-[calc(40px+env(safe-area-inset-bottom))]':'gap-sheet-gap pt-sheet-top pb-[calc(112px+env(safe-area-inset-bottom))]'}`}>
+    <div ref={panel} data-sheet-panel="" style={panelStyle} role="dialog" aria-modal={confirmation||modal?true:undefined} aria-label={label} tabIndex={-1} className={`pointer-events-auto absolute inset-x-0 bottom-0 mx-auto flex max-h-[calc(100%-env(safe-area-inset-top))] max-w-phone flex-col overflow-y-auto rounded-t-sheet bg-surface px-screen-x desktop:pb-[calc(24px+env(safe-area-inset-bottom))] ${confirmation||modal?'pb-[calc(24px+env(safe-area-inset-bottom))]':'pb-[calc(112px+env(safe-area-inset-bottom))]'} ${confirmation?'gap-[14px] pt-[10px] ':modal?'gap-sheet-gap pt-sheet-top':'gap-sheet-gap pt-sheet-top'} ${panelClassName??''}`}>
       {!hideHandle&&<div className={`flex ${confirmation?'h-[5px]':hideClose?'h-handle-h':'h-[24px]'} shrink-0 items-start justify-center`} onTouchStart={event=>{swipe.current=event.touches[0].clientY;}} onTouchEnd={event=>{if(swipe.current!==null&&event.changedTouches[0].clientY-swipe.current>50)onClose();swipe.current=null;}}>
         <div aria-hidden="true" className={`${confirmation?'h-[5px]':'h-handle-h'} w-handle-w rounded-circle bg-ring`}/>
         {!hideClose&&!confirmation&&<button type="button" aria-label={closeLabel??t('closeSheet',{label})} className="absolute right-2 top-1 flex size-tap items-center justify-center text-muted" onClick={onClose}><Icon name="close" size={22}/></button>}

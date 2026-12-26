@@ -92,4 +92,15 @@ test('a group card sums every photo’s foods and shows every photo’s slide on
   assert.equal(totals.calories, 600);
   assert.equal(totals.protein_g, 30);
   assert.equal(mergeGroupedCard(p1, undefined, byId), p1, 'an ungrouped post is unchanged');
+  const again=mergeGroupedCard({...p1,status:'processing',answeredBefore:true,previousItems:[{id:'old'}]},link,byId);
+  assert.deepEqual([again.answeredBefore,again.previousItems],[true,undefined],'a group being worked out again shows no old numbers of one part, and no first wait');
+});
+
+test('a meal that is not finished says whether it had an answer before; a finished one and a first wait do not',async()=>{
+ const {createClient}=await import('@supabase/supabase-js'),{toFeedPost,toFeedPosts,FEED_POST_COLUMNS}=await import('../src/lib/posts/feed.ts');
+ const db=createClient('https://fixture.invalid','offline',{global:{fetch:async()=>Response.json([])}});
+ const row=(status,analysis_initialized_at)=>({id:'22222222-2222-4222-8222-222222222222',user_id:'11111111-1111-4111-8111-111111111111',status,analysis_initialized_at,caption:'Meal',created_at:'2026-12-17T00:00:00Z',eaten_at:'2026-12-17T00:00:00Z',visibility:'only_me'});
+ for(const [status,at,want] of [['processing','2026-12-17T00:01:00Z',true],['failed','2026-12-17T00:01:00Z',true],['processing',null,undefined],['ready','2026-12-17T00:01:00Z',undefined]])
+  assert.equal((await toFeedPosts(db,[row(status,at)],'UTC'))[0].answeredBefore,want,status+' '+at);
+ assert.match(FEED_POST_COLUMNS,/(^|,)analysis_initialized_at(,|$)/);
 });

@@ -13,7 +13,7 @@ const SENTENCES = {
   },
   privacyDelete: {
     en: 'To delete a Meds & vitamins entry, open it and choose Delete entry. It is deleted at once and is not kept in Recently deleted.',
-    ja: '「薬・サプリ」の記録を削除するには、記録を開いて「記録を削除」を選びます。記録はすぐに削除され、「最近削除した投稿」には保存されません。',
+    ja: '「薬・サプリ」の記録を削除するには、記録を開いて「記録を削除」を選びます。記録はすぐに削除され、「削除した食事」には保存されません。',
   },
   terms: {
     en: 'Meds & vitamins entries record only what you type. The app does not check a name, dose or time, does not remind you and does not warn about interactions.',
@@ -69,7 +69,7 @@ for (const lang of ['en', 'ja']) {
     } else {
       assert.match(rendered, /薬/);
       assert.match(rendered, /サプリメント/);
-      assert.match(rendered, /最近削除した投稿/);
+      assert.match(rendered, /削除した食事/);
       assert.match(rendered, /薬・サプリ/);
     }
   });

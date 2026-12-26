@@ -824,7 +824,7 @@
       "file": "src/app/api/posts/[id]/items/route.ts",
       "site": 1,
       "english": [
-        "Post not found."
+        "Meal not found."
       ]
     },
     {
@@ -838,7 +838,7 @@
       "file": "src/app/api/posts/[id]/items/route.ts",
       "site": 3,
       "english": [
-        "Post not found."
+        "Meal not found."
       ]
     },
     {
@@ -985,7 +985,7 @@
       "file": "src/app/api/posts/[id]/media/route.ts",
       "site": 1,
       "english": [
-        "Post not found."
+        "Meal not found."
       ]
     },
     {
@@ -1161,7 +1161,7 @@
       "file": "src/app/api/posts/[id]/restore/route.ts",
       "site": 2,
       "english": [
-        "Post could not be restored."
+        "Meal could not be restored."
       ]
     },
     {
@@ -1238,7 +1238,7 @@
       "file": "src/app/api/posts/[id]/route.ts",
       "site": 2,
       "english": [
-        "Post could not be deleted."
+        "Meal could not be deleted."
       ]
     },
     {
@@ -1259,7 +1259,7 @@
       "file": "src/app/api/posts/[id]/servings/route.ts",
       "site": 1,
       "english": [
-        "Post not found."
+        "Meal not found."
       ]
     },
     {
@@ -1274,7 +1274,7 @@
       "site": 3,
       "english": [
         "Wait for the initial meal analysis before changing servings.",
-        "Post not found.",
+        "Meal not found.",
         "Servings must be between 0.1 and 50.",
         "Servings could not be changed."
       ]
@@ -2106,7 +2106,7 @@
       "file": "src/app/api/transcribe/route.ts",
       "site": 6,
       "english": [
-        "Post not found."
+        "Meal not found."
       ]
     },
     {
