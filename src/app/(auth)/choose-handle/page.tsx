@@ -11,6 +11,7 @@ import {pendingHandle} from '@/lib/auth/pending-handle';
 import {redirect} from 'next/navigation';
 import {Button} from '@/components/ui/Button';
 import {AuthField} from '../_components/AuthField';
+import {SignOutButton} from '@/components/SignOutButton';
 import {AuthHeader,AuthErrorBanner} from '../_components/AuthPieces';
 
 type Props={searchParams:Promise<{error?:unknown;handle?:string;returnTo?:string;new?:string}>};
@@ -32,9 +33,14 @@ async function ChooseHandleContent({searchParams}:Props){
     <AuthHeader title={t('chooseHandle')} line={created==='1'?t('accountReady'):undefined}/>
     <form action={chooseHandle} className="flex flex-col gap-[14px]">
       {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
+      {created==='1'?<input type="hidden" name="new" value="1"/>:null}
       {message&&!handleError?<AuthErrorBanner>{message}</AuthErrorBanner>:null}
       <AuthField label={t('handle')} name="handle" type="text" defaultValue={handle} required maxLength={HANDLE_MAX_LENGTH} autoComplete="nickname" placeholder={t('handlePlaceholder')} help={handleError?undefined:t('handleHelp')} error={handleError}/>
       <Button type="submit" className="!rounded-[24px]">{t('continue')}</Button>
     </form>
+    <div className="mt-[2px] flex flex-col items-center text-center">
+      {user.email?<p className="phrases max-w-full text-[13px] leading-[1.5] text-muted">{t.rich('signedInAs',{email:user.email,b:chunks=><span data-signed-in-email className="[overflow-wrap:anywhere]">{chunks}</span>})}</p>:null}
+      <SignOutButton entry/>
+    </div>
   </AuthShell>;
 }

@@ -54,11 +54,12 @@ async function entered(form:FormData):Promise<EntryState>{
   redirect(withReturnNotice(returnTo)??'/');
 }
 
-export async function signOut() {
+/** `entry`: from the last step of joining, back to its first one. */
+export async function signOut(entry?: boolean) {
   const supabase = await createClient();
   await endCurrentSession(supabase.auth);
   await clearEntryAnswer();
-  redirect("/welcome");
+  redirect(entry===true?"/sign-in":"/welcome");
 }
 
 export async function chooseHandle(formData: FormData): Promise<void> {
@@ -69,7 +70,7 @@ export async function chooseHandle(formData: FormData): Promise<void> {
   const {saveFirstHandle} = await import('@/lib/auth/first-profile');
   const message = await saveFirstHandle(createAdminClient(), user.id, String(formData.get('handle') ?? ''));
   if (message) {
-    fail('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??'')),firstHandleFailureKey(message),returnTo);
+    fail('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+(formData.get('new')==='1'?'&new=1':''),firstHandleFailureKey(message),returnTo);
   }
   await captureAuthAttribution(user.id);
   redirect(withSharedReturn('/follow-people',returnTo));

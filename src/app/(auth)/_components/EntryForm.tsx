@@ -54,8 +54,8 @@ export default function EntryForm({initial,returnTo,busyLabel}:{initial:EntrySta
  return <div ref={box} data-entry-step={step} className="flex flex-1 flex-col justify-end gap-[14px] desktop:flex-none">
   {step==='email'?<div className="mfaAuth-intro">
    {/* eslint-disable-next-line @next/next/no-img-element -- the app's own small icon, already made at this size */}
-   <img src="/icons/icon-192.png" alt="" width={56} height={56} className="size-14 rounded-[14px]"/>
-   <p className="text-[22px] font-semibold leading-[1.3]">{t('introTitle')}</p><p className="text-[14px] leading-[1.5] text-muted">{t('introLine')}</p>
+   <img src="/icons/icon-192.png" alt="" width={56} height={56} className="w-14 rounded-[14px]"/>
+   <p className="text-[22px] font-semibold leading-[1.3]">{t('introTitle')}</p><p className="mt-1 text-[14px] leading-[1.5] text-muted">{t('introLine')}</p>
   </div>:null}
   {step==='password'?<button type="submit" form="entry-moves" name="intent" value="change" onClick={move} className={authBack}><Icon name="back" size={20} aria-hidden="true"/>{t('back')}</button>:null}
   <AuthHeader title={t(TITLES[step])} line={step==='password'?email:undefined}/>

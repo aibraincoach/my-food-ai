@@ -9,7 +9,8 @@ import { leaveSession } from "@/lib/push/leave";
 import { takeTypedEmail } from "@/lib/auth/typed-email";
 import { forgetPasswordSaved } from "@/lib/auth/password-saved";
 
-export function SignOutButton({desktopButton=false}:{desktopButton?:boolean}={}) {
+/** `entry`: under Choose a handle, for someone who joined with the wrong account. */
+export function SignOutButton({desktopButton=false,entry=false}:{desktopButton?:boolean;entry?:boolean}={}) {
   const t=useTranslations("profile");
   useEffect(connectMediaSession, []);
   const leaving = useRef(false);
@@ -35,15 +36,15 @@ export function SignOutButton({desktopButton=false}:{desktopButton?:boolean}={})
           catch { done(); }
         });
       }
-      await leaveSession({ detach: () => withPushLock(detachCurrentPushDevice), signOut });
+      await leaveSession({ detach: () => withPushLock(detachCurrentPushDevice), signOut: () => signOut(entry) });
       setError(true);
     } finally {
       leaving.current = false;
       setBusy(false);
     }
   };
-  return <div className="text-right">
-    <button type="button" disabled={busy} onClick={() => { void leave(); }} className={desktopButton?"h-9 rounded-[10px] bg-field px-[14px] text-[14px] font-semibold":"min-h-tap shrink-0 whitespace-nowrap text-comment text-muted"}>{busy ? t("signingOut") : t("signOut")}</button>
+  return <div className={entry?"text-center":"text-right"}>
+    <button type="button" disabled={busy} onClick={() => { void leave(); }} className={entry?"min-h-tap px-2 text-[14px] font-bold text-text underline underline-offset-[3px]":desktopButton?"h-9 rounded-[10px] bg-field px-[14px] text-[14px] font-semibold":"min-h-tap shrink-0 whitespace-nowrap text-comment text-muted"}>{busy ? t("signingOut") : t("signOut")}</button>
     {error ? <p role="alert" className="text-meta text-muted">{t("signOutFailed")}</p> : null}
   </div>;
 }
