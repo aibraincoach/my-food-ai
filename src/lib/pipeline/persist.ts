@@ -153,13 +153,19 @@ export async function persistAnalysis(
     p_identify_host:named.labelNutrition?null:named.identification?.host??null,
     p_is_label:Boolean(named.labelNutrition),
   };
+  // Saving the foods makes the meal ready, so its photo copies must be stored and checked first (#1903). When a copy
+  // fails, the paid analysis is still saved, but the meal stays unpublished: the retry copies the photos and publishes
+  // it without asking a model again. A meal held at a question isn't published, so it needs no copies yet.
+  let copyFailure:{error:unknown}|null=null;
+  if(visibleQuestion||!named.needsInput)try{await photoCopies(admin,named.postId);}catch(error){copyFailure={error};}
   // Persist the fallback fact with the same fenced analysis transaction.
   await flushJobTraces(admin);
-  const published=await admin.rpc("persist_analysis_with_facts",{
+  const published=await admin.rpc(copyFailure?"persist_analysis_unpublished":"persist_analysis_with_facts",{
     ...identificationArgs,p_question:visibleQuestion?named.needsInput:null,
     p_open_identify_failed:!named.labelNutrition&&Boolean(named.identification?.openFailed),
   });
   if(published.error)throw ioError(`persist: analysis facts transaction failed: ${published.error.message}`,published.error,published.status);
+  if(copyFailure)throw copyFailure.error;
   if(visibleQuestion&&named.needsInput){
     named.questionShown=true;
     if(published.data!==true)return;
@@ -179,11 +185,24 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
   if (error) throw ioError("The saved meal could not be refreshed.", error, status);
 }
 
+/** Waits for the copies the job started, or makes them. */
+export async function photoCopies(admin: SupabaseClient, postId: string): Promise<void> {
+  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
+}
+
+/** For a meal that waits for an answer: its question is saved and sent, and only its copies can still fail. The retry
+ * finishes the copies and leaves the meal waiting, without a second question. False: it has been answered meanwhile. */
+export async function finishQuestionCopies(admin: SupabaseClient, postId: string, jobId: string, retry: boolean): Promise<boolean> {
+  const hold=async()=>{const {data,error,status}=await admin.rpc("hold_meal_question",{p_post_id:postId,p_job_id:jobId});if(error)throw ioError("The meal's question could not be kept.",error,status);return data===true;};
+  try{await photoCopies(admin,postId);}catch(error){await hold();throw error;}
+  return retry?hold():true;
+}
+
 // Publication clears clarification atomically with ready under the post lock. The stored card is optional:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;deferSuggest?: (task: () => void | Promise<void>) => void } = {}): Promise<boolean> {
-  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
+  await photoCopies(admin,postId);
   await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
   let ready: boolean;
