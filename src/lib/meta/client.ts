@@ -260,7 +260,7 @@ export async function createResponse(
   options: CreateResponseOptions = {}
 ): Promise<ResponseOutput> {
   const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
-  const kind: CallKind = format === "label" || format === "pack" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "photo_check" ? "photo_check" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
+  const kind: CallKind = format === "label" || format === "pack" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
   // Configuration is ours; keep it outside the provider-error boundary.
   const active = activeModel();
   // OpenAI keeps Responses objects unless told not to; meal content must not be stored there.
