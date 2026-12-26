@@ -4,6 +4,7 @@ import {type NutritionTranslator} from '@/i18n/nutrition';
 import {isLocale,type Locale} from '@/i18n/locales';
 import {formatMicroNutrient} from '@/i18n/format';
 import {sumMicronutrients, sumNutrition, UNNAMED_ITEM, type CurrentItem} from './totals';
+import {MAX_DRINK_CAFFEINE_MG} from './limits';
 import {keepsCaffeine,itemCaffeineUnknown} from '@/lib/intake/alcohol';
 const core = [
   {"key": "calories", "unit": "kcal", "message": "core_calories"},
@@ -64,7 +65,7 @@ export function nutritionTableRows(items: CurrentItem[], t: NutritionTranslator,
     const name=(row.nutrientName??row.name??'').toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();
     if(row.nutrientId===1057&&!keepsCaffeine({name:item.name,food_category:(item as {food_category?:string|null}).food_category,micronutrients:item.micronutrients}))return false;
     return !macroIds.has(row.nutrientId??-1)&&!macroNames.has(name);
-  }).map(row=>({...row,nutrientName:names[row.nutrientId??-1]??row.nutrientName??row.name,unitName:unit(row.unitName??row.unit??'')}))}));
+  }).map(row=>({...row,...(row.nutrientId===1057&&row.basis==='portion'&&Number(row.value)>MAX_DRINK_CAFFEINE_MG?{value:null}:{}),nutrientName:names[row.nutrientId??-1]??row.nutrientName??row.name,unitName:unit(row.unitName??row.unit??'')}))}));
   const micros=sumMicronutrients(nutrients,{withNutrientIds:true}).sort((a,b)=>{
     const order=preferred.map(id=>names[id]);
     const rank=(name:string)=>order.includes(name)?order.indexOf(name):order.length;

@@ -37,7 +37,7 @@ export function rowCaffeineMg(row: { kind: string; amount: number | string | nul
   return row.kind === "caffeine" ? Number(row.amount) || 0 : row.kind === "alcohol" ? row.caffeineMg ?? 0 : 0;
 }
 
-export const rowCaffeineUnknown = (row:{kind:string;amount:number|string|null}): boolean => row.kind==='caffeine'&&row.amount===null;
+export const rowCaffeineUnknown = (row:{kind:string;amount:number|string|null;caffeineUnknown?:true}): boolean => row.kind==='caffeine'&&row.amount===null||row.caffeineUnknown===true;
 
 export const isIntakeKind = (kind: unknown): kind is IntakeKind => kind === "water" || kind === "caffeine";
 
@@ -55,7 +55,7 @@ export function sumIntake(rows: IntakeRow[]): IntakeTotals {
 }
 
 // One total per local day; `dayOf` turns an instant into the reader's local YYYY-MM-DD.
-export function groupIntakeByDay(rows: (IntakeRow | { kind: "alcohol"; amount: number|null; logged_at: string; caffeineMg?: number })[], dayOf: (instant: string) => string): Map<string, IntakeTotals> {
+export function groupIntakeByDay(rows: (IntakeRow | { kind: "alcohol"; amount: number|null; logged_at: string; caffeineMg?: number; caffeineUnknown?: true })[], dayOf: (instant: string) => string): Map<string, IntakeTotals> {
   const days = new Map<string, IntakeTotals>();
   for (const row of rows) {
     const kept = row.kind === "alcohol" ? rowCaffeineMg(row) : 0;

@@ -1,3 +1,4 @@
+import {MAX_DRINK_CAFFEINE_MG} from '@/lib/nutrition/limits';
 import {abortSignals} from '@/lib/cancellation';
 import {sharedPotMarker} from '../nutrition/hot-pot';
 import {drinkGlyph,type DrinkGlyph} from './drink-glyph';
@@ -16,6 +17,7 @@ export const roundWaterMl = (ml: number) => Math.round(ml / ROUND_ML) * ROUND_ML
 
 export interface DrinkRow {
   caffeineMg?:number;
+  caffeineUnknown?:true;
   alcoholG?:number|null;
   kind: "water" | "caffeine" | "alcohol";
   amount: number|null;
@@ -58,9 +60,9 @@ export async function visibleDrinkRows<T extends {post_id?:string|null}>(db:Supa
 
 // Alcohol rows store grams in amount. Rehydrate their independently recorded
 // caffeine from the consumed item revision, without counting their liquid as water.
-export async function withAlcoholNutrition<T extends Pick<DrinkRow,'kind'|'post_item_id'|'amount'>>(db:SupabaseClient,rows:T[]):Promise<(T&{alcoholG?:number|null;caffeineMg?:number})[]>{
+export async function withAlcoholNutrition<T extends Pick<DrinkRow,'kind'|'post_item_id'|'amount'>>(db:SupabaseClient,rows:T[]):Promise<(T&{alcoholG?:number|null;caffeineMg?:number;caffeineUnknown?:true})[]>{
  const ids=[...new Set(rows.filter(row=>row.kind==='alcohol'&&row.post_item_id).map(row=>row.post_item_id!))];
- const amounts=new Map<string,{alcoholG:number|null;caffeineMg:number}>();
+ const amounts=new Map<string,{alcoholG:number|null;caffeineMg:number;caffeineUnknown?:true}>();
  for(let offset=0;offset<ids.length;offset+=100){
   const {data,error}=await db.from('current_post_items').select('id,name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category)').in('id',ids.slice(offset,offset+100)).abortSignal(abortSignals.timeout(8000));
   if(error)throw new Error('Alcohol nutrition could not be read.');
@@ -69,10 +71,12 @@ export async function withAlcoholNutrition<T extends Pick<DrinkRow,'kind'|'post_
    const nutrition=stored?requireStoredNutrition(stored as NutritionRow):null;
    const nutrients=nutrition?.micronutrients??[];
    const caffeine=keepsCaffeine({name:item.name,food_category:stored?.food_category,micronutrients:nutrients})?nutrients.find(n=>n.nutrientId===1057&&n.basis==='portion'):null;
-   amounts.set(item.id,{alcoholG:recordedAlcoholGrams({name:item.name,food_category:stored?.food_category,micronutrients:nutrients}),caffeineMg:Math.min(1000,Math.max(0,Math.round(toNumber(caffeine?.value))))});
+   // #1822: as in drinksFromItems, a figure no drink can hold is unknown.
+   const recorded=Math.max(0,Math.round(toNumber(caffeine?.value))),impossible=recorded>MAX_DRINK_CAFFEINE_MG;
+   amounts.set(item.id,{alcoholG:recordedAlcoholGrams({name:item.name,food_category:stored?.food_category,micronutrients:nutrients}),caffeineMg:impossible?0:recorded,...(impossible?{caffeineUnknown:true as const}:{})});
   }
  }
- return rows.map(row=>row.kind==='alcohol'?{...row,alcoholG:row.amount===null?null:row.post_item_id?amounts.get(row.post_item_id)?.alcoholG??null:row.amount,caffeineMg:amounts.get(row.post_item_id??'')?.caffeineMg??0}:row);
+ return rows.map(row=>row.kind==='alcohol'?{...row,alcoholG:row.amount===null?null:row.post_item_id?amounts.get(row.post_item_id)?.alcoholG??null:row.amount,caffeineMg:amounts.get(row.post_item_id??'')?.caffeineMg??0,...(amounts.get(row.post_item_id??'')?.caffeineUnknown?{caffeineUnknown:true as const}:{})}:row);
 }
 
 export async function drinksForDay(db: SupabaseClient, userId: string, day: string, zone: string): Promise<DrinkRow[]> {

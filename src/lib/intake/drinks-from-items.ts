@@ -56,14 +56,14 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     const nutrient = keepsCaffeine(item) ? measured : undefined;
     const recorded = Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0));
     // #1822: a stored figure no drink can hold is unknown; it is not cut down to a limit.
-    const impossible = recorded > MAX_DRINK_CAFFEINE_MG, caffeineMg = impossible ? 0 : recorded;
+    const impossible = recorded > MAX_DRINK_CAFFEINE_MG, caffeineMg = impossible ? 0 : recorded, unknown = impossible ? {caffeineUnknown:true as const} : {};
     // #987: a coffee, tea or cola with no caffeine figure is not logged as water: its caffeine is unknown, not zero.
-    if (itemCaffeineUnknown(item) || (impossible && !isAlcoholic(item))) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
+    if (itemCaffeineUnknown(item) || (impossible && !itemAlcoholUnknown(item) && alcoholGrams(item.micronutrients)===0)) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
     // 0097 keeps unknown item alcohol explicit without losing its known caffeine.
-    if(itemAlcoholUnknown(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:null}];
+    if(itemAlcoholUnknown(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,...unknown,alcoholG:null}];
     if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0&&ml===null&&caffeineMg<1)return [];
     if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0)return [{post_item_id:item.id,kind:caffeineMg>=1?'caffeine' as const:'water' as const,amount:caffeineMg>=1?caffeineMg:ml,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:0}];
-    if(isAlcoholic(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:Math.min(500,Math.max(1,Math.round(alcoholGrams(item.micronutrients)))),ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:alcoholGrams(item.micronutrients)}];
+    if(isAlcoholic(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:Math.min(500,Math.max(1,Math.round(alcoholGrams(item.micronutrients)))),ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,...unknown,alcoholG:alcoholGrams(item.micronutrients)}];
     if(ml===null&&caffeineMg<1)return [];
     return [{ post_item_id: item.id, kind: caffeineMg >= 1 ? 'caffeine' as const : 'water' as const,
       amount: caffeineMg >= 1 ? caffeineMg : ml, ml, label: item.name.trim().slice(0, 40) || 'Drink', caffeineMg, alcoholG:0 }];
