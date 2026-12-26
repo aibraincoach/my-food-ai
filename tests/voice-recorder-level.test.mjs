@@ -9,7 +9,7 @@ import {encodeWav} from '../src/lib/audio/wav-encoder.ts';
 import {DisplayError} from '../src/i18n/display-error.ts';
 import * as failures from '../src/lib/posts/capture-failure.ts';
 
-function harness(locale='en'){
+function harness(locale='en',props={}){
  const messages=JSON.parse(fs.readFileSync('messages/'+locale+'.json','utf8'));
  const t=createTranslator({locale,messages,namespace:'capture',onError:e=>{throw e;}});
  const slots=[],effects=[],frames=new Map(),requests=[],nodes=[];
@@ -24,7 +24,7 @@ function harness(locale='en'){
  imports['@/lib/auth/stored-session-owner']={storedSessionOwner:()=>'a'};imports['@/lib/auth/fetch-as']={fetchAs:async(person,url,init)=>{requests.push({person,url,init});return Response.json({transcript:'spoken words'});}};
  const exports={};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/VoiceRecorder.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:id=>{assert.ok(imports[id],id);return imports[id];},Float32Array,Math,Blob,FormData,AbortController,crypto,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})}},window:{AudioContext:Context},AudioContext:Context,AudioWorkletNode:Worklet,requestAnimationFrame:fn=>{const id=++nextFrame;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:()=>1,clearTimeout(){},Response});
- const render=()=>{index=0;return exports.default({disabled:false,onTranscript:text=>{transcript=text;},onActiveChange:value=>{active=value;}});};
+ const render=()=>{index=0;return exports.default({...props,disabled:false,onTranscript:text=>{transcript=text;},onActiveChange:value=>{active=value;}});};
  function all(node){return Array.isArray(node)?node.flatMap(all):node&&typeof node==='object'?[node,...all(node.props?.children)]:[];}
  return {render,all,requests,nodes,button:tree=>all(tree).find(n=>n.type==='button'),meter:tree=>all(tree).find(n=>n.props?.role==='meter'),text:tree=>JSON.stringify(tree),tick(value){amplitude=value;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn());},stats:()=>({frames:frames.size,stopped,disconnected,closed,transcript,active}),unmount:()=>effects.forEach(fn=>fn?.()),settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
@@ -42,4 +42,11 @@ test('silent captured PCM never uploads even if visual analyser had a signal',as
 });
 test('unmount stops owned tracks, analyser and animation loop',async()=>{
  const h=harness();h.button(h.render()).props.onClick();await h.settle();assert.equal(h.stats().frames,1);h.unmount();assert.equal(h.stats().frames,0);assert.ok(h.stats().stopped>0);assert.ok(h.stats().disconnected>=3);assert.equal(h.stats().closed,1);
+});
+
+test('spoken words go out as the person who opened the sheet, whoever is signed in when recording starts',async()=>{
+ for(const [props,who] of [[{person:'opener'},'opener'],[{},'a']]){
+  const h=harness('en',props);h.button(h.render()).props.onClick();await h.settle();h.button(h.render()).props.onClick();
+  await h.nodes[0].port.onmessage({data:{samples:new Float32Array(1024).fill(.1),stopped:true}});assert.equal(h.requests[0].person,who);
+ }
 });

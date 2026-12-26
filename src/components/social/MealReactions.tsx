@@ -34,6 +34,8 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
   const [busy, setBusy] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const inflight = useRef(false);
+  const viewer = useRef<string | null>(null);
+  useEffect(() => { viewer.current = storedSessionOwner(); }, []);
   const subscribeComments = useCallback((listener: () => void) => subscribeCommentCount(postId, listener), [postId]);
   const commentDelta = useSyncExternalStore(subscribeComments, () => commentCountDelta(postId), () => 0);
   const commentCount = Math.max(0, comments + commentDelta);
@@ -60,10 +62,12 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     });
     setCurrent(reaction(nextLiked));
     try {
-      const response = await fetchAs(storedSessionOwner(), '/api/social/'+postId+'/like', {
+      const response = await fetchAs(viewer.current, '/api/social/'+postId+'/like', {
         method: nextLiked ? 'PUT' : 'DELETE',
         signal: abortSignals.timeout(8000),
       });
+      // Someone else signed in since this was drawn. Their next tap is their own.
+      if (response.status === 403) viewer.current = storedSessionOwner();
       if (!response.ok) throw Error();
       const result = await response.json();
       if (typeof result.liked !== 'boolean') throw Error();
