@@ -13,7 +13,8 @@ function fail(path:string,error:AuthError):never{
 }
 export async function requestPasswordReset(form:FormData):Promise<void>{
   const email=String(form.get('email')??'').trim();
-  if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))fail('/reset-password','enterEmail');
+  if(!email)fail('/reset-password','enterEmail');
+  if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))fail('/reset-password','validEmail');
   // Next's server-action boundary checks Origin against Host before this runs.
   // Missing/invalid origins fail; no guessed host or alternate redirect route.
   const origin=authRedirectOrigin((await headers()).get('origin'));

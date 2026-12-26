@@ -96,7 +96,7 @@ function entry({locale='en',enter=async()=>undefined}={}){
   'next-intl':{useTranslations:translate},'next/link':{default:'a'},'next/navigation':{unstable_rethrow:thrown=>{if(thrown===REDIRECT)throw thrown;}},
   '@/lib/auth/actions':{enter},'@/lib/auth/error-codes':errorCodes,'@/lib/auth/valid-email':valid,'@/lib/auth/entry-steps':steps,
   '@/components/HCaptcha':{default:'captcha',HCaptchaPreload:'captcha-preload'},'@/components/ui/ActionButton':{ActionButton:'button'},'@/components/ui/Icon':{Icon:'icon'},
-  './AuthField':{AuthField:'field'},'./AuthPieces':{AuthErrorBanner:'alert',AuthHeader:'heading'},'./typed-email':{keepTypedEmail(){}},
+  './AuthField':{AuthField:'field'},'./AuthPieces':{AuthErrorBanner:'alert',AuthHeader:'heading'},'@/lib/auth/typed-email':{keepTypedEmail(){}},
  };
  vm.runInNewContext(ts.transpileModule(read('src/app/(auth)/_components/EntryForm.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(name in modules,name);return modules[name];},FormData:class{constructor(values){this.values=values;}get(name){return this.values?.[name]??null;}}});
  const initial={step:'email',next:'password',email:'',error:null},props={initial,busyLabel:'busy'};

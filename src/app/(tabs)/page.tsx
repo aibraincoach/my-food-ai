@@ -1,3 +1,4 @@
+import PasswordSavedToast from '@/components/PasswordSavedToast';
 import {recordServedMeals} from '@/lib/social/meal-statistics';
 import LiveNutritionCard from '@/components/LiveNutritionCard';
 import type {FeedPost} from '@/lib/posts/feed';
@@ -221,6 +222,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{post?:s
     <Suspense fallback={null}><HomeRequest searchParams={searchParams}/></Suspense>
     {view==='mine'||view==='following'?homeFeedView(view==='mine'):<Suspense fallback={<FeedChoicePending/>}><HomeDefaultFeed/></Suspense>}
     <footer><Suspense fallback={null}><LegalLinks/></Suspense></footer>
+    <PasswordSavedToast/>
   </DesktopHomeFrame></DesktopWorkspace>;
 }
 function homeFeedView(mine:boolean){return <>

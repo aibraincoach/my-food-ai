@@ -52,6 +52,9 @@ export async function middleware(request: NextRequest) {
     const response=NextResponse.next({status,request:{headers}});
     if(isLocale(locale))response.cookies.set('lang',locale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
     response.headers.set('Cache-Control','private, no-store');
+    // The answer to a sent form (entry-answer.ts) holds an email: it is good for one page view.
+    // Written as a plain header: a cookie set through response.cookies would already be gone when this page reads it.
+    if(request.nextUrl.searchParams.get('answered')==='1')response.headers.append('Set-Cookie','mfa-entry-answer=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
     return response;
   }
   const publicLocale=request.nextUrl.pathname==='/'?request.nextUrl.searchParams.get('lang'):null;

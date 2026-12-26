@@ -8,7 +8,7 @@ import {connection} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {recoverySession} from '@/lib/auth/recovery-session';
 import {updatePassword} from '@/lib/auth/password-reset';
-import {Button} from '@/components/ui/Button';
+import {SavePasswordButton} from '../_components/SavePasswordButton';
 import {AuthField} from '../_components/AuthField';
 import {AuthBackRow,AuthHeader,AuthErrorBanner} from '../_components/AuthPieces';
 
@@ -19,21 +19,22 @@ export default function NewPasswordPage(props:Props){
 async function NewPasswordContent({searchParams}:Props){
  const t=await getTranslations('auth');
   await connection();
-  const error=authError((await searchParams).error);
+  const error=authError((await searchParams).error),message=error&&authErrorText(t,error);
+  const inField=error==='passwordLength'||error==='weakPassword';
   const supabase=await createClient(abortSignals.timeout(8000));
   const {data:{user},error:identityError}=await supabase.auth.getUser();
   const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();
   const validRecovery=user&&!identityError&&!claimsError&&recoverySession(claimsData?.claims);
   return <AuthShell>
     <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
-    <AuthHeader title={t('choosePassword')}/>
+    <AuthHeader title={t(validRecovery?'choosePassword':'resetPassword')}/>
     {!validRecovery?<>
-      <AuthErrorBanner>{t('invalidReset')}</AuthErrorBanner>
-      <Link href="/reset-password" className="inline-flex min-h-tap items-center text-body underline">{t('requestLink')}</Link>
-    </>:<form action={updatePassword} className="flex flex-col gap-[14px]">
-      {error?<AuthErrorBanner>{authErrorText(t,error)}</AuthErrorBanner>:null}
-      <AuthField label={t('password')} name="password" type="password" required minLength={8} autoComplete="new-password" placeholder={t('password')}/>
-      <Button type="submit" className="!rounded-[24px]">{t('savePassword')}</Button>
+      <AuthErrorBanner>{t('resetLinkOld')}</AuthErrorBanner>
+      <Link href="/reset-password" className="flex h-12 items-center justify-center rounded-[24px] bg-text px-4 text-[15px] font-semibold text-surface">{t('requestLink')}</Link>
+    </>:<form action={updatePassword} noValidate className="flex flex-col gap-[14px]">
+      {message&&!inField?<AuthErrorBanner>{message}</AuthErrorBanner>:null}
+      <AuthField label={t('password')} name="password" type="password" required minLength={8} autoComplete="new-password" placeholder={t('password')} help={inField?undefined:t('passwordRule')} error={inField?message:undefined}/>
+      <SavePasswordButton>{t('savePassword')}</SavePasswordButton>
     </form>}
   </AuthShell>;
 }

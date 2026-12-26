@@ -65,7 +65,8 @@ export async function GET(request: NextRequest) {
       destination=verifiedId&&url.searchParams.get('flow')==='anonymous-join'
         ? '/join?error=identity'
         : verifiedId
-        ? withAuthError('/choose-handle?handle='+encodeURIComponent(handle),firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:''))
+        // Nobody has asked this person for a handle yet, so there is nothing wrong to report.
+        ? !handle ? '/choose-handle?new=1' : withAuthError('/choose-handle?handle='+encodeURIComponent(handle),firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:''))
         : withAuthError('/welcome','signinFailure');
     }
     if(verifiedId&&!isAnonymousJoin&&mayApplyExchange)await captureAuthAttribution(verifiedId);

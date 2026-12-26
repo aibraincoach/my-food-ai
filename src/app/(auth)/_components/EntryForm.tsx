@@ -10,9 +10,9 @@ import {entryMove,moveEntry,type EntryMove,type EntryState} from '@/lib/auth/ent
 import HCaptcha,{HCaptchaPreload} from '@/components/HCaptcha';
 import {ActionButton} from '@/components/ui/ActionButton';
 import {AuthField} from './AuthField';
-import {AuthErrorBanner,AuthHeader} from './AuthPieces';
+import {authBack,AuthErrorBanner,AuthHeader} from './AuthPieces';
 import {Icon} from '@/components/ui/Icon';
-import {keepTypedEmail} from './typed-email';
+import {keepTypedEmail} from '@/lib/auth/typed-email';
 
 const FIELD_ERRORS=['validEmail','passwordLength','weakPassword'];
 const TITLES={email:'entryTitle',password:'welcome',create:'createYourAccount'} as const;
@@ -41,8 +41,8 @@ export default function EntryForm({initial,returnTo,busyLabel}:{initial:EntrySta
  }
  function move(event:MouseEvent<HTMLButtonElement>){
   event.preventDefault();
-  const to=entryMove(event.currentTarget.value);
-  if(to&&!sending.current)show(moveEntry(to,now));
+  const to=entryMove(event.currentTarget.value),typed=box.current?.querySelector<HTMLInputElement>('input[name="email"][type="email"]')?.value.trim()??'';
+  if(to&&!sending.current)show(moveEntry(to,{next,email:validEmail(typed)?typed:email}));
  }
  const link=(to:EntryMove,text:string)=><button type="submit" form="entry-moves" name="intent" value={to} onClick={move} className="mfaAuth-link">{text}</button>;
  const message=error?authErrorText(t,error):undefined,inField=Boolean(error&&FIELD_ERRORS.includes(error)),passwordError=inField&&error!=='validEmail'?message:undefined;
@@ -51,8 +51,13 @@ export default function EntryForm({initial,returnTo,busyLabel}:{initial:EntrySta
  const again=<button type="submit" disabled={pending} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[20px] border border-line bg-white px-4 text-[14px] font-semibold">{pending?<span aria-hidden="true" className="size-[14px] animate-spin rounded-full border-[1.5px] border-current border-e-transparent motion-reduce:animate-none"/>:null}{t('tryAgain')}</button>;
  const bar=message&&!inField?<AuthErrorBanner action={error==='unreachable'?again:undefined}>{message}</AuthErrorBanner>:null;
  const button='!rounded-[24px] text-[15px]';
- return <div ref={box} data-entry-step={step} className="flex flex-col gap-[14px]">
-  {step==='password'?<button type="submit" form="entry-moves" name="intent" value="change" onClick={move} className="-ms-1.5 inline-flex min-h-tap items-center self-start text-[13px] text-muted"><Icon name="back" aria-hidden="true"/>{t('back')}</button>:null}
+ return <div ref={box} data-entry-step={step} className="flex flex-1 flex-col justify-end gap-[14px] desktop:flex-none">
+  {step==='email'?<div className="mfaAuth-intro">
+   {/* eslint-disable-next-line @next/next/no-img-element -- the app's own small icon, already made at this size */}
+   <img src="/icons/icon-192.png" alt="" width={56} height={56} className="size-14 rounded-[14px]"/>
+   <p className="text-[22px] font-semibold leading-[1.3]">{t('introTitle')}</p><p className="text-[14px] leading-[1.5] text-muted">{t('introLine')}</p>
+  </div>:null}
+  {step==='password'?<button type="submit" form="entry-moves" name="intent" value="change" onClick={move} className={authBack}><Icon name="back" size={20} aria-hidden="true"/>{t('back')}</button>:null}
   <AuthHeader title={t(TITLES[step])} line={step==='password'?email:undefined}/>
   {/* The moves have a form of their own, so Enter in a field always means the main button. */}
   <form id="entry-moves" action={post} hidden>{carried}<input type="hidden" name="email" value={email}/></form>
@@ -77,8 +82,8 @@ export default function EntryForm({initial,returnTo,busyLabel}:{initial:EntrySta
    <ActionButton type="submit" busyLabel={busyLabel} pending={pending} className={button}>{t(step==='create'?'createAccount':'signIn')}</ActionButton>
   </form>}
   {step==='password'?<Link href="/reset-password" onClick={()=>keepTypedEmail(email)} className="mfaAuth-link self-center">{t('forgotPassword')}</Link>:null}
-  {step==='email'?null:<p className="flex min-h-tap flex-wrap items-center justify-center gap-x-[6px] text-[14px]">
+  <p className="mfaAuth-swap flex min-h-tap flex-wrap items-center justify-center gap-x-[6px] text-[14px]">
    {step==='create'?<>{t('haveAccount')}{link('to-password',t('signIn'))}</>:<>{t('newHere')}{link('to-create',t('createAnAccount'))}</>}
-  </p>}
+  </p>
  </div>;
 }
