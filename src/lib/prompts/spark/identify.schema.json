@@ -23,7 +23,8 @@
           "portion_grams",
           "confidence",
           "wine",
-          "packed"
+          "packed",
+          "inedible_part"
         ],
         "properties": {
           "region_index": {
@@ -119,6 +120,20 @@
           },
           "packed": {
             "type": "boolean"
+          },
+          "inedible_part": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "shell",
+              "bone",
+              "peel",
+              "stone",
+              "other",
+              null
+            ]
           }
         }
       }

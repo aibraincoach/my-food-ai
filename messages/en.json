@@ -605,6 +605,7 @@
     "daySummariesFailed": "Day summaries could not be loaded. Refresh to try again."
   },
   "post": {
+    "countedAsCooked": "Counted once, as cooked",
     "backToFeed": "Back to Feed",
     "feed": "Feed",
     "post": "Post",
@@ -1669,6 +1670,7 @@
     "calories": "calories",
     "modelNotFood": "The model did not treat “{name}” as a food, so no nutrition was estimated.",
     "modelNoEstimate": "No USDA record matched “{name}” and the model gave no usable estimate.",
+    "edibleWeightUnknown": "{name}: Weight without shell or bone unknown.",
     "modelNoMatch": "No USDA record matched “{name}”.",
     "matcherDetail": "{lead} The matcher said: “{detail}”",
     "nutritionUnavailable": "Nutrition unavailable for {food}.",

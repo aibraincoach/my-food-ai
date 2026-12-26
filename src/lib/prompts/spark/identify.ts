@@ -24,8 +24,17 @@ Rules:
 - A broad caption name does not cancel visible components, and a visible subtype within that broad name is not a photo/caption conflict. Do not infer hidden cooking fats, ingredients, brands or exact species beyond what the image or caption supports. Portions are estimates; never output nutrient values.
 - Add caption-only items without a region when the caption names a food
   the regions do not show.
-- \`portion_grams\` is your best estimate in grams. Anchor on standard
-  servings and on the caption, not on pixels.
+- \`portion_grams\` is your best estimate in grams of the weight that is eaten. Anchor on standard
+  servings and on the caption, not on pixels. Never weigh shells, bones, peel,
+  stones, husks or skewers. \`portion_text\` keeps what was served, as a count
+  where it can: "6 whelks in shell", "2 chicken wings".
+- \`inedible_part\` names the part you left out of that weight: shell, bone, peel, stone or
+  other. It is null when the food has no such part, as for boneless meat.
+- A whole young or green coconut served to drink is "coconut water": the weight and the volume
+  ("N ml" in \`portion_text\`) are the liquid's, estimated when nothing is stated, never zero.
+  Its flesh is a separate item only when the photo or caption shows it was eaten.
+- When the photo shows one food both raw and cooked, as at a table grill or hot pot, name one item,
+  cooked, with the amount eaten. Raw food waiting to be cooked is not a second item.
 - A count or size in the caption bounds the portion exactly: "one slice" is one slice's weight and never two; "small" is the low end of the range; "a slice of Japanese toast" is a thick single slice.
 - Thin slices (ham, toast): one slice is often 5–15 g for ham and 40–70 g
   for a single thick Japanese toast slice, not two US diner slices.

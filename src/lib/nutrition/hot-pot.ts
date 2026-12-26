@@ -54,13 +54,15 @@ export function excludeSharedItem(name:string,context:PotContext):boolean {
 export const PINNED_SOURCE=/^(barcode(?:-own)?:|off:|label|user:)/;
 const PREFIX='shared-pot:v1:';
 export type SharedNutrition={calories?:unknown;protein_g?:unknown;carbs_g?:unknown;fat_g?:unknown;fibre_g?:unknown;sugar_g?:unknown;sodium_mg?:unknown;micronutrients?:unknown;source_ref?:unknown;food_category?:unknown;candidates?:readonly SharedNutrition[]};
-export type SharedMarker={kind:'broth'|'sauce';original:SharedNutrition|null};
+/** Listed but not counted: a pot's broth or sauce, or raw meat beside the same meat cooked (uncounted.ts). */
+export type UncountedKind='broth'|'sauce'|'raw';
+export type SharedMarker={kind:UncountedKind;original:SharedNutrition|null};
 export function sharedPotMarker(ref:unknown):SharedMarker|null {
  if(typeof ref!=='string'||!ref.startsWith(PREFIX))return null;
  let value:unknown;try{value=JSON.parse(ref.slice(PREFIX.length));}catch{return null;}
  if(!value||typeof value!=='object')return null;
  const v=value as SharedMarker;
- return (v.kind==='broth'||v.kind==='sauce')&&(v.original===null||typeof v.original==='object'&&!Array.isArray(v.original))?v:null;
+ return (v.kind==='broth'||v.kind==='sauce'||v.kind==='raw')&&(v.original===null||typeof v.original==='object'&&!Array.isArray(v.original))?v:null;
 }
 function originalSharedNutrition(row:SharedNutrition|null):SharedNutrition|null {
  if(!row)return null;
@@ -76,7 +78,7 @@ function originalSharedNutrition(row:SharedNutrition|null):SharedNutrition|null 
  }
  return row;
 }
-export function sharedNutrition(kind:'broth'|'sauce',original:SharedNutrition|null=null){
+export function sharedNutrition(kind:UncountedKind,original:SharedNutrition|null=null){
  return {calories:0,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],resolution:null,record_description:null,record_data_type:null,
   source_ref:PREFIX+JSON.stringify({kind,original:originalSharedNutrition(original)}),food_category:typeof original?.food_category==='string'?original.food_category:null};
 }

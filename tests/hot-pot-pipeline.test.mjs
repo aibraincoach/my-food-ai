@@ -225,3 +225,28 @@ for(const [label,author_locale]of[['new English post','en'],['stored NULL post',
   assert.equal(h.sourceContexts.length,1);assert.equal(h.sourceContexts[0].authorLocale,author_locale);assert.equal(h.sourceContexts[0].context.kind,'usda-only');
  });
 }
+
+// #1818, #1817: the same path for meat seen raw and cooked, and for food still in its shell.
+test('actual persist counts raw meat beside the same meat cooked once',async()=>{
+ const h=harness('src/lib/pipeline/persist.ts',{caption:'Table grill'});
+ await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly:['Raw beef slices','Grilled beef slices'].map(name=>({name,portionText:'200 g',portionGrams:200,confidence:1})),summary:'ignored'});
+ const [raw,cooked]=h.writes.find(row=>row.name==='persist_analysis_with_facts').args.p_items;
+ assert.equal(raw.nutrition.calories,0);assert.equal(policy.sharedPotMarker(raw.nutrition.source_ref).kind,'raw');assert.equal(cooked.nutrition.calories,200);assert.deepEqual(h.matches.map(row=>row.name),['Grilled beef slices']);
+});
+test('actual correction counts the raw meat once the person says it was eaten',async()=>{
+ const old=['Raw beef slices','Grilled beef slices'].map((name,index)=>({...(index?{calories:200,protein_g:20,carbs_g:0,fat_g:4,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'777'}:policy.sharedNutrition('raw')),id:'i'+index,name,portion_text:'200 g',portion_grams:200,box:null,mask_path:null,source:'model'}));
+ const correction={items:old.map((item,region_index)=>({name:item.name,portion_text:'200 g',portion_grams:200,region_index,keep:item.id})),reply:'counted',needs_input:null};
+ for(const [body,calories] of [['I ate the raw beef too',200],['The kimchi was small',0]]){const h=harness('src/lib/worker/jobs/correct.ts',{correction});assert.equal((await h.exports.replayCorrection(h.db,'fixture',old,[{author:'user',body}])).rows[0].nutrition.calories,calories,body);}
+});
+test('actual persist gives food in its shell no number unless the shell was left out',async()=>{
+ for(const [inediblePart,calories,ref] of [[null,null,/^unavailable:edible_weight_unknown:/],['shell',60,/^777$/],[undefined,60,/^777$/]])for(const where of ['caption','photo']){
+  const h=harness('src/lib/pipeline/persist.ts',{caption:'Lunch'}),item={name:'Whelks in shell',portionText:'6 whelks in shell',portionGrams:60,confidence:1,...(inediblePart===undefined?{}:{inediblePart})};
+  await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:where==='photo'?[{index:0,box:null,maskPath:null,item}]:[],captionOnly:where==='photo'?[]:[item],summary:'ignored'});
+  const row=h.writes.find(write=>write.name==='persist_analysis_with_facts').args.p_items[0];assert.equal(row.nutrition.calories,calories,where+inediblePart);assert.match(row.nutrition.source_ref,ref);
+ }
+});
+test('an unrelated correction leaves the unknown weight unknown',async()=>{
+ const old=[{calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:'unavailable:edible_weight_unknown:',id:'i0',name:'Whelks in shell',portion_text:'6 whelks in shell',portion_grams:200,box:null,mask_path:null,source:'model'}];
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction:{items:[{name:'Whelks in shell',portion_text:'6 whelks in shell',portion_grams:200,region_index:0,keep:'i0'}],reply:'ok',needs_input:null}});
+ assert.equal((await h.exports.replayCorrection(h.db,'fixture',old,[{author:'user',body:'It was lunch'}])).rows[0].nutrition.calories,null);assert.equal(h.matches.length,0);
+});

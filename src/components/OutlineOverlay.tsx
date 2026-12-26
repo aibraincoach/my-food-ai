@@ -281,7 +281,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
       <NutritionSummary items={items}/>
       <WineDetails items={items}/>
       {items.some(itemAlcoholUnknown)&&<p role="note" className="px-inset py-2 text-detail text-muted">{t('alcoholIncomplete')}</p>}
-      {sharedItems.length>0&&<div data-shared-items className="px-inset text-label text-muted">{sharedItems.map(item=><p key={item.id}><span data-i18n-stored>{item.name}</span>{item.portion_text?.trim()&&<> · <span data-i18n-stored>{item.portion_text}</span></>}</p>)}</div>}
+      {sharedItems.length>0&&<div data-shared-items className="px-inset text-label text-muted">{sharedItems.map(item=><p key={item.id}><span data-i18n-stored>{item.name}</span>{item.portion_text?.trim()&&<> · <span data-i18n-stored>{item.portion_text}</span></>}{sharedPotMarker(item.source_ref)?.kind==='raw'&&<> · {t('countedAsCooked')}</>}</p>)}</div>}
       {desktopModal&&<ItemRows disabled={!initialized||readOnly} items={items} onSelect={item=>setSelection({item,key:Date.now()})} onAdd={add}/>}
     </div>
       <button type="button" onClick={()=>setExpandedNutrition(value=>!value)} aria-expanded={expandedNutrition} aria-controls={`all-nutrients-${postId}`} className="flex min-h-tap w-full items-center justify-between gap-2 px-inset pt-[10px] text-detail">

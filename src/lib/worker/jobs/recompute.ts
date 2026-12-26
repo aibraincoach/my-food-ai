@@ -13,7 +13,9 @@ import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {nutritionTranslator} from '@/i18n/nutrition';
 const locale='en',tn=nutritionTranslator(locale);
-import {excludeSharedItem,sharedPotKind,sharedNutrition,thinPotPortion,PINNED_SOURCE as PACKAGE_SOURCE} from '@/lib/nutrition/hot-pot';
+import {uncountedKind} from '@/lib/nutrition/uncounted';
+import {keepsEdibleGap} from '@/lib/nutrition/edible-weight';
+import {sharedNutrition,thinPotPortion,PINNED_SOURCE as PACKAGE_SOURCE} from '@/lib/nutrition/hot-pot';
 import {recordCall} from '@/lib/trace/record';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import { nutritionUnavailable } from "@/lib/nutrition/available";
@@ -59,7 +61,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
     // reuse the rejected reference. Retain its historical provenance only.
     const times=[...new Set(items.flatMap(item=>item.created_at?[item.created_at]:[]))];
     const historical: {name:string;portion_text:string|null;portion_grams:unknown;item_nutrition:unknown}[]=[];
-    if(rematch&&times.length&&items.some(item=>excludeSharedItem(item.name,potContext))){
+    if(rematch&&times.length&&items.some(item=>uncountedKind(item.name,potContext))){
       const prior=await admin.from("post_items").select("name,portion_text,portion_grams,item_nutrition(*)").eq("post_id",job.post_id).in("superseded_at",times).abortSignal(resolutionBudget);
       if(prior.error)throw ioError("Rematch provenance could not be read.",prior.error,prior.status);
       historical.push(...(prior.data??[]));
@@ -75,7 +77,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
         &&[stored.calories,stored.protein_g,stored.carbs_g,stored.fat_g,stored.fibre_g,stored.sugar_g,stored.sodium_mg].every(value=>value==null)
         &&Array.isArray(stored.micronutrients)&&stored.micronutrients.length===0;
       const prior = hiddenOnly?undefined:stored;
-      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch||/^mext:\d{5}$/.test(prior.source_ref??''))) {
+      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch||keepsEdibleGap(prior)||/^mext:\d{5}$/.test(prior.source_ref??''))) {
         await traceNutritionReuse(item.name,prior,"existing_item",item.id);
         return null;
       }
@@ -85,12 +87,12 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       // its name cannot do better (a label's 140 kcal became NULL under the name "Packaged food"), so it is kept as it is.
       if (retained && (!rematch||item.gtin||PACKAGE_SOURCE.test(retained.source_ref ?? "")||itemAppName({...retained,name:item.name})!==null) && (!nutritionUnavailable(retained) || /^mext:\d{5}$/.test(retained.source_ref??'') || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
       const portion=rematch?thinPotPortion({name:item.name,portionText:item.portion_text,portionGrams:item.portion_grams==null?null:toNumber(item.portion_grams)},potContext):{grams:item.portion_grams==null?null:toNumber(item.portion_grams),adjusted:false};
-      const excluded=rematch&&excludeSharedItem(item.name,potContext);
-      if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_rematch_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,...portion}),value=>({text:value}));
+      const excluded=rematch?uncountedKind(item.name,potContext):null;
+      if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_rematch_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded:Boolean(excluded),...portion}),value=>({text:value}));
       if(excluded){
         const candidates=historical.filter(row=>row.name===item.name&&row.portion_text===item.portion_text&&(row.portion_grams==null?item.portion_grams==null:item.portion_grams!=null&&Number(row.portion_grams)===Number(item.portion_grams))).flatMap(row=>Array.isArray(row.item_nutrition)?row.item_nutrition:[row.item_nutrition]).filter(Boolean);
         const original=prior??(candidates.length===1?candidates[0]:candidates.length?{source_ref:null,candidates}:null);
-        return{post_item_id:item.id,...sharedNutrition(sharedPotKind(item.name)!,original),...(stored?.name_ja?{name_ja:stored.name_ja}:{}),portion_grams:portion.grams};
+        return{post_item_id:item.id,...sharedNutrition(excluded,original),...(stored?.name_ja?{name_ja:stored.name_ja}:{}),portion_grams:portion.grams};
       }
       const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(context.author_locale,stored?.name_ja));
       const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,portion.grams,match.unavailable,signal);

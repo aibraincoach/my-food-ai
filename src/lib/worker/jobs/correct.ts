@@ -16,7 +16,9 @@ import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
-import {excludeSharedItem,sharedPotKind,sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
+import {sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
+import {uncountedKind} from '@/lib/nutrition/uncounted';
+import {keepsEdibleGap} from '@/lib/nutrition/edible-weight';
 import {recordCall} from '@/lib/trace/record';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {beforeLeftovers,carryLeftovers,retainedNutrition} from '@/lib/pipeline/leftovers';
@@ -186,15 +188,15 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const matchFood=createMealReferenceMatcher(admin);
  const rows=await resolveNutritionItems(resolutionItems,resolutionBudget,async({item,old,region},_index,signal)=>{
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
-  const excluded=excludeSharedItem(item.name,potContext);
+  const excluded=uncountedKind(item.name,potContext);
   const counting=Boolean(sharedPotMarker((old??region)?.source_ref))&&!excluded;
   const portion=thinPotPortion({name:item.name,portionText:item.portion_text,portionGrams:item.portion_grams},potContext);
   let grams=old&&!counting?item.portion_grams:portion.grams;
-  if(portion.adjusted||excluded||counting)await recordCall("fdc",{event:"hot_pot_correction_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,counting,...portion}),value=>({text:value}));
+  if(portion.adjusted||excluded||counting)await recordCall("fdc",{event:"hot_pot_correction_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded:Boolean(excluded),counting,...portion}),value=>({text:value}));
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=retainedDrinkVolume(region?.portion_text);
   const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
-  if(excluded){nutrition={...sharedNutrition(sharedPotKind(item.name)!,old??region??null),...(author.author_locale==='ja'?{name_ja:readJapaneseName(item.name_ja)}:{})};}
+  if(excluded){nutrition={...sharedNutrition(excluded,old??region??null),...(author.author_locale==='ja'?{name_ja:readJapaneseName(item.name_ja)}:{})};}
   else if(wineMl&&priorVolume&&priorVolume>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},priorVolume,Number(wineMl[1]));
    item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/priorVolume;
@@ -204,7 +206,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/priorVolume;
    grams=item.portion_grams;
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
-  } else if(old&&!counting&&(!nutritionUnavailable(old)||/^mext:\d{5}$/.test(old.source_ref??''))){
+  } else if(old&&!counting&&(!nutritionUnavailable(old)||keepsEdibleGap(old)||/^mext:\d{5}$/.test(old.source_ref??''))){
    nutrition={...(old.name_ja?{name_ja:old.name_ja}:{}),calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {

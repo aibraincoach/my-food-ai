@@ -39,6 +39,7 @@ function findNotice(node){
 findNotice(overlayAst);
 assert.ok(notice,'actual shared-items JSX exists');
 const noticeSource=`import {useTranslations} from 'next-intl';
+import {sharedPotMarker} from '@/lib/nutrition/hot-pot';
 export default function SharedNotice({items}){
  const t=useTranslations('post');
  const sharedItems=items;
@@ -53,4 +54,7 @@ for(const locale of ['en','ja'])test(locale+' shared detail notice omits empty r
   assert.equal(html.includes(' · '),Boolean(portion_text?.trim()),'no dangling separator without a portion');
   if(portion_text?.trim())assert.ok(html.includes(portion_text));
  }
+ const raw=renderNutritionTable(locale,messages,[{id:'raw',name:'Raw beef',portion_text:'200 g',...sharedNutrition('raw')}],noticeSource);
+ assert.ok(raw.includes(messages.post.countedAsCooked),'raw meat beside the cooked meat says why it counts nothing');
+ assert.ok(!renderNutritionTable(locale,messages,[{id:'broth',name:'Broth',portion_text:'200 g',...sharedNutrition('broth')}],noticeSource).includes(messages.post.countedAsCooked));
 });

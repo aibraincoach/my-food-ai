@@ -48,6 +48,8 @@ const RAW_FOODS = /\b(raw|sashimi|poke|tartare|ceviche|carpaccio|salad|fresh fru
 // Calories per 100 g a food of this kind can plausibly have: [lowest, highest].
 const DENSITY: Partial<Record<FoodKind, [number, number]>> = { fruit: [10, 120], vegetable: [5, 250], drink: [0, 150] };
 const DRIED = /\b(dried|dry|raisins?|dates|kering|chips|candied)\b/i;
+const COCONUT_DRINK = /\bcoconuts?\b.*\b(?:water|juice|drink)\b|^\s*(?:young|green|fresh)\s+coconuts?\s*$/i;
+const COCONUT_FLESH = /\b(?:meat|flesh|dried|desiccated|shredded|cream|milk|oil)\b/i;
 const SINGLE_KINDS = new Set<FoodKind>(["fruit", "sweet", "drink", "condiment", "fat"]);
 
 export function nameKinds(name: string): Set<FoodKind> {
@@ -87,6 +89,9 @@ export function checkRecord(name: string, record: { description: string; categor
   const strong: string[] = [], weak: string[] = [];
   const potReason=thinPotRecordReason({name,portionText:context?.portionText},context??{caption:"",names:[name]},record.description);
   if(potReason)strong.push(potReason);
+  // #1816: a coconut that is drunk is its water. Its flesh, milk and oil hold about fifteen times the calories.
+  if (COCONUT_DRINK.test(name) && !/\bmilk\b/i.test(name) && /\bcoconuts?\b/i.test(record.description) && COCONUT_FLESH.test(record.description) && !/\bcoconut water\b/i.test(record.description))
+    strong.push("coconut-drink: the name is a coconut that is drunk; the record is its flesh, milk or oil");
   const kinds = nameKinds(name);
   // Citrus supplies fruit evidence for kind checks, not a new component or density rule.
   const citrusOnlyFruitOrDrink = CITRUS_WORDS.test(name) && [...kinds].every(k => k === "fruit" || k === "drink");

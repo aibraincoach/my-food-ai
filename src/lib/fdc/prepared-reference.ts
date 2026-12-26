@@ -22,7 +22,7 @@ const dryDishStyle=(text:string)=>{
   &&! /\b(raw|uncooked|dried|dehydrated|powder(?:ed)?|concentrat(?:e|ed)|condensed|instant|mix|packaged)\b/i.test(primary);
 };
 const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return !dryDishStyle(head)&&DRY_TARGET.test(stripDryMethods(head))&&!COOKED.test(head);};
-const COOKED=/\b(cooked|prepared|served|brewed|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
+export const COOKED=/\b(cooked|prepared|served|brewed|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
 const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|(?:krispies|crispy|cereal) treats?|snacks?)\b/i;
 const primaryName=(name:string)=>{
  const head=name.split(/\bwith\b/i)[0],parts=head.split(/\b(and|plus)\b|[,&;+]/i).filter(part=>part&&!/^(and|plus)$/i.test(part.trim()));

@@ -1,3 +1,4 @@
+import * as hotPot from '../../src/lib/nutrition/hot-pot.ts';
 import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -21,6 +22,7 @@ export function renderNutritionTable(locale,messages,fixtureItems,componentSourc
   if(name==='@/lib/nutrition/totals')return totals;
   if(name==='@/lib/nutrition/table')return table;
   if(name==='@/lib/nutrition/meal-sources')return sources;
+  if(name==='@/lib/nutrition/hot-pot')return hotPot;
   if(name==='@/lib/fdc/approximation-metadata')return approximation;
   if(name==='./OpenFoodFactsAttribution'||name==='./MextAttribution'){
    const child={};

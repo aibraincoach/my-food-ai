@@ -5,10 +5,11 @@ import {readJapaneseName} from '@/lib/mext/context';
 import {recordMetadata,storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
+import type {InediblePart} from '@/lib/nutrition/edible-weight';
 import {resolveCocktailIngredient} from './cocktail';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
-import {excludeSharedItem} from '@/lib/nutrition/hot-pot';
+import {uncountedKind} from '@/lib/nutrition/uncounted';
 import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
@@ -50,6 +51,7 @@ export async function persistAnalysis(
     box: unknown;
     maskPath: string | null;
     wine?:WineLabel|null;
+    inediblePart?:InediblePart|null;
   }[] = [];
   for (const region of named.regions) {
     if (!region.item) continue;
@@ -59,6 +61,7 @@ export async function persistAnalysis(
       name: region.item.name,
       portionText: region.item.portionText,
       portionGrams: region.item.portionGrams,
+      inediblePart: region.item.inediblePart,
       confidence: region.item.confidence,
       box: region.box,
       maskPath: region.maskPath,
@@ -71,6 +74,7 @@ export async function persistAnalysis(
       name: item.name,
       portionText: item.portionText,
       portionGrams: item.portionGrams,
+      inediblePart: item.inediblePart,
       confidence: item.confidence,
       box: null,
       maskPath: null,
@@ -89,7 +93,7 @@ export async function persistAnalysis(
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
   const matchFood=createMealReferenceMatcher(admin);
   const potContext={caption:context.caption??"",names:rows.map(row=>row.name),items:rows};
-  const priorShared=rows.some(row=>excludeSharedItem(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
+  const priorShared=rows.some(row=>uncountedKind(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
   // A shared caption cannot attribute its amount to one of several wines.
   const wineCaption=rows.filter(row=>row.wine).length===1?context.caption??null:null;
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {

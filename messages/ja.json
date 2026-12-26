@@ -605,6 +605,7 @@
     "daySummariesFailed": "日別の概要を読み込めませんでした。ページを再読み込みして、もう一度お試しください。"
   },
   "post": {
+    "countedAsCooked": "加熱後の分だけを計算",
     "backToFeed": "フィードに戻る",
     "feed": "フィード",
     "post": "投稿",
@@ -1669,6 +1670,7 @@
     "calories": "カロリー",
     "modelNotFood": "モデルは「{name}」を食品として扱わなかったため、栄養は推定されませんでした。",
     "modelNoEstimate": "「{name}」に一致する USDA の記録がなく、モデルも使用可能な推定値を出しませんでした。",
+    "edibleWeightUnknown": "{name}：殻や骨を除いた重さが不明",
     "modelNoMatch": "「{name}」に一致する USDA の記録はありませんでした。",
     "matcherDetail": "{lead}マッチャーの説明：「{detail}」",
     "nutritionUnavailable": "{food}の栄養情報は不明です。",

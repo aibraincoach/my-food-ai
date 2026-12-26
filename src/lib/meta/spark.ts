@@ -10,6 +10,7 @@ import { readNeedsInput, type NeedsInput } from "@/lib/pipeline/needs-input";
 import { MetaApiError, modelProvider, openAiModel } from "./client";
 import { createOpenResponse, openIdentifyModel, openWeightsConfigured } from "./open-weights";
 import { createResponseRetrying404 } from "./retry404";
+import { readInediblePart, type InediblePart } from "@/lib/nutrition/edible-weight";
 import { identifyPrompt, identifySchema } from "@/lib/prompts";
 
 export interface IdentifyRegion {
@@ -23,6 +24,8 @@ export interface IdentifiedItem {
   wine?:WineLabel|null;
   /** Shown in its own pack with printed words: pack.ts reads them. */
   packed?:boolean;
+  /** The part left out of portionGrams because nobody eats it; null when the model left nothing out. */
+  inediblePart?:InediblePart|null;
   regionIndex: number | null;
   name: string;
   portionText: string | null;
@@ -102,6 +105,7 @@ function parseIdentifiedMeal(
       ...(authorLocale==='ja'&&readJapaneseName(entry.name_ja)?{name_ja:readJapaneseName(entry.name_ja)!}:{}),
       wine,
       ...(entry.packed===true?{packed:true}:{}),
+      ...(entry.inedible_part===undefined?{}:{inediblePart:readInediblePart(entry.inedible_part)}),
       regionIndex: index,
       name: wine?wineName(wine):name,
       portionText:
