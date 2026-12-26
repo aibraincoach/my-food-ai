@@ -616,7 +616,7 @@ test('venue sheet pins cancel at 48px in the footer', async () => {
   const cancel = nodes(tree).find(node => node.type === 'button' && node.props?.variant === 'secondary' && text(node) === en.place.cancel);
   assert.match(cancel?.props?.className ?? '', /min-h-field-h/);
   assert.match(cancel?.props?.className ?? '', /shrink-0/);
-  assert.ok(sheetProps.last?.panelClassName?.includes('desktop:max-w-[440px]'));
+  assert.ok(sheetProps.last?.panelClassName?.includes('desktop:w-[440px]'));
   assert.ok(sheetProps.last?.panelStyle?.paddingBottom === 0);
 });
 
@@ -627,7 +627,7 @@ test('Where I am now row is 52px tall with hint spacing above the divider', asyn
   await sheet.flush();
   tree = sheet.render(props);
   const row = nodes(tree).find(node => node.type === 'button' && text(node).includes('Where I am now'));
-  assert.match(row?.props?.className ?? '', /h-\[52px\]/);
+  assert.match(row?.props?.className ?? '', /min-h-\[52px\]/);
   assert.match(row?.props?.className ?? '', /border-b/);
 });
 
@@ -661,7 +661,7 @@ test('remove confirm uses neutral title, muted body and filled destructive confi
   tree = sheet.render({...base, onPick: async () => {}});
   const title = nodes(tree).find(node => node.type === 'h3');
   assert.match(title?.props?.className ?? '', /text-text/);
-  const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('B02A2D'));
+  const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('B02A2D') && !String(node.props?.className ?? '').includes('underline'));
   assert.ok(confirm);
 });
 

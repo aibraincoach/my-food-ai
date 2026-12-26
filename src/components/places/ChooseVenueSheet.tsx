@@ -12,7 +12,7 @@ import type {VenueResult} from '@/lib/venues/types';
 export type VenuePoint = {lat: number; lng: number};
 
 const VENUE_SHEET_PANEL =
-  'gap-0 overflow-hidden pb-0 pt-sheet-top desktop:bottom-auto desktop:top-1/2 desktop:left-1/2 desktop:max-h-[660px] desktop:max-w-[440px] desktop:-translate-x-1/2 desktop:-translate-y-1/2 desktop:rounded-[20px] desktop:shadow-[0_12px_40px_rgba(26,25,23,0.2)] desktop:inset-x-auto focus-visible:outline-none';
+  'gap-0 overflow-hidden overflow-y-hidden pb-0 pt-sheet-top desktop:bottom-auto desktop:top-1/2 desktop:left-1/2 desktop:max-h-[min(660px,calc(100dvh-48px))] desktop:w-[440px] desktop:max-w-[440px] desktop:-translate-x-1/2 desktop:-translate-y-1/2 desktop:rounded-[20px] desktop:shadow-[0_12px_40px_rgba(26,25,23,0.2)] desktop:inset-x-auto desktop:[&>:first-child]:hidden !outline-none focus:!outline-none focus-visible:!outline-none';
 
 function venueNameClass(locale: string) {
   const base = 'block text-balance text-[15px] font-semibold text-text [overflow-wrap:anywhere]';
@@ -143,16 +143,18 @@ function ChooseVenueSheetBody({
   const subtitle = searchingActive ? t('onlyYouSeeThem') : t('nearbySubtitle');
 
   const footer = confirmRemove ? (
-    <div className="flex shrink-0 flex-col gap-3 rounded-card border border-line p-3 pb-[calc(20px+env(safe-area-inset-bottom))]">
-      <h3 className="text-body font-semibold text-text">{t('removeTitle')}</h3>
-      <p className="text-[14px] text-muted">{t('removeBody')}</p>
-      {removeError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')}</p>}
-      <div className="flex gap-2">
-        <Button variant="secondary" disabled={moving} className="min-h-field-h shrink-0" onClick={() => setConfirmRemove(false)}>{t('cancel')}</Button>
-        <Button variant="secondary" className="min-h-field-h shrink-0 border-none bg-[#B02A2D] text-[15px] font-semibold text-white" disabled={moving} onClick={async () => {
-          setMoving(true); setRemoveError(false);
-          try { if (onRemove) await onRemove(); } catch { setRemoveError(true); } finally { setMoving(false); }
-        }}>{moving ? t('moving') : t('removePlace')}</Button>
+    <div className="shrink-0 pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <div className="flex flex-col gap-3 rounded-card border border-line p-3">
+        <h3 className="text-body font-semibold text-text">{t('removeTitle')}</h3>
+        <p className="text-[14px] text-muted">{t('removeBody')}</p>
+        {removeError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')}</p>}
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" disabled={moving} className="min-h-field-h min-w-0 w-full truncate px-2" onClick={() => setConfirmRemove(false)}>{t('cancel')}</Button>
+          <button type="button" disabled={moving} className="min-h-field-h min-w-0 w-full truncate rounded-field bg-[#B02A2D] px-2 text-[15px] font-semibold text-white disabled:opacity-50" onClick={async () => {
+            setMoving(true); setRemoveError(false);
+            try { if (onRemove) await onRemove(); } catch { setRemoveError(true); } finally { setMoving(false); }
+          }}>{moving ? t('moving') : t('removePlace')}</button>
+        </div>
       </div>
     </div>
   ) : (
@@ -165,12 +167,14 @@ function ChooseVenueSheetBody({
     </footer>
   );
 
+  const searchOpen = Boolean(query.trim());
+
   return (
-    <div data-venue-sheet="" className="flex min-h-0 flex-1 flex-col">
+    <div data-venue-sheet="" className={`flex min-h-0 flex-1 flex-col ${searchOpen ? 'min-h-[min(68dvh,580px)]' : ''}`}>
       <div className="shrink-0">
         <div className="flex min-h-tap items-center justify-between gap-3">
           <h2 className="text-sheet-head">{t('choosePlace')}</h2>
-          <button type="button" aria-label={tClose('closeSheet', {label: t('choosePlace')})} className="flex size-tap shrink-0 items-center justify-center rounded-[22px] text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-text" onClick={onClose}>
+          <button type="button" disabled={moving || locating} aria-label={tClose('closeSheet', {label: t('choosePlace')})} className="flex size-tap shrink-0 items-center justify-center rounded-[22px] text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-text disabled:opacity-40" onClick={onClose}>
             <Icon name="close" size={22}/>
           </button>
         </div>
@@ -184,11 +188,12 @@ function ChooseVenueSheetBody({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <p className="text-detail text-muted">{subtitle}</p>
         {showNearby && (
-          <button type="button" disabled={moving || locating || confirmRemove} className="mt-1 flex h-[52px] w-full items-center gap-3 border-b border-hairline text-left"
+          <button type="button" disabled={moving || locating || confirmRemove} className="mt-1 flex min-h-[52px] w-full items-center gap-3 border-b border-hairline text-left"
             onClick={() => void whereNow()}>
-            <span className="min-w-0 flex-1 pb-2">
-              <span className="block text-[15px] font-semibold text-text">{locating ? t('findingLocation') : t('whereIAmNow')}</span>
-              <span className="mt-2 block text-[12px] text-muted">{t('whereIAmNowHint')}</span>
+            <Icon name="pin" size={22} className="shrink-0 text-text" aria-hidden />
+            <span className="min-w-0 flex-1 pb-2 leading-none">
+              <span className="block text-[15px] font-semibold leading-[18px] text-text">{locating ? t('findingLocation') : t('whereIAmNow')}</span>
+              <span className="block text-[12px] leading-[14px] text-muted">{t('whereIAmNowHint')}</span>
             </span>
           </button>
         )}
@@ -246,7 +251,7 @@ export default function ChooseVenueSheet({
 }) {
   const t = useTranslations('place');
   return (
-    <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} hideClose initialFocus="[data-sheet-panel]" panelClassName={VENUE_SHEET_PANEL} panelStyle={{paddingBottom: 0, overscrollBehavior: 'contain'}}>
+    <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} hideClose initialFocus="[data-sheet-panel]" panelClassName={VENUE_SHEET_PANEL} panelStyle={{paddingBottom: 0, overscrollBehavior: 'contain', outline: 'none', overflow: 'hidden'}}>
       {open ? (
         <ChooseVenueSheetBody
           currentPlaceId={currentPlaceId}
