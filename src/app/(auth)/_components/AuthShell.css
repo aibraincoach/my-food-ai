@@ -3,10 +3,11 @@
 .mfaAuth-screen{display:flex;flex:1 0 auto;flex-direction:column;justify-content:flex-end;gap:14px;width:100%;max-width:460px;margin:0 auto;padding:12px 20px 0}
 /* The visible part of the page while a keyboard is open; the legal lines go under the keyboard. */
 .mfaAuth-shell[data-keyboard] .mfaAuth-screen{flex:none;min-height:var(--auth-visible);padding-bottom:12px}
-/* What the app is, in the empty part above the form: with its mark from 610 px of window height, without it from 540, not at
- * all below that or beside a keyboard. Each size is either 0 or whole. It is worked out from svh and not in a media query, because a
+/* What the app is, in the empty part above the form: with its mark from 610 px of window height (640 in
+ * Japanese, whose notice needs a line more), without it from 540 (570), not at all below that or beside a keyboard. Each size is either 0 or whole. It is worked out from svh and not in a media query, because a
  * media query changes when Safari's bars fold away, and the page would jump. */
-.mfaAuth-intro{--full:calc((100svh - 609.5px)*9999);--some:calc((100svh - 539.5px)*9999);--below:24px;display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;max-height:clamp(0px,var(--some),9999px);margin-top:clamp(0px,var(--some),12px);margin-bottom:calc(clamp(0px,var(--some),var(--below)) - 14px);overflow:clip;text-align:center}
+.mfaAuth-intro{--more:0px;--full:calc((100svh - 609.5px - var(--more))*9999);--some:calc((100svh - 539.5px - var(--more))*9999);--below:24px;display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;max-height:clamp(0px,var(--some),9999px);margin-top:clamp(0px,var(--some),12px);margin-bottom:calc(clamp(0px,var(--some),var(--below)) - 14px);overflow:clip;text-align:center}
+[lang="ja"] .mfaAuth-intro{--more:30px}
 .mfaAuth-intro img{height:clamp(0px,var(--full),56px);margin-bottom:clamp(0px,var(--full),10px)}
 .mfaAuth-shell[data-keyboard] .mfaAuth-intro{display:none}
 /* The agreement belongs where an account can be made: the first step and Create, not a password being typed. */

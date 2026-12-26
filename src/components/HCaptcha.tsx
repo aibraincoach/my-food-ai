@@ -99,5 +99,5 @@ export default function HCaptcha({showNotice=true}:{showNotice?:boolean}={}){
 export function HCaptchaNotice(){
  const t=useTranslations('auth'),gap=useLocale()==='ja'?'':' ';
  if(!process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY)return null;
- return <p className="text-[11px] leading-[1.6] text-muted">{t('captchaLead')}{gap}<a href="https://www.hcaptcha.com/privacy" className="underline">{t('privacy')}</a>{gap}{t('captchaAnd')}{gap}<a href="https://www.hcaptcha.com/terms" className="underline">{t('terms')}</a>{gap}{t('captchaEnd')}</p>;
+ return <p className="phrases text-[11px] leading-[1.6] text-muted">{t('captchaLead')}{gap}<a href="https://www.hcaptcha.com/privacy" className="whitespace-nowrap underline">{t('privacy')}</a>{gap}{t('captchaAnd')}{gap}<a href="https://www.hcaptcha.com/terms" className="whitespace-nowrap underline">{t('terms')}</a>{gap}{t('captchaEnd')}</p>;
 }

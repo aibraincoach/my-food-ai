@@ -27,7 +27,7 @@ export function AuthField({label,labelAction,help,error,id,type='text',className
    <input {...props} ref={field} id={inputId} type={password&&shown?'text':type} aria-describedby={describedBy} aria-invalid={error?true:props['aria-invalid']} className="h-full min-w-0 w-full bg-transparent text-body outline-none placeholder:text-muted disabled:opacity-50"/>
    {password?<button type="button" aria-label={shown?t('hidePassword'):t('showPassword')} aria-pressed={shown} onClick={()=>setShown(value=>!value)} className="min-h-tap shrink-0 px-grid text-[13px] font-semibold">{shown?t('hide'):t('show')}</button>:null}
   </div>
-  {help?<p id={`${inputId}-help`} className="text-[12px] text-muted">{help}</p>:null}
-  {error?<p id={`${inputId}-error`} role="alert" className="text-[13px] leading-[1.5] text-[#B02A2D]">{error}</p>:null}
+  {help?<p id={`${inputId}-help`} className="text-[12px] leading-[16px] text-muted">{help}</p>:null}
+  {error?<p id={`${inputId}-error`} role="alert" className="text-[13px] leading-[16px] text-[#B02A2D]">{error}</p>:null}
  </div>;
 }

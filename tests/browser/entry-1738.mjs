@@ -67,7 +67,7 @@ for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800
  await page.getByText(t.ready).waitFor();assert.ok(Math.abs(await top()-before)<8,`the title moved from ${before} to ${await top()}`);await by.shot('14-handle-taken');
 });
 // What the app is, by the height of the window.
-for(const locale of ['en','ja'])for(const [width,height,mark,line] of [[390,844,1,1],[390,664,1,1],[390,610,1,1],[390,609,0,1],[390,580,0,1],[390,540,0,1],[390,539,0,0],[375,553,0,1],[1280,800,1,1]])await part(`introduction ${locale} ${width}x${height}`,{locale,width,height},async({page,by,t})=>{
+for(const locale of ['en','ja'])for(const [width,height,mark,line] of [[390,844,1,1],[390,664,1,1],[390,610,1,1],[390,609,0,1],[390,580,0,1],[390,540,0,1],[390,539,0,0],[375,553,0,1],[1280,800,1,1]].map(([width,height,mark,line])=>[width,locale==='ja'&&[610,609,540,539].includes(height)?height+30:height,mark,locale==='ja'&&height===553?0:line]))await part(`introduction ${locale} ${width}x${height}`,{locale,width,height},async({page,by,t})=>{
  await by.at();await by.heading(t.title);
  const seen=await page.evaluate(()=>{const box=node=>{const b=node.getBoundingClientRect();return{top:b.top,bottom:b.bottom,height:b.height,mid:b.left+b.width/2};},intro=document.querySelector('.mfaAuth-intro'),b=box(intro);return{intro:b,mark:box(intro.querySelector('img')),lines:[...intro.querySelectorAll('p')].map(box),form:box(document.querySelector('main header')),scrolls:document.documentElement.scrollHeight-innerHeight};});
  const size=JSON.stringify(seen);
