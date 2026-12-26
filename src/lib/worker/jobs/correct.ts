@@ -41,7 +41,7 @@ import { traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match'
 import { sumNutrition } from '@/lib/nutrition/totals';
 import {mealSummaryMessage} from '@/lib/posts/comment-message';
 import { correctionWindow } from '@/lib/pipeline/correction-state';
-import { markReady } from '@/lib/pipeline/persist';
+import { markReady, finishQuestionCopies } from '@/lib/pipeline/persist';
 import { boundedHistory } from '@/lib/pipeline/history-budget';
 
 type Correction = {name_ja?:string;name:string;portion_text:string|null;portion_grams:number|null;region_index:number|null;keep:string|null};
@@ -60,6 +60,7 @@ function parse(text:string):{items:Correction[];reply:string;needs_input:NeedsIn
 const correct:JobHandler=async(admin,job)=>{
  if(!job.post_id)throw new Error('Correction requires a post.');
  await waitForInitialAnalysis(admin,job.post_id);
+ if(job.payload.correction_applied===true&&job.payload.question_held===true&&await finishQuestionCopies(admin,job.post_id,job.id,true))return;
  if(job.payload.correction_applied===true){await markReady(job.post_id,admin,job.id);return;}
  const items=await loadCorrectionItems(admin,job.post_id,()=>recompute(admin,job));
  const [thread,completed]=await Promise.all([readWorkerComments(admin,job.post_id),readCorrectionProgress(admin,job.post_id)]);
@@ -123,7 +124,7 @@ const correct:JobHandler=async(admin,job)=>{
  const {error,status}=await admin.rpc(photoAdded?(keptBase?'persist_photo_correction_with_base':'persist_photo_correction'):result.needs_input?'persist_correction_question':'persist_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(i=>i.id),...(!photoAdded?{p_through:latest!.id}:{}),p_items:rows,p_message:reply,...(photoAdded?{p_question:result.needs_input,...(keptBase?{p_base:keptBase}:{})}:result.needs_input?{p_question:result.needs_input}:{})});
  if(error)throw ioError('Correction transaction failed.',error,status);
  if(!result.needs_input)await markReady(job.post_id,admin,job.id);
- else await sendPostPush(admin,job.post_id,result.needs_input.question);
+ else{await sendPostPush(admin,job.post_id,result.needs_input.question);await finishQuestionCopies(admin,job.post_id,job.id,false);}
 };
 export async function replayCorrection(admin:import('@supabase/supabase-js').SupabaseClient,postId:string,items:import('@/lib/nutrition/totals').CurrentItem[],pending:Parameters<typeof correctionWindow>[0],history:Parameters<typeof correctionWindow>[0]=[],photoAdded=false,replaying=false){
  const grossItems=items.map(beforeLeftovers);

@@ -190,6 +190,14 @@ export async function photoCopies(admin: SupabaseClient, postId: string): Promis
   if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
 }
 
+/** For a meal that waits for an answer: its question is saved and sent, and only its copies can still fail. The retry
+ * finishes the copies and leaves the meal waiting, without a second question. False: it has been answered meanwhile. */
+export async function finishQuestionCopies(admin: SupabaseClient, postId: string, jobId: string, retry: boolean): Promise<boolean> {
+  const hold=async()=>{const {data,error,status}=await admin.rpc("hold_meal_question",{p_post_id:postId,p_job_id:jobId});if(error)throw ioError("The meal's question could not be kept.",error,status);return data===true;};
+  try{await photoCopies(admin,postId);}catch(error){await hold();throw error;}
+  return retry?hold():true;
+}
+
 // Publication clears clarification atomically with ready under the post lock. The stored card is optional:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
