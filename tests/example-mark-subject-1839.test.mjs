@@ -48,7 +48,7 @@ for(const locale of ['en','ja']){
   const Mark=load('src/components/social/ExampleMark.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':intl});
   const deps={'react':{useState:v=>{const i=si++;if(!(i in states))states[i]=typeof v==='function'?v():v;return[states[i],x=>{states[i]=typeof x==='function'?x(states[i]):x;}];},useRef:v=>{const i=ri++;return refs[i]??={current:v};},useEffect:fn=>{if(first)effects.push(fn);},useCallback:f=>f},
    'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'next-intl':intl,'next/navigation':{useRouter:()=>({})},
-   '@/lib/social/display-name':{displayNameKey:()=>null},'@/lib/social/follow-name':{followNameKey:k=>'follow.'+(k||'request')},'@/lib/social/visibility':{socialSearchQuery:q=>q},
+   '@/lib/auth/fetch-as':{},'@/lib/auth/use-drawn-for':{useDrawnFor:()=>({current:'viewer'})},'@/lib/social/display-name':{displayNameKey:()=>null},'@/lib/social/follow-name':{followNameKey:k=>'follow.'+(k||'request')},'@/lib/social/visibility':{socialSearchQuery:q=>q},
    'next/link':{default:'a'},'@/components/Avatar':{default:'Avatar'},'./SearchTabs':{default:'SearchTabs'},'./ExampleMark':{default:Mark},'@/components/ui/Button':{Button:'button'},'@/components/UndoToast':{default:'p'},'@/components/ui/ActionButton':{ActionButton:'button'},'@/components/ui/Icon':{Icon:'icon'}};
   const Search=load('src/components/social/PeopleSearch.tsx',deps,{fetch:async()=>({ok:true,json:async()=>({people:[{handle:'sora.eats',display_name:null,avatar_url:null,example:true}]})})});
   const draw=()=>{si=0;ri=0;const tree=Search({initialQuery:'sora',ownHandle:'owner',connections:[]});first=false;return tree;};

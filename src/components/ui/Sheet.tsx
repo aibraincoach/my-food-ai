@@ -1,4 +1,5 @@
 'use client';
+import {spoken} from '@/i18n/phrases';
 import {useTranslations} from 'next-intl';
 import {useEffect,useRef,useSyncExternalStore,type ReactNode,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
@@ -9,7 +10,8 @@ type Props={open:boolean;onClose:()=>void;children:ReactNode;label:string;closeL
 const mountedSheets:HTMLDivElement[]=[];
 const subscribeMounted=()=>()=>{};
 /** Default sheets share focus with the pill; modal edits cover it and retain focus inside. */
-export function Sheet({open,onClose,children,label,closeLabel,hideClose=false,hideHandle=false,confirmation=false,modal=false,panelStyle,initialFocus,returnFocus}:Props) {
+export function Sheet({open,onClose,children,label:title,closeLabel,hideClose=false,hideHandle=false,confirmation=false,modal=false,panelStyle,initialFocus,returnFocus}:Props) {
+ const label=spoken(title);
   const t=useTranslations('postMenu');
   const panel=useRef<HTMLDivElement>(null);const close=useRef(onClose);const swipe=useRef<number|null>(null);const mounted=useSyncExternalStore(subscribeMounted,()=>true,()=>false);
   useEffect(()=>{close.current=onClose;},[onClose]);

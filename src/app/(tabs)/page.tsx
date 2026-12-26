@@ -10,7 +10,9 @@ import SocialFeed from '@/components/social/SocialFeed';
 import DiscoverContinuation from '@/components/social/DiscoverContinuation';
 import {readDiscoverMeals} from '@/lib/social/discover';
 import NotificationBell from '@/components/social/NotificationBell';
-import {readSocialCardPage} from '@/lib/social/read';
+import {readFollowNews,readSocialCardPage} from '@/lib/social/read';
+import {socialHandle} from '@/lib/social/visibility';
+import HomeFollowRequest from '@/components/social/HomeFollowRequest';
 import {cardMedia} from '@/lib/posts/card-media';
 import {getTranslations} from 'next-intl/server';
 import type { TodayView } from "@/lib/posts/today-view";
@@ -165,11 +167,23 @@ const homeConnections=cache(async()=>{
  const {db}=await homeReader();
  return Promise.resolve().then(()=>db.rpc('social_connections')).catch(()=>null);
 });
+// #2018: the newest follow request, on either Home feed. The larger read runs only when someone waits.
+async function HomeRequest({searchParams}:{searchParams:Promise<{asked?:string|string[];for?:string|string[]}>}){
+ await connection();const{db,user}=await homeReader();if(!user)return null;
+ const result=await homeConnections(),waits=(result?.data??[]).some((row:{direction:string;status:string})=>row.direction==='incoming'&&row.status==='pending');
+ const {asked,for:person}=await searchParams,handle=typeof asked==='string'&&person===user.id?socialHandle(asked):null;
+ // Asked only after a tap on a notification, and answered only when the withdrawal is certain.
+ const waiting=handle&&(result?.data??[]).some((row:{direction:string;handle:string})=>row.direction==='incoming'&&row.handle===handle);
+ const [news,withdrawn]=await Promise.all([waits?readFollowNews(db).catch(()=>null):null,
+  handle&&!waiting?Promise.resolve(db.rpc('withdrawn_follow_request',{p_handle:handle})).then(({data})=>typeof data==='string'?data:null,()=>null):null]);
+ // Always the same element: an answered card stays on screen after the refresh that empties this list.
+ return <HomeFollowRequest key={user.id} viewer={user.id} asked={handle} withdrawn={withdrawn} requests={(news??[]).filter(row=>row.kind==='asked')}/>;
+}
 async function HomeBell(){
  await connection();const{user}=await homeReader();if(!user)return null;
  const result=await homeConnections();
  if(!result||result.error){const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
- return <NotificationBell count={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
+ return <NotificationBell viewer={user.id} waiting={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').map((r:{handle:string})=>r.handle)}/>;
 }
 // The choice and Following body share this one request-scoped projection.
 const homeFollowingRead=cache(async()=>{
@@ -200,10 +214,11 @@ async function HomeDefaultFeed(){
  return homeFeedView(page.cards.length===0);
 }
 function FeedChoicePending(){return <div aria-busy data-feed-choice-pending className="px-screen-x pb-3 pt-1"><div className="h-[42px] rounded-[13px] bg-card"/></div>;}
-export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string}>}) {
+export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string;asked?:string|string[];for?:string|string[]}>}) {
   const {post,view}=await searchParams;
   return <DesktopWorkspace width={844} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><DesktopHomeFrame today={<Suspense fallback={<DesktopToday placeholder/>}><HomeToday/></Suspense>}><CleanFreshMarker />
     <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface pl-screen-x pr-3"><div className="flex flex-1 items-center gap-2.5"><BrandMark size={28}/><h1 className="text-[16px] font-semibold tracking-[-0.2px]">{APP_NAME}</h1></div><Suspense fallback={null}><HomeBell/></Suspense></header>
+    <Suspense fallback={null}><HomeRequest searchParams={searchParams}/></Suspense>
     {view==='mine'||view==='following'?homeFeedView(view==='mine'):<Suspense fallback={<FeedChoicePending/>}><HomeDefaultFeed/></Suspense>}
     <footer><Suspense fallback={null}><LegalLinks/></Suspense></footer>
   </DesktopHomeFrame></DesktopWorkspace>;
