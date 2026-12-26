@@ -2,10 +2,10 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const code=ts.transpileModule(fs.readFileSync(new URL('../src/app/profile/agents/TokenShown.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 function nodes(node,out=[]){if(Array.isArray(node)){for(const child of node)nodes(child,out);}else if(node?.props){out.push(node);nodes(node.props.children,out);}return out;}
 function text(node){return Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';}
-function fixture(kind,{onLeave=()=>{},beforeReplace=()=>{},token='mfa_read_private'}={}){
+function fixture(kind,{onLeave=()=>{},beforeReplace=()=>{},token='mfa_read_private',clipboardError=null}={}){
  const states=[],refs=[],effects=[],layoutEffects=[],layoutCleanups=[],cleanups=[],listeners=new Map(),routes=[],copies=[],events=[],field={value:'',defaultValue:'',textContent:'',removeAttribute(name){events.push('remove-'+name);}};let stateIndex=0,refIndex=0,mounted=false,pushes=0;const exports={},jsx=(type,props)=>({type,props});
  class Anchor{constructor(href){this.href=href;this.target='';}hasAttribute(){return false;}}
- vm.runInNewContext(code,{exports,Date,HTMLAnchorElement:Anchor,history:{state:{},pushState(){pushes++;}},location:{href:'http://local/profile/agents/created'},window:{addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)},document:{addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)},navigator:{clipboard:{async writeText(value){copies.push(value);}}},setTimeout:()=>1,clearTimeout(){},require(name){
+ vm.runInNewContext(code,{exports,Date,HTMLAnchorElement:Anchor,history:{state:{},pushState(){pushes++;}},location:{href:'http://local/profile/agents/created'},window:{addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)},document:{addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)},navigator:{clipboard:{async writeText(value){if(clipboardError)throw clipboardError;copies.push(value);}}},setTimeout:()=>1,clearTimeout(){},require(name){
   if(name==='react')return{useState(initial){const i=stateIndex++;if(!(i in states))states[i]=initial;return[states[i],next=>{states[i]=next;}];},useRef(initial){const i=refIndex++;return refs[i]??(refs[i]={current:initial});},useEffect(run){if(!mounted)effects.push(run);},useLayoutEffect(run){if(!mounted)layoutEffects.push(run);}};
   if(name==='react-dom')return{flushSync:callback=>{events.push('sync-begin');callback();events.push('sync-end');}};if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='next/navigation')return{useRouter:()=>({replace:path=>{beforeReplace();events.push('replace');routes.push(path);}})};if(name==='next-intl')return{useLocale:()=>'en',useTranslations:()=>key=>key};if(name==='@/lib/brand')return{SITE_URL:'https://example.test'};if(name==='@/i18n/format')return{formatDate:()=> 'Jan 5'};if(name==='@/lib/ui/use-desktop')return{useDesktop:()=>false};if(name==='@/components/ui/Icon')return{Icon:'icon'};if(name==='@/components/ui/TopBar')return{TopBar:'topbar'};if(name==='@/components/ui/Button')return{Button:'button'};if(name==='@/components/ui/Sheet')return{Sheet:'sheet'};throw Error(name);
  }});
@@ -31,3 +31,28 @@ for(const event of['popstate','click','pagehide'])test('ordinary link '+event+' 
 test('modified or download link navigation keeps the credential in its current viewing tab',()=>{for(const extra of[{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{download:true}]){let discarded=0;const f=fixture('link',{onLeave(){discarded++;}});f.render();const anchor=f.anchor('http://local/elsewhere');if(extra.download)anchor.hasAttribute=()=>true;f.listeners.get('click')({target:{closest:()=>anchor},preventDefault(){assert.fail('Ordinary link must not be blocked');},...extra});assert.equal(discarded,0);f.cleanup();}});
 
 for(const kind of['token','link'])test(kind+' layout cleanup clears the captured textarea live/default/text values on Activity hide',()=>{const f=fixture(kind),view=f.render(),textarea=nodes(view).find(n=>n.type==='textarea');assert.ok(f.field.value.includes('mfa_read_private'));assert.ok(f.field.defaultValue.includes('mfa_read_private'));assert.ok(f.field.textContent.includes('mfa_read_private'));textarea.props.ref.current=null;f.hide();assert.equal(f.field.value,'');assert.equal(f.field.defaultValue,'');assert.equal(f.field.textContent,'');assert.ok(f.events.includes('remove-value'));f.cleanup();});
+
+
+for (const whole of [false, true]) test(`manual token copy ${whole ? 'of the whole token allows' : 'of a fragment still guards'} leaving`, () => {
+ const f=fixture('token'),view=f.render(),field=nodes(view).find(node=>node.type==='textarea');
+ field.props.onCopy({currentTarget:{selectionStart:0,selectionEnd:whole?field.props.value.length:3}});
+ let prevented=false;
+ f.listeners.get('beforeunload')({preventDefault(){prevented=true;}});
+ assert.equal(prevented,!whole);
+ f.button(f.render(),'done').props.onClick();
+ assert.deepEqual(f.routes,whole?['/profile/agents']:[]);
+ assert.equal(f.sheets(f.render())[0].props.open,!whole);
+ f.cleanup();
+});
+
+test('a rejected Copy button retains the token guards', async () => {
+ const f=fixture('token',{clipboardError:Error('denied')}),view=f.render();
+ await f.button(view,'copyToken').props.onClick();
+ let prevented=false;
+ f.listeners.get('beforeunload')({preventDefault(){prevented=true;}});
+ assert.equal(prevented,true);
+ f.button(f.render(),'done').props.onClick();
+ assert.equal(f.sheets(f.render())[0].props.open,true);
+ assert.deepEqual(f.routes,[]);
+ f.cleanup();
+});

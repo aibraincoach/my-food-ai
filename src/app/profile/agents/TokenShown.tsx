@@ -62,7 +62,12 @@ export default function TokenShown({token,mode,access_kind,expires_at,onLeave}:{
     <div className="flex flex-col gap-4 px-screen-x pt-7">
       {isLink?<div className="rounded-[14px] border border-text p-3 text-[14px] leading-[1.5]"><p className="font-semibold">{t('linkPrivacy')}</p><p className="mt-2">{t('linkExpires',{date:expiry})}</p></div>:<><p className="text-[15px] leading-[1.5] text-text">{t('copyInstruction')}</p><span className="w-fit rounded-md bg-field px-2 py-1 text-[12px]">{t(mode==='read_only'?'kindReadOnly':'kindReadWrite')}</span></>}
       <div className="flex flex-col gap-4">
-      <textarea ref={secretField} rows={isLink?3:2} aria-label={t(isLink?'copyLink':'agentToken')} readOnly onCopy={() => { setCopied(true); mayLeave.current = true; }} value={secret} className="min-h-[48px] min-w-0 resize-none rounded-[14px] border-0 bg-field p-3 font-mono text-[15px] leading-[1.5] outline-none" onFocus={event => event.currentTarget.select()} />
+      <textarea ref={secretField} rows={isLink?3:2} aria-label={t(isLink?'copyLink':'agentToken')} readOnly onCopy={event => {
+        const { selectionStart, selectionEnd } = event.currentTarget;
+        if (!isLink && (selectionStart !== 0 || selectionEnd !== secret.length)) return;
+        setCopied(true);
+        mayLeave.current = true;
+      }} value={secret} className="min-h-[48px] min-w-0 resize-none rounded-[14px] border-0 bg-field p-3 font-mono text-[15px] leading-[1.5] outline-none" onFocus={event => event.currentTarget.select()} />
       {isLink&&<p className="text-[14px] leading-[1.5]">{t('linkInstruction')}</p>}
       <Button style={{ height: 44 }} onClick={async () => { try { await navigator.clipboard.writeText(secret); setCopied(true); mayLeave.current = true; setCopyLabel(true); clearTimeout(timeout.current); timeout.current = setTimeout(() => setCopyLabel(false), 2000); } catch { setError(t(isLink?'connectionCopyFailed':'copyFailed')); } }}><span className="flex items-center justify-center gap-2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>{copyLabel ? t('copied') : t(isLink?'copyLink':'copyToken')}</span></Button>
       </div>
