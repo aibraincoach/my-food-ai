@@ -32,6 +32,7 @@ const OTHERS={
  map_public_areas:[ALL,has(`public.map_public_areas(35,139,36,140)`)],
  public_follow_suggestions:[['stranger'],has(`public.public_follow_suggestions(${code})`,media)],
  social_counts:[JOINED,`(select meals>1 from public.social_counts('${handle}'))`],
+ follow_news:[JOINED,`(select meals>1 from public.follow_news() where handle='${handle}' and kind='asked')`],
  read_public_profile_person:[ALL,`(select meals>1 from public.read_public_profile_person('${handle}'))`],
  read_meal_replies:[JOINED,refused(`select * from public.read_meal_replies('${id}',null,null,30)`)],
  read_meal_reply_media_ids:[JOINED,refused(`select * from public.read_meal_reply_media_ids('${id}')`)],
@@ -45,7 +46,7 @@ test('every callable function that touches meals is sorted into own meals or oth
 const setup=`create function public.others_meals_try(body text) returns boolean language plpgsql as $f$begin execute body;return true;exception when insufficient_privilege then return false;end$f$;grant execute on function public.others_meals_try(text) to anon,authenticated;
 insert into auth.users(id) values ${[owner,follower,stranger,neighbour].map(user=>`('${user}')`).join(',')};
 insert into public.profiles(id,handle) values('${owner}','${handle}'),('${follower}','f_${owner.slice(0,8)}'),('${stranger}','s_${owner.slice(0,8)}'),('${neighbour}','n_${owner.slice(0,8)}');
-insert into public.follows(follower_id,followee_id,status) values('${follower}','${owner}','accepted');
+insert into public.follows(follower_id,followee_id,status) values('${follower}','${owner}','accepted'),('${owner}','${follower}','pending'),('${owner}','${stranger}','pending');
 insert into public.posts(id,user_id,caption,visibility,status,eaten_at,show_on_map) values('${id}','${owner}','Fixture','everyone','ready',now()+interval '4 minutes',true),('${member}','${owner}','Second','everyone','ready',now()-interval '1 minute',true),('${near}','${neighbour}','Near','everyone','ready',now(),true);
 select set_config('test.code',share_code,true) from public.posts where id='${id}';
 insert into public.post_locations(post_id,lat,lng) values('${id}',35.6812,139.7671),('${member}',35.6812,139.7671),('${near}',35.6812,139.7671);
