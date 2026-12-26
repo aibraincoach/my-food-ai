@@ -83,11 +83,11 @@ async function ReportsContent({searchParams}:{searchParams:Promise<Shown>}){
       return <tr key={report.id??report.post_id} data-report-row className="border-b border-hairline align-top leading-[1.45]">
        <td className="w-[64px] py-2 pr-4"><MealTile report={report}/></td>
        <td className={cell+' pt-3 font-semibold'}>{person(report)}</td>
-       <td className={cell+' w-[220px]'}>{reasons.length?<ul className="flex flex-col items-start gap-1.5 pt-0.5">{reasons.map(reason=><li key={reason} className="rounded-pill bg-card px-2.5 py-1 text-[12px] font-semibold leading-[16px]">{downReasonLabel(reason)}</li>)}</ul>:<span className="block pt-1 text-muted">{copy.feedbackTotalNoReason}</span>}</td>
-       <td className={cell+' min-w-[104px] max-w-[220px] break-words pt-3'}>{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||copy.empty)}</td>
-       <td className={cell+' min-w-[156px] max-w-[300px] break-words pt-3'}>{report.note.trim()||copy.empty}</td>
+       <td className={cell+' w-[220px]'}>{reasons.length?<ul className="flex flex-col items-start gap-1.5 pt-0.5">{reasons.map(reason=><li key={reason} className="whitespace-nowrap rounded-pill bg-card px-2.5 py-1 text-[12px] font-semibold leading-[16px]">{downReasonLabel(reason)}</li>)}</ul>:<span className="block pt-1 text-muted">{copy.feedbackTotalNoReason}</span>}</td>
+       <td className={cell+' min-w-[90px] max-w-[220px] break-words pt-3'}>{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||copy.empty)}</td>
+       <td className={cell+' min-w-[120px] max-w-[300px] break-words pt-3'}>{report.note.trim()||copy.empty}</td>
        <td className={cell+' whitespace-nowrap pt-3'}>{report.analysis_duration_ms===null?copy.empty:<><span className="block font-semibold">{formatReportDuration(report.analysis_duration_ms/1000)}</span>{kindLabel?<span className={'block text-[12px] '+(slow?'text-[#c62828]':'text-muted')}>{kindLabel}{slow?' · '+copy.reportSlowerThanP90:null}</span>:null}</>}</td>
-       <td className={cell+' min-w-[96px] pt-3'}><ConsoleTime value={report.created_at} zone={zone}/></td>
+       <td className={cell+' min-w-[112px] pt-3'}><ConsoleTime value={report.created_at} zone={zone}/></td>
        <td className={cell+' whitespace-nowrap pt-3'}><MealLink report={report} back={back}/></td>
       </tr>;})}
     </tbody></table></div>}

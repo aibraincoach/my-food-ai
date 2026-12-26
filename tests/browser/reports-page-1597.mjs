@@ -46,6 +46,7 @@ try{for(const [size,width] of [['desktop',1280],['phone',390]])for(const name of
  const tile=await rows.nth(0).locator('img').boundingBox();assert.deepEqual([tile.width,tile.height].map(Math.round),[48,48]);assert.equal(await rows.nth(6).locator('img').count(),0,'a typed meal has a pencil');
  // No word is cut in the middle: every cell is as wide as its longest word.
  assert.equal(await rows.nth(7).locator('td').nth(3).evaluate(cell=>{const range=document.createRange();range.selectNodeContents(cell);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;})<=2,true,'Meal removed: two words, at most two lines');
+ for(const [what,cell] of [['the date',rows.nth(0).locator('time')],['a reason',rows.nth(2).locator('li').last()]])assert.ok(await cell.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;})<=(what==='the date'?2:1),what+' is not broken up');
  if(size==='desktop')assert.equal(await page.locator('table').nth(name==='owner'?1:0).evaluate(node=>node.scrollWidth<=node.parentElement.clientWidth),true,'the list fits at 1280');
  // Everything in a row starts on one line.
  const line=async locator=>{const box=await locator.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getClientRects()[0];return r.top+r.height/2;});return box;};
