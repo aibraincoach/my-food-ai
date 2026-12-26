@@ -75,10 +75,12 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
           </span>
         </p>
         {detail && <p className="mt-1 text-detail text-muted">{detail}</p>}
-      </> : <p className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
-        <span className="font-normal text-muted">{t('placeLabel')}</span>
-        <span className="text-text">{t('noPlace')}</span>
-        <button type="button" className="min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
+      </> : <p className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[15px]">
+        <span className="min-w-0">
+          <span className="font-normal text-muted">{t('placeLabel')}</span>{' '}
+          <span className="text-text">{t('noPlace')}</span>
+        </span>
+        <button type="button" className="shrink-0 min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
       </p>}
       <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
       <ChooseVenueSheet
