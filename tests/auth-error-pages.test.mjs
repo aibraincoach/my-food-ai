@@ -25,7 +25,7 @@ function load(path, locale) {
     'next-intl/server': {getTranslations: async namespace => translate(namespace)}, 'next-intl': {useTranslations: translate}, 'next/server': {connection: async () => {}},
     'next/navigation': {redirect(url) { throw Object.assign(Error('redirect'), {url}); }, unstable_rethrow() {}},
     '@/lib/auth/shared-return': sharedReturn, '@/lib/auth/pending-handle': {pendingHandle}, '@/lib/auth/handle': {HANDLE_MAX_LENGTH}, '@/lib/auth/error-codes': errorCodes,
-    '@/lib/auth/entry-steps': entrySteps, '@/lib/auth/valid-email': validEmail, '@/lib/auth/remembered-email': {rememberedEmail: async () => null}, '@/lib/auth/entry-answer': {keptEntryAnswer: async () => null},
+    '@/lib/auth/entry-steps': entrySteps, '@/lib/auth/valid-email': validEmail, '@/lib/auth/entry-answer': {keptEntryAnswer: async () => null},
     '@/lib/auth/recovery-session': {recoverySession: () => true}, '@/lib/cancellation': {abortSignals: {timeout: () => undefined}},
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user}, error: null}), getClaims: async () => ({data: {claims: {}}, error: null})}})},
   };

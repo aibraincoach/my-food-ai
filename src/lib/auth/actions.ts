@@ -8,7 +8,6 @@ import {createEmailAccount,signInWithEmail} from '@/lib/auth/entry';
 import {validEmail} from '@/lib/auth/valid-email';
 import {entryMove,moveEntry,type EntryState} from '@/lib/auth/entry-steps';
 import {keepEntryAnswer} from '@/lib/auth/entry-answer';
-import {forgetEmail,rememberEmail} from '@/lib/auth/remembered-email';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {firstHandleFailureKey} from '@/lib/auth/first-profile';
 
@@ -45,13 +44,11 @@ async function entered(form:FormData):Promise<EntryState>{
     if(!origin)return failure('openAppForEmail');
     const result=await createEmailAccount((await createClient()).auth,{email,password,captchaToken,emailRedirectTo:withSharedReturn(`${origin}/auth/callback`,returnTo)});
     if(!result.ok)return failure(result.error);
-    await rememberEmail(email);
     // The account exists and its session is verified. Until a handle is chosen, every page leads back to this step.
     redirect(withSharedReturn('/choose-handle?new=1',returnTo));
   }
   const result=await signInWithEmail((await createClient()).auth,{email,password,captchaToken});
   if(!result.ok)return {step:'password',next:'password',email,error:result.error};
-  await rememberEmail(email);
   await captureAuthAttribution(result.userId);
   redirect(withReturnNotice(returnTo)??'/');
 }
@@ -59,7 +56,6 @@ async function entered(form:FormData):Promise<EntryState>{
 export async function signOut() {
   const supabase = await createClient();
   await endCurrentSession(supabase.auth);
-  await forgetEmail();
   redirect("/welcome");
 }
 

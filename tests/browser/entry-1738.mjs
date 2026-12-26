@@ -27,7 +27,6 @@ async function part(title,options,run){
  catch(error){fails.push(title);console.log('FAIL ',title,'|',String(error.message).split('\n').slice(0,3).join(' '),'|',page.url());if(SHOTS)await page.screenshot({path:`${SHOTS}/${name}-FAIL-${fails.length}.png`}).catch(()=>{});}
  await context.close();
 }
-const LAST='mfa-last-email';
 for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800]])await part(`every state ${locale} ${width}`,{locale,width,height},async({page,t,by})=>{
  await by.at();await by.heading(t.title);await by.shot('01-entry');
  await by.email().fill('mika@');await by.press(t.go);await by.bar(t.notEmail);assert.equal(await by.email().getAttribute('aria-invalid'),'true');assert.equal(await by.email().inputValue(),'mika@');await by.shot('02-not-an-email');
@@ -65,10 +64,8 @@ await part('Reset keeps the email',{},async({page,t,by})=>{
 await part('sign in, come back, another email, sign out',{},async({page,context,t,by})=>{
  await by.at();await by.toPassword('mika@example.com');await by.password().fill('correct-horse');
  await by.password().press('Enter');await page.waitForURL(url=>!url.pathname.startsWith('/sign-in'));await page.waitForLoadState('networkidle');
- const saved=(await context.cookies(APP+'/sign-in')).find(cookie=>cookie.name===LAST);assert.equal(decodeURIComponent(saved.value),'mika@example.com');assert.ok(saved.httpOnly);assert.equal(saved.path,'/sign-in');
- assert.equal((await context.cookies(APP+'/')).some(cookie=>cookie.name===LAST),false,'only the sign-in page is sent the email');
- await by.at();await by.heading(t.welcome);await page.getByText('mika@example.com').waitFor();await by.shot('12-returning');
- await by.press(t.other);await by.heading(t.title);assert.equal(await by.email().inputValue(),'');
+ assert.doesNotMatch(JSON.stringify(await context.cookies()),/mika/,'the next person on this browser must not find the email');
+ await by.at();await by.heading(t.title);assert.equal(await by.email().inputValue(),'');
  await by.at('/sign-up');await by.heading(t.title);await by.email().fill('someone@example.com');await by.press(t.go);await by.heading(t.newTitle);
 });
 await part('the same steps with and without an account',{},async({page,t,by})=>{

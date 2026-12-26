@@ -5,8 +5,8 @@ import * as firstProfile from '../../src/lib/auth/first-profile.ts';import * as 
 import * as valid from '../../src/lib/auth/valid-email.ts';import {authRedirectOrigin} from '../../src/lib/auth/redirect-origin.ts';
 const compile=file=>ts.transpileModule(fs.readFileSync(new URL('../../'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const PERSON={id:'verified'};
-export function authActions({origin='https://noexcusesfoodapp.tech',user=PERSON,session={user:PERSON},verified=PERSON,verifyError=null,error=null,throws=null,signOutError=null,db=null,remembered,scripts=true}={}){
- const calls=[],attributions=[],logs=[],jar=new Map(remembered?[['mfa-last-email',{value:remembered}]]:[]),fail=name=>{if(throws===name)throw Error('PRIVATE '+name);};
+export function authActions({origin='https://noexcusesfoodapp.tech',user=PERSON,session={user:PERSON},verified=PERSON,verifyError=null,error=null,throws=null,signOutError=null,db=null,scripts=true}={}){
+ const calls=[],attributions=[],logs=[],jar=new Map(),fail=name=>{if(throws===name)throw Error('PRIVATE '+name);};
  const auth={
   signUp:async value=>{calls.push(['signUp',value]);fail('signUp');return {data:{user:error?null:user,session:error?null:session},error};},
   signInWithPassword:async value=>{calls.push(['signIn',value]);fail('signIn');return {data:{user:error?null:user},error};},
@@ -19,7 +19,6 @@ export function authActions({origin='https://noexcusesfoodapp.tech',user=PERSON,
   '@/lib/sharing/attribution-auth':{captureAuthAttribution:async id=>{attributions.push(id);}},
   '@/lib/auth/shared-return':returns,'@/lib/auth/error-codes':errorCodes,'next/headers':cookies,
   '@/lib/auth/entry':load('src/lib/auth/entry.ts',{'./valid-email':valid}),'@/lib/auth/valid-email':valid,'@/lib/auth/entry-steps':steps,
-  '@/lib/auth/remembered-email':load('src/lib/auth/remembered-email.ts',{'next/headers':cookies,'./valid-email':valid}),
   '@/lib/auth/entry-answer':load('src/lib/auth/entry-answer.ts',{'next/headers':cookies,'./error-codes':errorCodes}),
   '@/lib/auth/redirect-origin':{authRedirectOrigin},'@/lib/auth/first-profile':firstProfile,
   'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},

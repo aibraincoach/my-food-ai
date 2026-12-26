@@ -25,7 +25,7 @@ test('the step after the email is the same for every email and asks the service 
 });
 test('moves between the steps keep the email and send nothing',async()=>{
  const f=authActions();
- for(const [move,values,wanted] of [['change',{},['email','password',EMAIL]],['other',{next:'create'},['email','password','']],['to-create',{},['create','create',EMAIL]],['to-password',{next:'create'},['password','password',EMAIL]],['to-password',{next:'create',email:'mika@'},['email','password','']],['to-create',{email:''},['create','create','']]]){
+ for(const [move,values,wanted] of [['change',{},['email','password',EMAIL]],['to-create',{},['create','create',EMAIL]],['to-password',{next:'create'},['password','password',EMAIL]],['to-password',{next:'create',email:'mika@'},['email','password','']],['to-create',{email:''},['create','create','']]]){
   const {state}=await f.press(move,values);assert.deepEqual([state.step,state.next,state.email,state.error],[...wanted,null],move);
  }
  assert.deepEqual(f.calls,[]);
@@ -69,13 +69,8 @@ for(const [name,options] of [['mismatched session',{session:{user:{id:'other'}}}
 test('a session that cannot be ended is an error, never a success',()=>assert.rejects(authActions({verified:null,signOutError:{message:'x'}}).press('create'),/could not be ended/));
 test('the account code never deletes an account',()=>{const root=new URL('../src/lib/auth/',import.meta.url);for(const file of fs.readdirSync(root).filter(name=>name.endsWith('.ts')))assert.doesNotMatch(fs.readFileSync(new URL(file,root),'utf8'),/deleteUser/);});
 
-test('the email is remembered only after success, only for the sign-in page, and signing out removes it',async()=>{
- for(const step of ['password','create']){
-  const f=authActions();assert.ok((await f.press(step)).url);
-  const {value,options}=f.jar.get('mfa-last-email');assert.equal(value,EMAIL);
-  assert.deepEqual(JSON.parse(JSON.stringify(options)),{path:'/sign-in',httpOnly:true,sameSite:'lax',secure:true,maxAge:180*24*60*60});
-  assert.equal(await f.go(f.actions.signOut),'/welcome');assert.equal(f.jar.get('mfa-last-email').value,'');assert.equal(f.jar.get('mfa-last-email').options.maxAge,0);assert.equal(f.jar.get('mfa-last-email').options.path,'/sign-in');
- }
+test('no email is left on the browser after signing in or creating an account: the next person must not see it',async()=>{
+ for(const step of ['password','create']){const f=authActions();assert.ok((await f.press(step)).url);assert.equal(f.jar.size,0);assert.equal(await f.go(f.actions.signOut),'/welcome');assert.equal(f.jar.size,0);}
 });
 
 const profiles=({read=null,write=null}={})=>{const writes=[];return {writes,from:table=>{assert.equal(table,'profiles');return {select:()=>({eq:(column,id)=>{assert.deepEqual([column,id],['id','verified']);return {maybeSingle:async()=>({data:null,error:read})};}}),insert:async row=>{writes.push(row);if(write instanceof Error)throw write;return {error:write};}};}};};
@@ -122,12 +117,11 @@ for(const locale of ['en','ja'])test(locale+': each step has its own fields, one
   if(step==='password')assert.equal(all.find(node=>node.type==='a').props.href,'/reset-password');
  }
 });
-test('every form carries the validated way back, and a remembered email offers another one',()=>{
+test('every form carries the validated way back',()=>{
  for(const step of ['email','password','create']){
   const f=entry(),{all}=f.draw({initial:{step,next:'password',email:EMAIL,error:null},returnTo:'/people/alice'});
   for(const form of all.filter(node=>node.type==='form'))assert.ok(nodes(form).some(node=>node.props?.name==='returnTo'&&node.props.value==='/people/alice'),step);
  }
- const f=entry(),{all}=f.draw({initial:{step:'password',next:'password',email:EMAIL,error:null},remembered:true});assert.ok(all.some(node=>words(node)===f.messages.useAnotherEmail));
 });
 test('an error is said once: beside its field, or above the form',()=>{
  for(const error of errorCodes.AUTH_ERRORS)for(const step of ['password','create']){
@@ -145,13 +139,13 @@ test('the form stays locked through a redirect, however it settles, and only an 
 });
 for(const [file,next] of [['sign-in','password'],['sign-up','create']])test(`${file} opens the one page, with ${next} after the email`,async()=>{
  const load=(path,deps)=>{const exports={};vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(name in deps,name);return deps[name];}});return exports;};
- const run=async(query,remembered,kept=null)=>{const {EntryPage}=load('src/app/(auth)/_components/EntryPage.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl/server':{getTranslations:async()=>key=>key},'next/server':{connection:async()=>{}},'@/lib/auth/shared-return':returns,'@/lib/auth/error-codes':errorCodes,'@/lib/auth/remembered-email':{rememberedEmail:async()=>remembered},'@/lib/auth/entry-answer':{keptEntryAnswer:async()=>kept},'./AuthShell':{AuthShell:'shell'},'./AuthLegal':{AuthLegal:'legal'},'./EntryForm':{default:'entry'}});
+ const run=async(query,kept=null)=>{const {EntryPage}=load('src/app/(auth)/_components/EntryPage.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl/server':{getTranslations:async()=>key=>key},'next/server':{connection:async()=>{}},'@/lib/auth/shared-return':returns,'@/lib/auth/error-codes':errorCodes,'@/lib/auth/entry-answer':{keptEntryAnswer:async()=>kept},'./AuthShell':{AuthShell:'shell'},'./AuthLegal':{AuthLegal:'legal'},'./EntryForm':{default:'entry'}});
   const page=load(`src/app/(auth)/${file}/page.tsx`,{'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:'suspense'},'../_components/EntryPage':{EntryPage}}).default({searchParams:Promise.resolve(query)}),inner=page.props.children;
   return nodes(await inner.type(inner.props)).find(node=>node.type==='entry').props;};
- const plain=await run({returnTo:'//evil.invalid',error:'made up'},null);assert.deepEqual(JSON.parse(JSON.stringify(plain.initial)),{step:'email',next,email:'',error:null});assert.equal(plain.returnTo,null);
- assert.equal((await run({returnTo:'/first-meal'},null)).returnTo,'/first-meal');
- const known=await run({error:'signinFailure'},EMAIL);assert.equal(known.initial.step,next==='password'?'password':'email');assert.equal(known.initial.error,'signinFailure');
- const kept={step:'create',next:'create',email:EMAIL,error:'weakPassword'};assert.equal((await run({answered:'1'},null,kept)).initial,kept);assert.equal((await run({},null,kept)).initial.step,'email','an old answer is not shown on a new visit');
+ const plain=await run({returnTo:'//evil.invalid',error:'made up'});assert.deepEqual(JSON.parse(JSON.stringify(plain.initial)),{step:'email',next,email:'',error:null});assert.equal(plain.returnTo,null);
+ assert.equal((await run({returnTo:'/first-meal'})).returnTo,'/first-meal');
+ const failed=await run({error:'signinFailure'});assert.deepEqual([failed.initial.step,failed.initial.email,failed.initial.error],['email','','signinFailure']);
+ const kept={step:'create',next:'create',email:EMAIL,error:'weakPassword'};assert.equal((await run({answered:'1'},kept)).initial,kept);assert.equal((await run({},kept)).initial.step,'email','an old answer is not shown on a new visit');
 });
 test('a form sent before the scripts loaded is answered by the page it came from, and the password is kept nowhere',async()=>{
  const early=authActions({scripts:false,error:{code:'invalid_credentials'}}),kept=()=>{const {value,options}=early.jar.get('mfa-entry-answer');assert.equal(options.httpOnly,true);assert.equal(options.secure,true);assert.ok(options.maxAge<=300);return JSON.parse(value);};

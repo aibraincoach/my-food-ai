@@ -19,7 +19,7 @@ const TITLES={email:'entryTitle',password:'welcome',create:'createYourAccount'} 
 
 /** One entry for everyone: an email, then a password, or a new account from the same page. The next step is the same
  * for every email, so it never says whether an account exists. */
-export default function EntryForm({initial,remembered=false,returnTo,busyLabel}:{initial:EntryState;remembered?:boolean;returnTo?:string|null;busyLabel:string}){
+export default function EntryForm({initial,returnTo,busyLabel}:{initial:EntryState;returnTo?:string|null;busyLabel:string}){
  const t=useTranslations('auth');
  // Before the scripts load, the form posts to the server by itself and the answer comes back as this state.
  const [posted,post]=useActionState(enter,initial);
@@ -78,7 +78,7 @@ export default function EntryForm({initial,remembered=false,returnTo,busyLabel}:
   </form>}
   {step==='password'?<Link href="/reset-password" onClick={()=>keepTypedEmail(email)} className="mfaAuth-link self-center">{t('forgotPassword')}</Link>:null}
   {step==='email'?null:<p className="flex min-h-tap flex-wrap items-center justify-center gap-x-[6px] text-[14px]">
-   {step==='create'?<>{t('haveAccount')}{link('to-password',t('signIn'))}</>:remembered&&email===initial.email?link('other',t('useAnotherEmail')):<>{t('newHere')}{link('to-create',t('createAnAccount'))}</>}
+   {step==='create'?<>{t('haveAccount')}{link('to-password',t('signIn'))}</>:<>{t('newHere')}{link('to-create',t('createAnAccount'))}</>}
   </p>}
  </div>;
 }
