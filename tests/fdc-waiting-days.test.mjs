@@ -94,10 +94,12 @@ test('PostWaitingStatus lines: down, busy, ordinary wait', () => {
   assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true, traffic: true});
   const source = readFileSync(new URL('../src/components/PostWaitingStatus.tsx', import.meta.url), 'utf8');
   assert.match(source, /t\(view\.message\)/);
-  assert.match(source, /t\('workingOutNutrition'\)/);
+  assert.match(source, /t\(again\?'workingOutNew':'workingOutNutrition'\)/);
   assert.match(source, /t\('processingTraffic'/);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /<PostWaitingStatus failReason=.*traffic=\{traffic\}\/>/);
+  assert.match(card, /<MealWaiting failReason=\{post\.fail_reason\}/);
+  const waiting = readFileSync(new URL('../src/components/MealWaiting.tsx', import.meta.url), 'utf8');
+  assert.match(waiting, /<PostWaitingStatus failReason=.*traffic=\{traffic\}\/>/);
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");
   assert.equal(messages.post.databaseBusy, 'The USDA food database is busy. Retrying automatically.');

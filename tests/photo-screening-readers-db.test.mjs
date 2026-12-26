@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';import {randomUUID} from 'node:crypto';
 const database=process.env.TEST_SQL_DATABASE_URL;
 const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','localhost'].includes(new URL(database).hostname);
-test('held meals stay out of social, public, capability and non-owner admin projections',{skip:!local},()=>{
+test('others see a meal without its held photo; admins who are not the owner see neither',{skip:!local},()=>{
  const poster=randomUUID(),viewer=randomUUID(),owner=randomUUID(),admin=randomUUID(),post=randomUUID(),media=randomUUID(),comment=randomUUID(),outbox=randomUUID(),report=randomUUID(),trace=randomUUID(),nonce=randomUUID();
  const sql=`begin;set local statement_timeout='10s';set local lock_timeout='1s';
  insert into auth.users(id)values('${poster}'),('${viewer}'),('${owner}'),('${admin}');
@@ -20,12 +20,16 @@ test('held meals stay out of social, public, capability and non-owner admin proj
   update public.post_photo_screens set verdict=screen_verdict,released=false,source_sha256=case when screen_verdict='pending'then null else repeat('a',64)end where media_id='${media}';
   expected:=case when screen_verdict='none'then 1 else 0 end;
   perform set_config('request.jwt.claims','{"sub":"${viewer}","role":"authenticated"}',true);
-  if public.can_view_post('${post}') is distinct from (expected=1)then raise exception 'Social permission ignored %',screen_verdict;end if;
-  if(select count(*)from public.read_social_cards(p_post_id=>'${post}'))<>expected then raise exception 'Social card ignored %',screen_verdict;end if;
-  if(select count(*)from public.read_public_meals(array['${post}'::uuid]))<>expected then raise exception 'Public card ignored %',screen_verdict;end if;
+  -- #2019: the meal itself shows at once. Only the photo waits for its check, or stays away.
+  if not public.can_view_post('${post}')then raise exception 'Social permission ignored %',screen_verdict;end if;
+  select c into payload from public.read_social_cards(p_post_id=>'${post}')c;
+  if payload is null or jsonb_array_length(payload->'photos')<>expected or(expected=0 and position('${media}'in payload::text)>0)then raise exception 'Social card ignored %',screen_verdict;end if;
+  select c into payload from public.read_public_meals(array['${post}'::uuid])c;
+  if payload is null or jsonb_array_length(payload->'photos')<>expected or(expected=0 and position('${media}'in payload::text)>0)then raise exception 'Public card ignored %',screen_verdict;end if;
   if(select count(*)from public.public_meal_ids()where id='${post}')<>expected then raise exception 'Public page ignored %',screen_verdict;end if;
-  if(public.resolve_public_meal_share((select share_code from public.posts where id='${post}'))is not null)is distinct from(expected=1)then raise exception 'Public share ignored %',screen_verdict;end if;
-  if(public.read_meal_share_link(repeat('d',64))is not null)is distinct from(expected=1)then raise exception 'Capability ignored %',screen_verdict;end if;
+  if(public.resolve_public_meal_share((select share_code from public.posts where id='${post}'))is not null)is distinct from true then raise exception 'Public share ignored %',screen_verdict;end if;
+  if(public.read_meal_share_link(repeat('d',64))is not null)is distinct from true then raise exception 'Capability ignored %',screen_verdict;end if;
+  if public.photo_open('${media}',null)is distinct from(expected=1)or public.photo_open('${media}','${viewer}')is distinct from(expected=1)then raise exception 'Photo itself ignored %',screen_verdict;end if;
   payload:=public.read_photo_screen('${post}','${media}',null);
   if(payload is not null)is distinct from(expected=1) then raise exception 'Photo byte gate ignored %',screen_verdict;end if;
   if expected=1 and(payload->>'mode' is distinct from 'screened' or payload->>'sha256' is distinct from repeat('a',64))then raise exception 'Photo byte identity missing';end if;
