@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, sumNutrition } from "../nutrition/totals";
+import { wrongNumberReportEligible } from "@/lib/reports/wrong-number-eligible";
 import { buildReadyMessage } from "./ready-message";
 
 export function validSubscription(value: unknown): value is webpush.PushSubscription {
@@ -61,7 +62,8 @@ export async function sendPostPush(admin: SupabaseClient, postId: string, questi
         // A failed item read still notifies, with the fallback title and both unavailable phrases.
         message = buildReadyMessage({ locale, items: [], totals: { calories: null, protein_g: null }, caption: null });
       }
-      payload = JSON.stringify({ title: message.title, body: message.body, postId });
+      const report=wrongNumberReportEligible(post.status);
+      payload = JSON.stringify({title: message.title, body: message.body, postId, ...(report?{report:true}:{})});
     }
     await Promise.all(subscriptions.map(async (subscription) => {
       if (!validSubscription(subscription)) return;

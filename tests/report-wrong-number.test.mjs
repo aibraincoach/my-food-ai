@@ -9,8 +9,8 @@ test('Round 53B defaults: first food selected, no reason until chosen',()=>{
 });
 test('meal → link → Send: notification lands on ?report=1 and Send needs a chosen reason',()=>{
  const activity=readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8');
+ assert.match(activity,/reportablePostIds\?\.has\(row\.post_id\)/);
  assert.match(activity,/href=\{'\/posts\/'\+row\.post_id\+'\?report=1'\}/);
- assert.doesNotMatch(activity,/reportable/);
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
  assert.match(sheet,/disabled=\{phase === 'sending' \|\| !reason\}/);
  const choice=initialReportChoice([{id:'33333333-3333-4333-8333-333333333333'}]);
@@ -33,15 +33,18 @@ test('send outcomes map to sent, stale (meal changed), gone (meal removed) and f
 
 test('?report=1 is cleared after initialized when the sheet cannot open (non-ready meal, other owner, or read-only)',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
- assert.match(overlay,/const canReport=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
- assert.match(overlay,/if\(!initialized\|\|canReport\|\|typeof window==='undefined'\)return;/);
+ assert.match(overlay,/const showTile=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+ assert.match(overlay,/const canReport=showTile&&items\.length>0;/);
+ assert.match(overlay,/wrongNumberReportPending/);
+ assert.match(overlay,/if\(!initialized\|\|canReport\|\|reportPending\|\|typeof window==='undefined'\)return;/);
  assert.match(overlay,/url\.searchParams\.delete\('report'\)/);
  assert.match(overlay,/window\.history\.replaceState\(null,'',url\.pathname\+url\.search\+url\.hash\)/);
 });
 
-test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
+test('the report entry mounts only when the sheet can open now, and opens from ?report=1',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
- assert.match(overlay,/\{canReport&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ assert.match(overlay,/\{initialized&&canReport&&<div className="px-inset py-2"><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ assert.doesNotMatch(overlay,/reportPending\).*<ReportWrongNumber/);
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
   assert.match(sheet,/useSearchParams\(\)/);
   assert.match(sheet,/searchParams\?\.get\('report'\) === '1'/);
@@ -81,5 +84,9 @@ test('the report POST route answers 201 including on an idempotent replay',()=>{
 test('notification → link → Send and the service worker report action both use ?report=1',()=>{
  const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
  assert.match(sw,/event\.action === "report" \? "\?report=1" : ""/);
- assert.match(readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8'),/reportWrongNumber/);
+ assert.match(sw,/payload\.report === true/);
+ const push=readFileSync(new URL('../src/lib/push/send.ts',import.meta.url),'utf8');
+ assert.match(push,/wrongNumberReportEligible/);
+ assert.match(push,/report:\s*true/);
+ assert.match(readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8'),/reportablePostIds/);
 });

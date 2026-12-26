@@ -384,14 +384,15 @@ self.addEventListener("push", (event) => {
   // #1468: a second action where the phone shows notification actions; the
   // lock-screen text stays exactly what #1465 sends (no extra numbers).
   const ja = String((self.navigator && self.navigator.language) || "en").toLowerCase().startsWith("ja");
+  const actions = [{ action: "open", title: ja ? "開く" : "Open" }];
+  if (payload.report === true) {
+    actions.push({ action: "report", title: ja ? "数値の間違いを報告" : "Report a wrong number" });
+  }
   event.waitUntil(self.registration.showNotification(payload.title || "Your meal is ready", {
     body: typeof payload.body === "string" ? payload.body : undefined,
     image: typeof payload.image === "string" ? payload.image : undefined,
     icon: "/icons/icon-192.png", tag: `meal:${payload.postId}`,
-    actions: [
-      { action: "open", title: ja ? "開く" : "Open" },
-      { action: "report", title: ja ? "数値の間違いを報告" : "Report a wrong number" },
-    ],
+    actions,
     data: { postId: payload.postId },
   }));
 });

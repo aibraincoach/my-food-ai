@@ -1,7 +1,7 @@
 // #1468: pure rules for the Report a wrong number sheet (Round 53B).
 export type ReportPhase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | 'loadFailed' | 'stale' | 'gone';
 export type ReportChoice = {food: string; reason: string; note: string};
-export type ReportRevision = {modelCommentId: string; fingerprint: string};
+export type ReportRevision = {modelCommentId: string | null; fingerprint: string};
 
 /** Round 53B: the meal's food selected when items exist; no reason until the person chooses one. */
 export function initialReportChoice(items: ReadonlyArray<{id: string}> = []): ReportChoice {

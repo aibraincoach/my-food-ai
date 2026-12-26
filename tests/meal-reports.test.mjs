@@ -8,6 +8,8 @@ test('actual API parser admits owner report vocabulary, Unicode boundary and exp
  for(const reason of numberReasons)assert.ok(parseMealReport({...report,reason,targetItemId:b}));
  for(const reason of downReasons)assert.ok(parseMealReport({...report,kind:'down',reason}));
  for(const bad of [{...report,note:'🍷'.repeat(281)},{...report,note:null},{...report,kind:'down',targetItemId:b},{...report,targetItemId:'foreign'},{...report,reason:'too_slow'},{...report,fingerprint:'x'},{...report,userId:a},{...report,recipient:'secret'},{...report,numbers:{calories:0}}])assert.equal(parseMealReport(bad),null);
+ assert.deepEqual(parseMealReport({...report,modelCommentId:null}),{...report,modelCommentId:null});
+ assert.equal(parseMealReport({...report,kind:'down',modelCommentId:null,targetItemId:null,reason:'none',note:''}),null);
 });
 const fields={REPORT_MAIL_SMTP_HOST:'smtp.invalid',REPORT_MAIL_SMTP_PORT:'465',REPORT_MAIL_SMTP_SECURE:'true',REPORT_MAIL_SMTP_USER:'synthetic',REPORT_MAIL_SMTP_PASSWORD:'synthetic-secret',REPORT_MAIL_FROM:'sender@example.invalid',RT_REPORT_EMAIL:'recipient@example.invalid'};
 test('same-auth custody is required; only seven explicit fields; injection and missing configuration stay disabled',()=>{
