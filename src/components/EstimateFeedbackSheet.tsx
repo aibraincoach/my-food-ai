@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -90,44 +91,51 @@ export default function EstimateFeedbackSheet({
   const chars = Array.from(note).length;
 
   return (
-    <Sheet open={open} onClose={close} label={t('estimateWhatWrong')}>
+    <Sheet open={open} onClose={close} label={t('estimateWhatWrong')} modal panelStyle={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
+      <h2 className="pr-11 text-[18px] font-semibold text-text">{t('estimateWhatWrong')}</h2>
       <p className="text-detail text-muted">{t('estimateChooseReasons')}</p>
-      <ul className="mt-3 flex flex-col gap-2">
+      <ul className="flex flex-col">
         {REASONS.map((reason) => (
           <li key={reason}>
-            <label className="flex min-h-tap items-center gap-3">
+            <label className="flex min-h-[52px] cursor-pointer items-center gap-3">
+              <span className="relative flex size-5 shrink-0">
               <input
                 type="checkbox"
+                className="peer size-5 appearance-none rounded-[4px] border-[1.5px] border-text checked:bg-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
                 checked={selected.has(reason)}
                 onChange={() => toggle(reason)}
               />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 hidden items-center justify-center text-white peer-checked:flex"><Icon name="check" size={14} /></span>
+              </span>
               <span>{t(`estimateReason_${reason}`)}</span>
             </label>
           </li>
         ))}
       </ul>
-      <label className="mt-4 block">
-        <span className="text-detail text-muted">{t('estimateNoteOptional')}</span>
+      <label className="mt-3 block rounded-field border border-line bg-white px-3 pb-2 pt-2 focus-within:outline focus-within:outline-2 focus-within:outline-text">
+        <span className="block text-[12px] text-muted">{t('estimateNoteOptional')}</span>
         <textarea
-          className="mt-2 w-full rounded-lg border border-hairline bg-surface p-3 text-[15px]"
-          rows={3}
+          className="block w-full resize-none bg-transparent text-[16px] leading-[1.4] outline-none"
+          rows={2}
           value={note}
+          aria-describedby="estimate-note-count"
           onChange={(event) => setNote(clampReportNote(event.target.value))}
         />
-        <span className="text-meta text-faint">{t('estimateNoteChars', {chars})}</span>
       </label>
+      <p id="estimate-note-count" className="mt-1 text-right text-[12px] tabular-nums text-muted">{t('estimateNoteChars', {chars})}</p>
       {phase === 'failed' && (
-        <p role="alert" className="mt-2 text-detail">
-          {t('estimateSaveFailed')}
+        <p role="alert" className="phrases mt-2 flex items-center gap-2 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-[13px] text-text">
+          <Icon name="alert" size={18} className="shrink-0 text-accent-deep" />
+          <span className="min-w-0">{t('estimateSaveFailed')}</span>
         </p>
       )}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button type="button" variant="secondary" className="w-full" onClick={close}>
+        <Button type="button" variant="secondary" className="!rounded-thumb" onClick={close}>
           {t('estimateSkip')}
         </Button>
         <Button
           type="button"
-          className="w-full"
+          className="!rounded-thumb"
           disabled={!selected.size || phase === 'sending' || phase === 'sent'}
           onClick={() => void submit()}
         >

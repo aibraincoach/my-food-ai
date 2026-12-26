@@ -18,7 +18,15 @@ test('wait state shows leave lines by push permission and taking longer after p9
   const longer = waitStateLines({ status: 'processing', mealKind: 'photo', push: 'on', waitStats: stats, waitedMs: 200_000 });
   assert.equal(longer.takingLonger, true);
   assert.equal(longer.waitCopy.show, false);
-  assert.equal(longer.longWaitNotify, true);
-  assert.equal(longer.leaveLine, null);
+  assert.equal(longer.leaveLine, 'leaveNotifyOn', 'the way to leave stays after the usual time');
+  assert.equal(waitStateLines({ status: 'processing', mealKind: 'photo', push: 'on', failReason: FDC_OUTAGE_WAITING }).workingOut, true, 'the first line is the same in every state');
   assert.equal(waitStateLines({ status: 'processing', mealKind: 'photo', push: 'prompt', waitStats: stats }).showTurnOn, true);
+});
+
+test('a browser that refuses notifications is told so, and is never offered them', () => {
+  const seen = push => { const { leaveLine, showTurnOn, showBlocked } = waitStateLines({ status: 'processing', mealKind: 'photo', push }); return [leaveLine, showTurnOn, showBlocked]; };
+  assert.deepEqual(seen('denied'), ['leaveNotifyBlocked', false, true]);
+  assert.deepEqual(seen('unsupported'), ['leaveNotifyBlocked', false, false]);
+  assert.deepEqual(seen('prompt'), ['leaveNotifyPrompt', true, false]);
+  assert.deepEqual(seen('on'), ['leaveNotifyOn', false, false]);
 });

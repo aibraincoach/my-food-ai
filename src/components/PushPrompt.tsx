@@ -89,11 +89,13 @@ export default function PushPrompt() {
     finally { setBusy(false); }
   };
   if (!account) return null;
-  return <Sheet open={Boolean(account)} onClose={() => { if (!busy) dismiss(); }} label={t('notificationsTitle')}>
-    <p className="text-body">{t('notificationsQuestion')}</p>
+  return <Sheet open={Boolean(account)} onClose={() => { if (!busy) dismiss(); }} label={t('notificationsQuestion')}>
+    <h2 className="phrases pr-11 text-[18px] font-semibold text-text">{t('notificationsQuestion')}</h2>
     <p className="text-detail text-muted">{t('notificationsHint')}</p>
     {error && <p role="alert" className="text-detail">{t('notificationsEnableFailed')}</p>}
-    <Button disabled={busy} onClick={enable}>{busy ? t('enablingNotifications') : t('enableNotifications')}</Button>
-    <Button variant="secondary" disabled={busy} onClick={dismiss}>{t('notNow')}</Button>
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      <Button variant="secondary" disabled={busy} onClick={dismiss}>{t('notNow')}</Button>
+      <Button disabled={busy} onClick={enable}>{busy ? t('enablingNotifications') : t('enableNotifications')}</Button>
+    </div>
   </Sheet>;
 }

@@ -1,6 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import {requireOwner} from '@/lib/admin/owner';
-import {readAdminFeedbackTotals,readAdminReports,type AdminReportListRow} from '@/lib/admin/content';
+import {readAdminFeedbackTotals,readAdminReportLists,type AdminListedReport} from '@/lib/admin/content';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {
   downReasonLabel,
@@ -13,6 +13,7 @@ import {
   reportSlowerThanP90,
 } from '@/lib/admin/report-present';
 import {readWaitTimes} from '@/lib/posts/wait-stats';
+import {Icon} from '@/components/ui/Icon';
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {connection} from 'next/server';
@@ -22,74 +23,84 @@ import {ConsoleFrame,ConsoleTime} from '../console-presentation';
 const totalsWindowLabel=(days:number)=>days===7?copy.feedbackTotalsWindowLast7:days===30?copy.feedbackTotalsWindowLast30:String(days);
 const mealKindLabel=(kind:string|null)=>kind==='photo'?copy.reportMealKindPhoto:kind==='typed'?copy.reportMealKindTyped:null;
 
-export default function Reports({searchParams}:{searchParams:Promise<{before?:string;stack?:string}>}){
+export default function Reports({searchParams}:{searchParams:Promise<Shown>}){
  return <Suspense fallback={<ReportsLoading/>}><ReportsContent searchParams={searchParams}/></Suspense>;
 }
 function ReportsLoading(){return <ConsoleFrame actor="…" section="reports"><h1 className="text-title">{copy.allReports}</h1><p role="status" className="text-detail text-muted">{copy.reportsLoading}</p></ConsoleFrame>;}
-function parseStack(raw:string|undefined):string[]{if(!raw)return [];try{const v=JSON.parse(raw);return Array.isArray(v)&&v.every(x=>typeof x==='string')?v:[];}catch{return [];}}
+type Shown={down?:string;numbers?:string};
+const PAGE=25,shownCount=(raw:string|undefined)=>{const count=Number(raw);return Number.isInteger(count)&&count>=PAGE&&count<=1000?count:PAGE;};
+const head='border-b border-line py-3 pr-4 text-[12px] font-semibold text-muted',cell='py-2 pr-4';
 
 function TotalsTable({totals}:{totals:Awaited<ReturnType<typeof readAdminFeedbackTotals>>}){
  const columns=feedbackTotalColumns();
- return <table className="w-full text-left text-detail">
-  <thead>
-   <tr>
-    <th scope="col" className="border-b border-hairline py-3 pr-3 font-normal text-muted"/>
-    {columns.map((col)=><th key={col.key} scope="col" className="border-b border-hairline py-3 pr-3 font-normal text-muted">{col.label}</th>)}
-   </tr>
-  </thead>
-  <tbody>
-   {[7,30].map((days)=><tr key={days} className="border-b border-hairline align-top">
-    <th scope="row" className="py-3 pr-3 font-semibold">{totalsWindowLabel(days)}</th>
-    {columns.map((col)=>{
-     const count=feedbackCount(totals,days,col.key);
-     const percent=col.key==='thumbs_down'?feedbackThumbsDownPercent(totals,days):null;
-     const showPercent=col.key==='thumbs_down'&&percent!==null;
-     return <td key={col.key} className="py-3 pr-3 tabular-nums">
-      {count}
-      {showPercent?<span className="mt-1 block text-meta text-muted">{copy.feedbackThumbsDownPercent.replace('{percent}',String(percent))}</span>:null}
-     </td>;
-    })}
-   </tr>)}
-  </tbody>
+ return <table className="w-full table-fixed text-left text-[13px]">
+  <thead><tr><td className={head}/>{columns.map(col=><th key={col.key} scope="col" className={head}>{col.label}</th>)}</tr></thead>
+  <tbody>{[7,30].map(days=><tr key={days} className="border-b border-hairline align-top">
+   <th scope="row" className="py-4 pr-4 font-semibold">{totalsWindowLabel(days)}</th>
+   {columns.map(col=>{const percent=col.key==='thumbs_down'?feedbackThumbsDownPercent(totals,days):null;
+    return <td key={col.key} className="py-2 pr-4 tabular-nums"><span className="block text-[24px] font-light leading-[34px] text-text">{feedbackCount(totals,days,col.key)}</span>{percent===null?null:<span className="block text-[12px] text-muted">{copy.feedbackThumbsDownPercent.replace('{percent}',String(percent))}</span>}</td>;})}
+  </tr>)}</tbody>
  </table>;
 }
 
-async function ReportsContent({searchParams}:{searchParams:Promise<{before?:string;stack?:string}>}){
+function MealTile({report}:{report:AdminListedReport}){
+ if(report.photo_id)return /* Private audited proxy; no signed capability escapes the console. */<img src={`/api/admin/meals/${report.post_id}/photos/${report.photo_id}`} alt="" width={48} height={48} loading="lazy" className="size-12 rounded-thumb bg-card object-cover"/>;
+ return <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-thumb bg-card text-muted">{report.meal_kind==='photo'?null:<Icon name="pencil" size={18}/>}</span>;
+}
+function MealLink({report,back}:{report:AdminListedReport;back:string}){
+ if(report.meal_deleted&&!report.id)return <span>{copy.mealRemoved}</span>;
+ return <Link prefetch={false} className="relative font-semibold underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-[13px]" href={report.id?`/admin/reports/${report.id}${back}`:`/admin/posts/${report.post_id}`}>{report.meal_deleted?copy.mealRemoved:copy.openMeal}</Link>;
+}
+const person=(report:AdminListedReport)=>report.handle?'@'+report.handle:report.user_id;
+function ShowMore({href}:{href:string}){return <Link prefetch={false} scroll={false} href={href} className="mt-3 inline-flex min-h-tap items-center text-[14px] font-semibold underline underline-offset-[3px]">{copy.showMore}</Link>;}
+
+async function ReportsContent({searchParams}:{searchParams:Promise<Shown>}){
  await connection();const scope=abortSignals.scope([],8000);
  try{
-  const[{user},zone]=await Promise.all([requireOwner(scope.signal),getTimeZone()]);
-  const params=await searchParams;const before=params.before??null;const stack=parseStack(params.stack);
-  let result:{reports:AdminReportListRow[];nextCursor:string|null};let loadError=false;let totalsError=false;let totals:Awaited<ReturnType<typeof readAdminFeedbackTotals>>=[];
+  const[{user,role},zone]=await Promise.all([requireOwner(scope.signal),getTimeZone()]);
+  const params=await searchParams,down=shownCount(params.down),numbers=shownCount(params.numbers);
+  const query=(next:{down:number;numbers:number})=>{const parts=[next.down>PAGE&&'down='+next.down,next.numbers>PAGE&&'numbers='+next.numbers].filter(Boolean);return parts.length?'?'+parts.join('&'):'';},back=query({down,numbers});
+  // Every admin reads the reports; only the owner is told the totals (the database refuses them to anyone else).
+  const seesTotals=role==='owner';
+  let lists:Awaited<ReturnType<typeof readAdminReportLists>>|null=null;let totalsError=false;let totals:Awaited<ReturnType<typeof readAdminFeedbackTotals>>=[];
   let waitBench=parseWaitBenchmark(null);
-  try{result=await readAdminReports(null,before,false,scope.signal);}
-  catch(error){if(error instanceof Error&&error.message==='Reports could not be read.'){loadError=true;result={reports:[],nextCursor:null};}else{throw error;}}
+  try{lists=await readAdminReportLists(down,numbers,scope.signal);}
+  catch(error){if(!(error instanceof Error&&error.message==='Reports could not be read.'))throw error;}
   try{
-   totals=await readAdminFeedbackTotals(scope.signal);
+   if(seesTotals)totals=await readAdminFeedbackTotals(scope.signal);
    waitBench=parseWaitBenchmark(await readWaitTimes());
   }catch(error){if(error instanceof Error&&error.message==='Totals could not be read.')totalsError=true;else throw error;}
-  if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><h1 className="text-title">{copy.allReports}</h1><p role="alert" className="text-detail text-muted">{copy.reportsLoadFailed}</p></ConsoleFrame>;
+  if(!lists)return <ConsoleFrame actor={user.email??user.id} section="reports"><h1 className="text-title">{copy.allReports}</h1><p role="alert" className="text-detail text-muted">{copy.reportsLoadFailed}</p></ConsoleFrame>;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
-   <h1 className="text-title">{copy.allReports}</h1>
-   <p>{copy.allReportsNote}</p>
-   {totalsError?<p role="alert" className="text-detail text-muted">{copy.reportsTotalsFailed} <Link prefetch={false} href="/admin/reports" className="underline">{copy.reportsTotalsRetry}</Link></p>:<div className="overflow-x-auto py-4"><TotalsTable totals={totals}/><p className="mt-3 text-detail text-muted">{copy.feedbackTotalsLegend}</p></div>}
-   {result.reports.length===0?<p>{copy.reportsEmpty}</p>:<div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>{[copy.reportedBy,copy.whatIsWrong,copy.reportReasonsCol,copy.mealCol,copy.noteCol,copy.reportTookCol,copy.whenCol,''].map((label,index)=><th key={label||index} scope="col" className="border-b border-hairline py-4 pr-4 font-normal text-muted">{label}</th>)}</tr></thead><tbody>
-    {result.reports.map(report=>{
-     const reasonList=(report.reasons?.length?report.reasons:[report.reason]).map((value)=>downReasonLabel(value)).join(', ');
-     const tookSeconds=report.analysis_duration_ms===null?null:Math.max(1,Math.round(report.analysis_duration_ms/1000));
-     const kindLabel=mealKindLabel(report.meal_kind);
-     const slow=reportSlowerThanP90(report.analysis_duration_ms,report.meal_kind,waitBench);
-     return <tr key={report.id} className="border-b border-hairline align-top">
-     <td className="py-4 pr-4">{report.handle?'@'+report.handle:report.user_id}</td>
-     <td className="py-4 pr-4">{report.kind==='numbers'?numberReportReasonLabel(report.reason):copy.empty}</td>
-     <td className="py-4 pr-4">{report.kind==='down'?reasonList:copy.empty}</td>
-     <td className="py-4 pr-4">{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||copy.empty)}</td>
-     <td className="max-w-[420px] py-4 pr-4 [overflow-wrap:anywhere]">{report.note.trim()||copy.empty}</td>
-     <td className="py-4 pr-4">{tookSeconds===null?copy.empty:<span>{formatReportDuration(tookSeconds)}{kindLabel?<span className="mt-1 block text-meta text-muted">{kindLabel}{slow?<span className="text-[#c62828]"> · {copy.reportSlowerThanP90}</span>:null}</span>:null}</span>}</td>
-     <td className="py-4 pr-4"><ConsoleTime value={report.created_at} zone={zone}/></td>
-     <td className="py-4 pr-4"><Link prefetch={false} className="inline-flex min-h-tap items-center underline" href={`/admin/reports/${report.id}${before?'?back='+encodeURIComponent(before)+(stack.length?'&stack='+encodeURIComponent(JSON.stringify(stack)):''):''}`}>{report.meal_deleted?copy.mealRemoved:copy.openMeal}</Link></td>
-    </tr>;})}
-   </tbody></table></div>}
-   <nav className="flex justify-between py-4" aria-label={copy.pages}>{before?(()=>{const last=stack.at(-1);const rest=stack.slice(0,-1);const prev=last?'/admin/reports?before='+encodeURIComponent(last)+(rest.length?'&stack='+encodeURIComponent(JSON.stringify(rest)):''):'/admin/reports'+(rest.length?'?stack='+encodeURIComponent(JSON.stringify(rest)):'');return <Link prefetch={false} href={prev} className="inline-flex min-h-tap items-center underline">{copy.previous}</Link>;})():<span/>}{result.nextCursor?<Link prefetch={false} href={`/admin/reports?before=${encodeURIComponent(result.nextCursor)}&stack=${encodeURIComponent(JSON.stringify([...stack,before??'']))}`} className="inline-flex min-h-tap items-center underline">{copy.next}</Link>:<span/>}</nav>
+   <div><h1 className="text-title">{copy.allReports}</h1><p className="mt-1 text-[13px] text-muted">{copy.allReportsNote}</p></div>
+   {!seesTotals?null:totalsError?<p role="alert" className="text-detail text-muted">{copy.reportsTotalsFailed} <Link prefetch={false} href="/admin/reports" className="underline">{copy.reportsTotalsRetry}</Link></p>:<div><div className="overflow-x-auto"><div className="min-w-[640px]"><TotalsTable totals={totals}/></div></div><p className="mt-2 text-[12px] leading-[1.5] text-muted">{copy.feedbackTotalsLegend}</p></div>}
+   <section>
+    <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h2 className="text-[17px] font-semibold">{copy.thumbsDownHeading}</h2><p className="text-[12px] text-muted">{copy.slowerNote}</p></div>
+    {lists.down.rows.length===0?<p className="py-4 text-[13px] text-muted">{copy.thumbsDownEmpty}</p>:<div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-[13px]"><thead><tr><td className={head}/>{[copy.person,copy.reportReasonsCol,copy.mealCol,copy.noteCol,copy.reportTookCol,copy.whenCol].map(label=><th key={label} scope="col" className={head}>{label}</th>)}<td className={head}/></tr></thead><tbody>
+     {lists.down.rows.map(report=>{
+      const reasons=report.reasons.length?report.reasons:report.reason&&report.reason!=='none'?[report.reason]:[];
+      const kindLabel=mealKindLabel(report.meal_kind),slow=reportSlowerThanP90(report.analysis_duration_ms,report.meal_kind,waitBench);
+      return <tr key={report.id??report.post_id} data-report-row className="border-b border-hairline align-top leading-[1.45]">
+       <td className="w-[64px] py-2 pr-4"><MealTile report={report}/></td>
+       <td className={cell+' pt-3 font-semibold'}>{person(report)}</td>
+       <td className={cell+' w-[220px]'}>{reasons.length?<ul className="flex flex-col items-start gap-1.5 pt-0.5">{reasons.map(reason=><li key={reason} className="rounded-pill bg-card px-2.5 py-1 text-[12px] font-semibold leading-[16px]">{downReasonLabel(reason)}</li>)}</ul>:<span className="block pt-1 text-muted">{copy.feedbackTotalNoReason}</span>}</td>
+       <td className={cell+' min-w-[104px] max-w-[220px] break-words pt-3'}>{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||copy.empty)}</td>
+       <td className={cell+' min-w-[156px] max-w-[300px] break-words pt-3'}>{report.note.trim()||copy.empty}</td>
+       <td className={cell+' whitespace-nowrap pt-3'}>{report.analysis_duration_ms===null?copy.empty:<><span className="block font-semibold">{formatReportDuration(report.analysis_duration_ms/1000)}</span>{kindLabel?<span className={'block text-[12px] '+(slow?'text-[#c62828]':'text-muted')}>{kindLabel}{slow?' · '+copy.reportSlowerThanP90:null}</span>:null}</>}</td>
+       <td className={cell+' min-w-[96px] pt-3'}><ConsoleTime value={report.created_at} zone={zone}/></td>
+       <td className={cell+' whitespace-nowrap pt-3'}><MealLink report={report} back={back}/></td>
+      </tr>;})}
+    </tbody></table></div>}
+    {lists.down.more&&down<1000?<ShowMore href={'/admin/reports'+query({down:Math.min(1000,down+PAGE),numbers})}/>:null}
+   </section>
+   <section>
+    <h2 className="mb-1 text-[17px] font-semibold">{copy.wrongNumbersHeading}</h2>
+    {lists.numbers.rows.length===0?<p className="py-4 text-[13px] text-muted">{copy.wrongNumbersEmpty}</p>:<div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[13px]"><thead><tr>{[copy.person,copy.whatIsWrong,copy.noteCol,copy.whenCol].map(label=><th key={label} scope="col" className={head}>{label}</th>)}<td className={head}/></tr></thead><tbody>
+     {lists.numbers.rows.map(report=><tr key={report.id} data-number-report-row className="border-b border-hairline align-top leading-[1.45]">
+      <td className="py-3 pr-4 font-semibold">{person(report)}</td><td className="py-3 pr-4">{numberReportReasonLabel(report.reason)}</td><td className="max-w-[420px] py-3 pr-4 [overflow-wrap:anywhere]">{report.note.trim()||copy.empty}</td><td className="whitespace-nowrap py-3 pr-4"><ConsoleTime value={report.created_at} zone={zone}/></td><td className="whitespace-nowrap py-3 pr-4"><MealLink report={report} back={back}/></td></tr>)}
+    </tbody></table></div>}
+    {lists.numbers.more&&numbers<1000?<ShowMore href={'/admin/reports'+query({down,numbers:Math.min(1000,numbers+PAGE)})}/>:null}
+   </section>
   </ConsoleFrame>;
  }finally{scope.abort();scope.dispose();}
 }

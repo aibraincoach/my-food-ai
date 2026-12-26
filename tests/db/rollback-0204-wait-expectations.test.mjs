@@ -9,7 +9,7 @@ const stripTxn = (sql) => sql.replace(/^begin;\s*/m, '').replace(/\s*notify pgrs
 const migration = stripTxn(readFileSync(new URL('../../supabase/migrations/0204_wait_expectations.sql', import.meta.url), 'utf8'));
 const rollback = stripTxn(readFileSync(new URL('../../supabase/rollbacks/0204_wait_expectations.down.sql', import.meta.url), 'utf8'));
 
-const NAMES = ['save_revision_feedback', 'admin_read_reports', 'record_meal_report', 'meal_wait_stats', 'admin_feedback_totals'];
+const NAMES = ['save_revision_feedback', 'admin_read_reports', 'record_meal_report', 'meal_wait_stats', 'admin_feedback_totals', 'admin_report_lists'];
 
 function writerDigest() {
   assert.ok(connection());

@@ -24,7 +24,7 @@ const SERVING_CHIPS = [
   { value: 2, label: '2' },
 ] as const;
 
-function HeaderServings({postId,servings}:{postId:string;servings:number}) {
+function HeaderServings({postId,servings,wait=false}:{postId:string;servings:number;wait?:boolean}) {
   const apiError=useApiFailureText();
  const t=useTranslations('postMenu');
   const servingText=(value:number)=>t('servingAmount',servingsMessageValues(value));
@@ -55,7 +55,7 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   };
   if(!open){
     // #1134: a 44 px tap target whose negative margin keeps the header row's height; the name says the count it edits.
-    return <button type="button" aria-label={t('editServings',{amount:servingText(saved)})} disabled={busy} onClick={()=>{setOpen(true);setDraft(servingsLabel(saved));setError('');}} className="-my-3 min-h-tap shrink-0 text-handle tabular-nums disabled:opacity-50">{servingText(saved)} <span className="text-muted" aria-hidden>✎</span></button>;
+    return <button type="button" aria-label={t('editServings',{amount:servingText(saved)})} disabled={busy||wait} onClick={()=>{setOpen(true);setDraft(servingsLabel(saved));setError('');}} className="-my-3 min-h-tap shrink-0 text-handle tabular-nums disabled:opacity-50">{servingText(saved)} <span className="text-muted" aria-hidden>✎</span></button>;
   }
   return <div className="flex max-w-[min(100%,14rem)] flex-col items-end gap-1">
     <div className="flex items-center gap-1">
@@ -69,7 +69,7 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   </div>;
 }
 
-export default function PostDetailHeader({owner=false,author:knownAuthor,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false,group}:{owner?:boolean;author?:PostAuthorRow;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean;group?:{groupId:string;postIds:string[]}}) {
+export default function PostDetailHeader({owner=false,author:knownAuthor,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,servingsWait=false,showServings:givenShowServings=false,group}:{owner?:boolean;author?:PostAuthorRow;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;/** The amount can be changed once the first numbers are there. */servingsWait?:boolean;showServings?:boolean;group?:{groupId:string;postIds:string[]}}) {
  const [splitToast,setSplitToast]=useState<{postIds:string[];count:number;key:number}|null>(null);
  const [splitBusy,setSplitBusy]=useState(false);
  const router=useRouter();
@@ -108,9 +108,9 @@ export default function PostDetailHeader({owner=false,author:knownAuthor,post,po
  return <>
  <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
   <Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
-  <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-2"><p data-i18n-stored="handle" className="min-w-0 [overflow-wrap:break-word] text-handle">{handle}</p>{showServings&&servings!=null?<HeaderServings key={`${postId}:${servings}`} postId={postId} servings={servings}/>:null}</div><p className="text-label text-muted">{tm('dateTime',{date,time})}</p></div>
-  <PostMenu visibility={owner&&(post?.status??status)==='ready'?post?.visibility:undefined} postId={postId} caption={caption} eatenAt={eatenAt} gtin={gtin} groupId={group?.groupId} rows={[...(status==='ready'&&!readOnly?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))}]:[]),{label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId}}))},{label:saved?t('unsave'):t('saveMeal'),disabled:!saved&&(post?.status??status)!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId}}))},...(owner&&group&&group.postIds.length>1?[{label:ts('splitBack',{count:group.postIds.length}),disabled:splitBusy,onSelect:()=>void splitGroup()}]:[]),...(rows??[]),{label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId,post}}))}]}/>
-  {owner&&(post?.status??status)==='ready'&&post?.visibility==='everyone'&&post.share_code&&<MealShare postId={postId} code={post.share_code} caption={caption}/>}
+  <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-2"><p data-i18n-stored="handle" className="min-w-0 [overflow-wrap:break-word] text-handle">{handle}</p>{showServings&&servings!=null?<HeaderServings key={`${postId}:${servings}`} postId={postId} servings={servings} wait={servingsWait}/>:null}</div><p className="text-label text-muted">{tm('dateTime',{date,time})}</p></div>
+  <PostMenu visibility={owner?post?.visibility:undefined} postId={postId} caption={caption} eatenAt={eatenAt} gtin={gtin} groupId={group?.groupId} rows={[...(status==='ready'&&!readOnly?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))}]:[]),{label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId}}))},{label:saved?t('unsave'):t('saveMeal'),disabled:!saved&&(post?.status??status)!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId}}))},...(owner&&group&&group.postIds.length>1?[{label:ts('splitBack',{count:group.postIds.length}),disabled:splitBusy,onSelect:()=>void splitGroup()}]:[]),...(rows??[]),{label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId,post}}))}]}/>
+  {owner&&post?.visibility==='everyone'&&post.share_code&&<MealShare postId={postId} code={post.share_code} caption={caption}/>}
  </div>
  {splitToast&&<UndoToast key={splitToast.key} text={ts('splitDone',{count:splitToast.count})} ms={8000} placement="social" onUndo={undoSplit}/>}
  </>;

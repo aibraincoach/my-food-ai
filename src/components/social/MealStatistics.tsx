@@ -55,7 +55,7 @@ export default function MealStatistics({postId,privateMeal=false}:{postId?:strin
    <button type="button" className="min-h-tap rounded-field border border-line px-4 text-detail" onClick={()=>setRetry(value=>value+1)}>{feed('tryAgain')}</button>
   </div>:isEmpty?<div className="rounded-[12px] bg-field p-3">
    <p className="text-detail font-semibold">{t(postId?'noViews':'nothingYet')}</p>
-   <p className="text-meta text-muted">{t(privateMeal?'privateMeal':postId?'shareThisMeal':'shareForViews')}</p>
+   <p className="phrases text-balance text-meta text-muted">{t(privateMeal?'privateMeal':postId?'shareThisMeal':'shareForViews')}</p>
   </div>:<dl className={'grid gap-3 '+(postId?'grid-cols-2':'grid-cols-3')}>
    {metrics.map(metric=>{
     const count=format.format(numbers[metric]);
@@ -65,7 +65,7 @@ export default function MealStatistics({postId,privateMeal=false}:{postId?:strin
     </div>;
    })}
   </dl>}
-  {postId?<div className="space-y-1 text-meta text-muted">
+  {postId?<div className="phrases space-y-1 text-balance text-meta text-muted">
    <p>{t('viewDefinition')}</p><p>{t('linkDefinition')}</p>
   </div>:<p className="text-meta text-muted">{t('ownerOnly')}</p>}
  </section>;

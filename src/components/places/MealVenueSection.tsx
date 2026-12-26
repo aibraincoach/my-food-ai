@@ -8,7 +8,7 @@ import {mealVenueFromRow, type MealVenueView} from '@/lib/venues/validation';
 import type {VenueResult} from '@/lib/venues/types';
 import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
 
-export default function MealVenueSection({postId, initial}: {postId: string; initial: MealVenueView}) {
+export default function MealVenueSection({postId, initial, waiting = false}: {postId: string; initial: MealVenueView; /** A place can be chosen once the meal is finished. */ waiting?: boolean}) {
   const t = useTranslations('place');
   const router = useRouter();
   const [view, setView] = useState(initial);
@@ -71,14 +71,14 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
           <span className="shrink-0 font-normal text-muted">{t('placeLabel')}</span>
           <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-2">
             <span className="min-w-0 font-semibold text-text [overflow-wrap:anywhere]">{displayVenueName(view.name)}</span>
-            <button type="button" className="shrink-0 min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('change')}</button>
+            <button type="button" className="shrink-0 min-h-tap font-semibold text-text underline disabled:opacity-50" disabled={waiting} onClick={() => setChooseOpen(true)}>{t('change')}</button>
           </span>
         </p>
         {detail && <p className="mt-1 text-detail text-muted">{detail}</p>}
       </> : <p className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
         <span className="font-normal text-muted">{t('placeLabel')}</span>
         <span className="text-text">{t('noPlace')}</span>
-        <button type="button" className="min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
+        <button type="button" className="min-h-tap font-semibold text-text underline disabled:opacity-50" disabled={waiting} onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
       </p>}
       <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
       <ChooseVenueSheet

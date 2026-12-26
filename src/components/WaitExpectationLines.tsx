@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useTranslations } from 'next-intl';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { mealWaitKindFromPost } from '@/lib/posts/meal-wait-kind';
 import { waitStateLines, type WaitStateInput } from '@/lib/posts/wait-state';
 import { currentNow, subscribeNow } from '@/lib/posts/wait-now-client';
@@ -9,7 +9,6 @@ import { currentWaitStats, subscribeWaitStats } from '@/lib/posts/wait-stats-cli
 import { usePushPermissionView } from '@/lib/push/use-push-permission-view';
 import type { FeedPost } from '@/lib/posts/feed';
 import WaitTips, { useWaitTipsShown } from '@/components/WaitTips';
-import { Button } from '@/components/ui/Button';
 import { FOREVER_TIP_BAR_EVENT, claimForeverTipBarToast } from '@/lib/posts/wait-tips-sync';
 
 type WaitingPost = Pick<
@@ -17,10 +16,12 @@ type WaitingPost = Pick<
   'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'
 >;
 
-/** `again`: the meal had numbers already. Its age says nothing about this wait, so it gets no times and no tips: 'full' says why it waits and that new numbers are coming, 'why' only the first. `tips`: on the meal's own page only; several waiting meals on Home would repeat the card. */
-export default function WaitExpectationLines({ post, postId, again, tips = false }: { post: WaitingPost; postId: string; again?: 'full' | 'why'; tips?: boolean }) {
+const strong = (chunks: ReactNode) => <b className="font-semibold text-text">{chunks}</b>;
+
+/** `again`: the meal had numbers already. Its age says nothing about this wait, so it gets no times and no tips: 'full' says that new numbers are coming and why it waits, 'why' only the second. `page`: the meal's own page. Only there the measured time, the offer to turn on notifications and the tips show; several waiting meals on Home would repeat them, and Home's text keeps one height in every state. */
+export default function WaitExpectationLines({ post, postId, again, page = false }: { post: WaitingPost; postId: string; again?: 'full' | 'why'; page?: boolean }) {
   const t = useTranslations('post');
-  const tFeed = useTranslations('feed');
+  const gap = useLocale() === 'ja' ? '' : ' ';
   const [foreverBar, setForeverBar] = useState(false);
   useEffect(() => {
     const show = () => {
@@ -59,55 +60,50 @@ export default function WaitExpectationLines({ post, postId, again, tips = false
     waitingOnAnswer,
   };
   const lines = waitStateLines(input);
-  const tipsShown = useWaitTipsShown(postId, tips && lines.showTips ? stats : null);
+  const tipsShown = useWaitTipsShown(postId, page && lines.showTips ? stats : null);
   // The first tip says the same as this line.
   const leaveLine = tipsShown && lines.leaveLine === 'leaveNotifyBlocked' ? null : lines.leaveLine;
 
+  const reason = lines.databaseMessage && t(lines.databaseMessage);
   if (again) return <>
-    {lines.databaseMessage && <p className="text-detail text-muted">{t(lines.databaseMessage)}</p>}
     {again === 'full' && lines.workingOut && <p className="text-detail text-muted">{t('workingOutNew')}</p>}
+    {reason && <p className="text-detail text-muted">{reason}</p>}
   </>;
 
-  const openPushPrompt = () => {
-    window.dispatchEvent(new CustomEvent('meal-push-prompt-open'));
-  };
+  if (!page) {
+    return <div className="flex flex-col gap-1 text-detail text-muted">
+      {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
+      <p data-wait-reason className="min-h-[2lh]">{reason ?? (lines.takingLonger ? t('waitTakingLonger') + gap + t('longerNotifyOff') : lines.leaveLine && t('leaveNotifyBlocked'))}</p>
+      {foreverBar && <ForeverBar />}
+    </div>;
+  }
 
+  const time = lines.waitCopy;
   return (
     <div className="flex flex-col gap-1 text-detail text-muted">
-      {lines.databaseMessage && <p>{t(lines.databaseMessage)}</p>}
-      {lines.takingLonger && <p>{t('waitTakingLonger')}</p>}
-      {lines.longWaitNotify && <p>{t('leaveNotifyOn')}</p>}
       {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
-      {lines.waitCopy.show && (
-        <p>
-          {t('waitUsuallyAbout', { minutes: lines.waitCopy.typicalMinutes })}{' '}
-          {t('waitMostFinishWithin', { minutes: lines.waitCopy.withinMinutes })}
-        </p>
-      )}
-      {!lines.takingLonger && leaveLine && (
-        <p className="flex flex-wrap items-center gap-x-1 gap-y-1">
-          <span>{t(leaveLine)}</span>
-          {lines.showTurnOn ? (
-            <Button type="button" variant="secondary" className="inline-flex min-h-tap px-2 py-1 text-detail" onClick={openPushPrompt}>
-              {t('waitTurnOn')}
-            </Button>
-          ) : null}
-        </p>
-      )}
-      {lines.takingLonger && lines.showTurnOn && (
-        <Button type="button" variant="secondary" className="self-start" onClick={openPushPrompt}>
-          {tFeed('enableNotifications')}
-        </Button>
-      )}
+      {reason && <p>{reason}</p>}
+      {lines.takingLonger && <p>{t('waitTakingLonger')}</p>}
+      {time.show && <p>
+        {t.rich('waitUsuallyAbout', { minutes: time.typicalMinutes, b: strong })}
+        {time.withinMinutes !== time.typicalMinutes && <>{gap}{t.rich('waitMostFinishWithin', { minutes: time.withinMinutes, b: strong })}</>}
+      </p>}
+      {leaveLine && <p>{t(leaveLine)}</p>}
+      {lines.showTurnOn && <button type="button" className="relative mb-1 mt-1 self-start text-[13px] font-semibold text-text underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-[13px]" onClick={() => window.dispatchEvent(new CustomEvent('meal-push-prompt-open'))}>
+        {t('waitTurnOn')}
+      </button>}
       {tipsShown && <WaitTips postId={postId} />}
-      {foreverBar ? (
-        <div
-          role="status"
-          className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center rounded-card bg-text px-4 text-comment text-surface"
-        >
-          <span>{t('waitTipDismissForeverNote')}</span>
-        </div>
-      ) : null}
+      {foreverBar && <ForeverBar />}
     </div>
   );
+}
+
+function ForeverBar() {
+  const t = useTranslations('post');
+  return <div
+    role="status"
+    className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center rounded-card bg-text px-4 text-comment text-surface"
+  >
+    <span>{t('waitTipDismissForeverNote')}</span>
+  </div>;
 }

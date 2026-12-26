@@ -11,7 +11,6 @@ import {recallPost} from '@/lib/posts/open-frame';
 import type {FeedPost} from '@/lib/posts/feed';
 import PostDetailSkeleton from '@/components/PostDetailSkeleton';
 import PostActions from '@/components/PostActions';
-import EstimateFeedbackRow from '@/components/EstimateFeedbackRow';
 import PostCaption from '@/components/PostCaption';
 import {usePostHandle,usePostAuthor,type PostAuthorRow} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
@@ -31,7 +30,7 @@ function Header({post,height}:{post:FeedPost;height:string}) {
  const row=post as FeedPost&{handle?:string;avatar_media_id?:string|null};
  const author=usePostAuthor(frameAuthor(post));
  const handle=usePostHandle(row.handle,author.userId?{userId:author.userId,handle:author.handle,avatarMediaId:author.avatarMediaId}:null);
- return <div className={`flex ${height} items-center gap-[10px] px-inset`}><Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/><span className="min-w-0 flex-1 truncate text-handle">{handle}</span>{post.status==='ready'&&post.visibility==='everyone'&&post.share_code&&<MealShare postId={post.id} code={post.share_code} caption={post.caption}/>}</div>;
+ return <div className={`flex ${height} items-center gap-[10px] px-inset`}><Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/><span className="min-w-0 flex-1 truncate text-handle">{handle}</span>{post.visibility==='everyone'&&post.share_code&&<MealShare postId={post.id} code={post.share_code} caption={post.caption}/>}</div>;
 }
 
 function Photo({post,desktop=false}:{post:FeedPost;desktop?:boolean}) {
@@ -57,7 +56,6 @@ function PhoneFrame({post}:{post:FeedPost}) {
  return <div className="flex flex-col pb-6" data-post-open-frame>
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
-  {post.status==='ready'?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
   <PostActions detail post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
   <div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div>
   <Rows/>

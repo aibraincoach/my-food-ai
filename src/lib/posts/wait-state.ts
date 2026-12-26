@@ -21,13 +21,13 @@ export type WaitStateLines = {
   workingOut: boolean;
   waitCopy: MealWaitCopy;
   takingLonger: boolean;
-  /** After taking longer, only the registered-device notification line (#1597 B8). */
-  longWaitNotify: boolean;
   databaseMessage: 'databaseOutage' | 'databaseBusy' | null;
   leaveLine:
     | 'leaveNotifyOn'
     | 'leaveNotifyPrompt'
     | 'leaveNotifyBlocked'
+    | 'longerNotifyOn'
+    | 'longerNotifyOff'
     | null;
   showTurnOn: boolean;
   showTips: boolean;
@@ -48,17 +48,17 @@ export function waitStateLines(input: WaitStateInput): WaitStateLines {
 
   let leaveLine: WaitStateLines['leaveLine'] = null;
   const waiting = !input.uploading && input.status !== 'failed' && input.status !== 'ready';
-  if (waiting && !takingLonger) {
+  if (waiting && takingLonger) leaveLine = input.push === 'on' ? 'longerNotifyOn' : 'longerNotifyOff';
+  else if (waiting) {
     if (input.push === 'on') leaveLine = 'leaveNotifyOn';
     else if (input.push === 'prompt') leaveLine = 'leaveNotifyPrompt';
     else leaveLine = 'leaveNotifyBlocked'; // unsupported, denied, or blocked browser
   }
 
   return {
-    workingOut: !outage && !input.uploading && input.status !== 'failed',
+    workingOut: !input.uploading && input.status !== 'failed',
     waitCopy: takingLonger ? { show: false } : waitCopy,
     takingLonger,
-    longWaitNotify: takingLonger && waiting && input.push === 'on',
     databaseMessage: outage ? 'databaseOutage' : busy ? 'databaseBusy' : null,
     leaveLine,
     showTurnOn: waiting && input.push === 'prompt',

@@ -272,11 +272,10 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     {desktopModal&&shareCard&&<div className="px-inset pt-3"><div className="w-[260px] max-w-full">{shareCard}</div></div>}
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
-    {canReport?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
     {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto number={photoOnly.length>1?photoOnly.findIndex(entry=>entry.id===activeRailMediaId)+1:undefined} postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
-    {owner&&status==='failed'&&!initialized&&<div className="px-inset py-2"><MealFailed page postId={postId} reason={failReason} onRetried={()=>{setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/></div>}
+    {owner&&status==='failed'&&!initialized&&<div className="px-inset py-2"><MealFailed page postId={postId} reason={failReason} photo={photoOnly.length>0} onDelete={()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId}}))} onRetried={()=>{setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/></div>}
     {showNutrition&&<>
     <div className={redoing?'opacity-50':undefined}>
       <NutritionSummary items={items}/>
@@ -297,8 +296,9 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
       </div>}
     </div>
     </>}
+    {canReport?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="mx-inset border-t border-hairline pt-1"/>:null}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {waitPost&&owner ? <div className="px-inset py-2">{initialized?<WaitExpectationLines again={showNutrition?'why':'full'} postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting tips post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
+    {waitPost&&owner ? <div className="px-inset py-2">{initialized?<WaitExpectationLines again={showNutrition?'why':'full'} postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting page post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

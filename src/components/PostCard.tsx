@@ -58,7 +58,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     <p className="phrases text-[#4A4741]">{why}</p>
     <button type="button" disabled={retrying} onClick={retry} className={noticeSecondary+" mt-1 self-start"}>{retrying?t('retrying'):t('tryAgain')}</button>
     {error&&<p role="alert" className="phrases">{t(error.key)}</p>}
-  </div> : <MealFailed postId={post.id} reason={post.fail_reason} onRetried={retried}/>;
+  </div> : <MealFailed postId={post.id} reason={post.fail_reason} photo={post.slides.some(entry=>entry.kind!=='card')} onRetried={retried} onDelete={()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:post.id,post}}))}/>;
   if (post.status === "ready") {
     if (!post.items.length) return <div className="flex flex-col gap-0.5 text-detail">
       <p className="text-muted">{t('noFoodFound')}</p>
@@ -80,7 +80,8 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const shared=Object.hasOwn(post,'sharedAvatarUrl');
   // #2019: another person's meal is shown, liked and answered before it has numbers.
   const numbers=post.sharedNumbers??'ready',counted=!shared||hasNumbers({numbers});
-  const tile=shared&&!post.slides.length&&!post.pendingPhotos?.length&&Boolean(post.caption.trim());
+  // Words alone hold the photo's place; my own meal swaps them for its numbers.
+  const words=!post.slides.length&&!post.pendingPhotos?.length&&Boolean(post.caption.trim());
   const href=shared?`/social/${post.id}`:`/posts/${post.id}`;
   const record=post as PostPresentation;
   const drink = useDrinkCard(post.id, post.status, post.eaten_at, shared?null:post.drink);
@@ -102,6 +103,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const groupedMetaLine=groupedCard&&groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
+  const tile=words&&(shared||post.status!=='ready'&&media==='none'&&!hasDrink);
   const slideCount=groupedCard?(post.status==='ready'&&counted?2:1):post.slides?.length??1;
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
   const owner=post.follow_state==='self';
@@ -124,9 +126,9 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     }
     if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={!counted?null:post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : post.status!=='failed'&&post.previousItems?.length ? <div className="opacity-50"><CaptionCard post={{...post,items:post.previousItems}} drink={drink}/></div> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
     if(shared&&post.pendingPhotos?.length)return <Link href={href} className="block"><PendingPhoto/></Link>;
-    if(tile)return <PhotoRail count={post.items.length?2:1} index={slide} onIndexChange={setSlide} label={t('openMealDetails')}>
+    if(tile)return <PhotoRail count={shared&&post.items.length?2:1} index={slide} onIndexChange={setSlide} label={t('openMealDetails')}>
       <Link href={href} aria-label={t('openMealDetails')} className="block w-full shrink-0 snap-center"><CaptionTile caption={post.caption}/></Link>
-      {post.items.length?<div className="w-full shrink-0 snap-center"><CaptionCard post={post} drink={drink}/></div>:null}
+      {shared&&post.items.length?<div className="w-full shrink-0 snap-center"><CaptionCard post={post} drink={drink}/></div>:null}
     </PhotoRail>;
     return post.status === "ready" && post.items.length ? <Link href={href} aria-label={t('openMealDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : null;
   };
@@ -149,13 +151,13 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     {showEngagement ? <MealReactions postId={post.id} owner={owner} signedIn
       likes={post.like_count} comments={post.comment_count} liked={post.liked_by_me}
       commentsHref={href+'#meal-comments'} media={renderMedia()}/> : renderMedia()}</>}
-    {post.status==='ready'&&!hasDrink&&!shared?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${page?'pb-3 ':''}${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
       {refused.map(entry=><RefusedPhoto key={entry.id} number={entry.number} postId={post.id} ready={post.status==='ready'}/>)}
       {!tile&&<PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>}
       {post.status==='ready'&&(post.itemDrinks?.length??0)>=2&&<div className="my-2 flex flex-col divide-y divide-line rounded-[14px] bg-card px-4 py-1" aria-label={t('drinks')}>{post.itemDrinks!.map((row,index)=>{const item=post.items.find(item=>item.id===row.post_item_id);const label=displayAppName(item?itemAppName(item):null,row.label,tn);return <Link key={row.post_item_id??index} href={href} className="flex min-h-tap items-center justify-between gap-3 text-[15px]"><span>{row.caffeineUnknown?t('itemCaffeineUnavailable',{name:label}):label}{row.ml===null?null:<> · {formatNumber(locale,Math.round(row.ml))} ml</>}</span><span className="shrink-0 tabular-nums text-muted">{row.caffeineUnknown?null:row.caffeineMg>0?`${formatNumber(locale,Math.round(row.caffeineMg))} mg`:'—'}</span></Link>;})}</div>}
       {upload&&!upload.postId?<p className="text-detail text-muted">{captureFailureText(pendingUploadLine(upload),tf)}</p>:shared?<SharedNumbersBox numbers={numbers} tall={Boolean(page)}>{settled}</SharedNumbersBox>:settled}
+      {post.status==='ready'&&!hasDrink&&!shared?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="mt-1 border-t border-hairline pt-1"/>:null}
       {(upload?.kind||upload?.text)&&!upload.postId&&upload.state==='failed'&&!upload.photoLost&&!upload.previewUrl&&<><p role="alert" className="text-detail text-muted">{captureFailureText(upload.failure,tf)??tc('postServerFailed')}</p><button type="button" onClick={()=>uploadManager.retry(upload.operationId)} className="min-h-tap self-start text-detail text-accent">{t('tryAgain')}</button></>}
       {upload?.kind&&!upload.postId&&upload.state==='failed'&&<button type="button" onClick={()=>{void (upload.kind==='drink'?uploadManager.discardDrink(upload.operationId):upload.kind==='copy'?uploadManager.discardCopy(upload.operationId):uploadManager.discardFood(upload.operationId));}} className="min-h-tap self-start text-detail text-muted">{t('removePendingPost')}</button>}
 

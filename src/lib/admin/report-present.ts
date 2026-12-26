@@ -60,7 +60,7 @@ export function reportSlowerThanP90(
 const TOTAL_KEYS = [
   'thumbs_up',
   'thumbs_down',
-  'too_slow_only',
+  'too_slow',
   'data_wrong',
   'other_reason',
   'no_reason',
@@ -86,7 +86,7 @@ export function feedbackTotalColumns(): { key: (typeof TOTAL_KEYS)[number]; labe
   return [
     { key: 'thumbs_up', label: copy.feedbackTotalThumbsUp },
     { key: 'thumbs_down', label: copy.feedbackTotalThumbsDown },
-    { key: 'too_slow_only', label: copy.feedbackTotalTooSlow },
+    { key: 'too_slow', label: copy.feedbackTotalTooSlow },
     { key: 'data_wrong', label: copy.feedbackTotalDataWrong },
     { key: 'other_reason', label: copy.feedbackTotalOther },
     { key: 'no_reason', label: copy.feedbackTotalNoReason },

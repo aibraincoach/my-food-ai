@@ -18,6 +18,9 @@ declare
   rev2 jsonb;
   rev3 jsonb;
   totals jsonb;
+  lists jsonb;
+  entry jsonb;
+  photo uuid := gen_random_uuid();
 begin
   insert into auth.users (id) values (owner), (admin), (user1);
   insert into public.profiles (id, handle, role) values
@@ -37,8 +40,28 @@ begin
   perform public.record_meal_report(p1, gen_random_uuid(), m1, rev1->>'fingerprint', 'down', null, 'too_slow', '', array['too_slow']::text[]);
   perform public.record_meal_report(p2, gen_random_uuid(), m2, rev2->>'fingerprint', 'down', null, 'too_slow', '', array['too_slow','wrong_food']::text[]);
   totals := public.admin_feedback_totals(owner);
-  if totals @> '[{"days":7,"key":"too_slow_only","count":1}]'::jsonb = false then raise exception 'too_slow_only missing'; end if;
-  if totals @> '[{"days":7,"key":"no_reason","count":1}]'::jsonb = false then raise exception 'no_reason missing'; end if;
+  -- p1 too slow; p2 too slow and wrong food; p3 no reason. Every ticked reason counts.
+  if not totals @> '[{"days":7,"key":"thumbs_down","count":3},{"days":7,"key":"too_slow","count":2},{"days":7,"key":"data_wrong","count":1},{"days":7,"key":"no_reason","count":1}]'::jsonb
+    or totals @> '[{"days":7,"key":"other_reason"}]'::jsonb then raise exception 'totals: %', totals; end if;
+  -- Up and down again on the same numbers: the reasons sent before still say what was wrong. The list shows them too.
+  update public.post_feedback set created_at = now() + interval '1 second' where post_id = p1;
+  if public.admin_feedback_totals(owner) is distinct from totals then raise exception 'totals and list disagree: %', public.admin_feedback_totals(owner); end if;
+  perform public.record_meal_report(p1, gen_random_uuid(), m1, rev1->>'fingerprint', 'numbers', null, 'high', '');
+  lists := public.admin_report_lists(owner, 1000, 1000);
+  if (select count(*) from jsonb_array_elements(lists->'down') e where e->>'user_id' = user1::text) <> 3
+    or (select count(*) from jsonb_array_elements(lists->'numbers') e where e->>'user_id' = user1::text) <> 1 then raise exception 'lists: %', lists; end if;
+  select e into entry from jsonb_array_elements(lists->'down') e where e->>'post_id' = p3::text;
+  if entry->'id' <> 'null'::jsonb or entry->>'reason' <> 'none' or entry->>'meal_kind' <> 'typed' or entry->>'handle' is null then raise exception 'thumbs-down without a reason: %', entry; end if;
+  if jsonb_array_length(public.admin_report_lists(owner, 1, 1)->'down') <> 2 then raise exception 'one more row than asked says there is more'; end if;
+  -- A photo is named only while others may see it.
+  insert into public.post_media (id, post_id, storage_path, kind, position) values (photo, p2, user1 || '/' || p2 || '/0.jpg', 'photo', 0);
+  if (select e->>'photo_id' from jsonb_array_elements(public.admin_report_lists(owner)->'down') e where e->>'post_id' = p2::text) is distinct from
+     (select v.id::text from public.shown_photos v where v.id = photo) then raise exception 'photo of a meal others see'; end if;
+  insert into public.post_photo_screens (media_id, post_id, source_sha256, verdict) values (photo, p2, null, 'pending') on conflict (media_id) do update set source_sha256 = null, verdict = 'pending';
+  if (select e->>'photo_id' from jsonb_array_elements(public.admin_report_lists(owner)->'down') e where e->>'post_id' = p2::text) is not null then raise exception 'a photo still being checked is shown'; end if;
+  if exists (select 1 from jsonb_array_elements(public.admin_report_lists(admin)->'down') e where e->>'post_id' = p2::text) then raise exception 'an admin sees a report of a held meal'; end if;
+  begin perform public.admin_report_lists(user1); raise exception 'ordinary user reads the lists'; exception when sqlstate '42501' then null; end;
+  if has_function_privilege('authenticated', 'public.admin_report_lists(uuid,integer,integer)', 'execute') then raise exception 'lists open to signed-in users'; end if;
   begin perform public.admin_feedback_totals(user1); raise exception 'ordinary user allowed'; exception when sqlstate '42501' then null; end;
   begin perform public.admin_feedback_totals(admin); raise exception 'non-owner admin allowed'; exception when sqlstate '42501' then null; end;
 end $test$;

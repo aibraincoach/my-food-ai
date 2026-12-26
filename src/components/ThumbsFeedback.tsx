@@ -44,17 +44,13 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint}:{post
   catch(error){const stale=error instanceof StaleFeedbackError;const message=stale?t('feedbackAnalysisChanged'):undefined;if(isCurrent()||stale)setError({revision:stale?null:displayedRevision,message});window.dispatchEvent(new CustomEvent('feedback-error',{detail:{postId,revision:displayedRevision,message,stale}}));if(stale)router.refresh();}
   finally{if(isCurrent())saving.current=null;}
  };
- const thumbClass=(value:Verdict)=>{
-  if(!modelCommentId||!fingerprint)return 'text-faint';
-  if(verdict===value||pressed===value)return 'text-text';
-  return 'text-text';
- };
+ const chosen=(value:Verdict)=>verdict===value||pressed===value;
  const revisionPayload=modelCommentId&&fingerprint?{modelCommentId,fingerprint}:null;
 
  return <div>
   <div className="flex items-center justify-between gap-3">
-    <p className="min-w-0 flex-1 text-[13px] text-muted">{t('estimateRightQuestion')}</p>
-    <div className="flex shrink-0 items-center gap-[18px]">{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`-m-[10px] flex size-11 items-center justify-center ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}</div>
+    <p className="min-w-0 flex-1 text-[13px] text-text">{t('estimateRightQuestion')}</p>
+    <div className="flex shrink-0 items-center gap-2">{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`flex size-11 items-center justify-center rounded-circle border disabled:text-faint ${chosen(value)?'border-text bg-text text-surface':'border-line bg-white text-text'}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{void vote(value);}}><Icon name="thumb" down={value==='down'} size={20}/></button>)}</div>
   </div>
   {thanks&&verdict==='up'?<div role="status" className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center rounded-card bg-text px-4 text-comment text-surface">
     <span>{t('estimateThanksSaved')}</span>
@@ -69,7 +65,7 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint}:{post
   />
   {savedBar?<div role="status" className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center justify-between rounded-card bg-text px-4 text-comment text-surface">
     <span>{t('estimateThanksSaved')}</span>
-    {savedBar.showCorrect?<Link href={`/posts/${postId}`} className="min-h-tap shrink-0 px-2 font-semibold underline underline-offset-2">{t('estimateCorrectIt')}</Link>:null}
+    {savedBar.showCorrect?<Link href={`/posts/${postId}`} className="flex min-h-tap shrink-0 items-center pl-3 font-semibold underline underline-offset-2">{t('estimateCorrectIt')}</Link>:null}
   </div>:null}
  </div>;
 

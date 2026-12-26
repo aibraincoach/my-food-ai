@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { tokens } from '@/lib/theme/tokens';
 
-export type IconName = 'eye' | 'book' | 'waves' | 'pencil' | 'agent' | 'feed' | 'lock' | 'trash' | 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'entry-meds' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
+export type IconName = 'alert' | 'eye' | 'book' | 'waves' | 'pencil' | 'agent' | 'feed' | 'lock' | 'trash' | 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'entry-meds' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
 type Props = SVGProps<SVGSVGElement> & { name: IconName; active?: boolean; down?: boolean; size?: number; label?: string };
 
 export function Icon({ name, active = false, down = false, size, label, style, ...props }: Props) {
@@ -10,6 +10,7 @@ export function Icon({ name, active = false, down = false, size, label, style, .
     : name === 'thumb' ? tokens.icon.thumbStroke : tokens.icon.stroke;
   const dimension = size ?? (name === 'chevron-down' ? tokens.spacing['icon-small'] : name === 'thumb' ? tokens.spacing['icon-thumb'] : tokens.spacing.icon);
   const shapes = {
+    alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.1"/></>,
     eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></>,
     book: <><path d="M5 5.5A2 2 0 0 1 7 4h12v14H7a2 2 0 0 0-2 2V5.5Z"/><path d="M5 20a2 2 0 0 1 2-2h12v2.5H7"/></>,
     waves: <path d="M4.5 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0M4.5 15.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0"/>,

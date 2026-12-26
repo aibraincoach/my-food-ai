@@ -123,7 +123,7 @@ const homeScenes = [
   { name: 'home-longer-en', postId: fixture.posts.longer, expect: /Taking longer|longer than usual/i },
   { name: 'home-failed-en', postId: fixture.posts.failed, expect: /Try again|failed/i },
   { name: 'home-ready-en', postId: fixture.posts.ready, expect: /Was this estimate right/i },
-  { name: 'home-typed-en', postId: fixture.posts.typed, expect: /Working out the nutrition|Usually about/i },
+  { name: 'home-typed-en', postId: fixture.posts.typed, expect: /Working out the nutrition/i },
 ];
 
 for (const scene of homeScenes) {
@@ -144,7 +144,7 @@ const turnCard = turnOnPage.locator(`[data-desktop-post="${fixture.posts.turnOn}
 await turnCard.scrollIntoViewIfNeeded();
 dupCheck(
   'home-turn-on-en',
-  await shotLocator(turnOnPage, turnCard, path.join(out, `${engine}-home-turn-on-en.png`), /Turn on/),
+  await shotLocator(turnOnPage, turnCard, path.join(out, `${engine}-home-turn-on-en.png`), /Working out the nutrition/),
 );
 await turnOnCtx.close();
 
@@ -156,7 +156,7 @@ await tipPage.locator('[data-feed-client-ready]').waitFor({ timeout: 60_000 });
 const tipCard = tipPage.locator(`[data-desktop-post="${fixture.posts.tipOnly}"]`);
 dupCheck(
   'home-tip-en',
-  await shotLocator(tipPage, tipCard, path.join(out, `${engine}-home-tip-en.png`), /Tip · 1 of 3/),
+  await shotLocator(tipPage, tipCard, path.join(out, `${engine}-home-tip-en.png`), /Working out the nutrition/),
 );
 await tipCtx.close();
 

@@ -239,7 +239,6 @@ begin
           and r.kind = 'down'
           and r.model_comment_id = pf.model_comment_id
           and r.fingerprint = pf.item_fingerprint
-          and r.created_at >= pf.created_at
         order by r.created_at desc
         limit 1
       ), null) as reasons,
@@ -261,17 +260,17 @@ begin
   down_votes as (
     select days, post_id, user_id, reasons from in_window where verdict = 'down'
   ),
+  -- Every reason a person ticked counts once, so the reasons can add up to more than the thumbs-downs.
   reason_groups as (
-    select
-      days,
-      case
-        when reasons is null or cardinality(reasons) = 0 then 'no_reason'
-        when reasons && array['wrong_food', 'wrong_numbers']::text[] then 'data_wrong'
-        when reasons = array['too_slow']::text[] then 'too_slow_only'
-        else 'other_reason'
-      end as key,
-      count(*)::int as count
+    select days, key, count(*)::int as count
     from down_votes
+    cross join lateral unnest(array[
+      case when coalesce(cardinality(reasons), 0) = 0 then 'no_reason' end,
+      case when reasons && array['too_slow']::text[] then 'too_slow' end,
+      case when reasons && array['wrong_food', 'wrong_numbers']::text[] then 'data_wrong' end,
+      case when reasons && array['confusing', 'other']::text[] then 'other_reason' end
+    ]) key
+    where key is not null
     group by days, key
   ),
   tallies as (
@@ -291,6 +290,65 @@ end $$;
 
 revoke all on function public.admin_feedback_totals(uuid) from public, anon, authenticated;
 grant execute on function public.admin_feedback_totals(uuid) to service_role;
+
+-- The Reports page: thumbs-downs and wrong-number reports, each newest first. A thumbs-down without reasons has no report of its own;
+-- it is listed from the vote. A photo is named only when others may see it.
+create or replace function public.admin_report_lists(p_actor uuid, p_down integer default 25, p_numbers integer default 25)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare result jsonb;
+begin
+  if p_down is null or p_numbers is null or p_down not between 1 and 1000 or p_numbers not between 1 and 1000 then
+    raise exception 'Unavailable' using errcode = '22023';
+  end if;
+  perform public.admin_begin_view(p_actor, null, 'reports', null);
+  with entries as (
+    select r.id, r.post_id, r.user_id, r.kind, r.reason, r.reasons, r.note, r.created_at,
+      case when (r.snapshot->>'analysis_duration_ms') ~ '^[0-9]{1,8}$' then (r.snapshot->>'analysis_duration_ms')::int end as duration_ms,
+      r.snapshot->>'meal_kind' as meal_kind
+    from public.meal_reports r
+    union all
+    select null, pf.post_id, pf.user_id, 'down', 'none', null, '', pf.created_at,
+      (select case when ms between 0 and 86400000 then ms::int end from (
+        select round(extract(epoch from (min(j.finished_at) - p.created_at)) * 1000)::bigint as ms
+        from public.jobs j where j.post_id = p.id and j.kind = 'analyze' and j.status = 'finished' and j.finished_at >= p.created_at
+      ) took),
+      case when exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo') then 'photo' else 'typed' end
+    from public.post_feedback pf
+    join public.posts p on p.id = pf.post_id and p.deleted_at is null
+    where pf.verdict = 'down' and not exists (
+      select 1 from public.meal_reports r where r.post_id = pf.post_id and r.user_id = pf.user_id and r.kind = 'down'
+        and r.model_comment_id = pf.model_comment_id and r.fingerprint = pf.item_fingerprint)
+  ), page as (
+    (select * from entries where kind = 'down' and public.photo_screen_report_allows(post_id, p_actor)
+      order by created_at desc, id desc nulls last, post_id limit p_down + 1)
+    union all
+    (select * from entries where kind = 'numbers' and public.photo_screen_report_allows(post_id, p_actor)
+      order by created_at desc, id desc limit p_numbers + 1)
+  ), shown as (
+    select e.kind, e.created_at, e.id, e.post_id, jsonb_build_object(
+      'id', e.id, 'post_id', e.post_id, 'user_id', e.user_id, 'handle', pr.handle, 'kind', e.kind,
+      'reason', e.reason, 'reasons', e.reasons, 'note', e.note, 'created_at', e.created_at,
+      'analysis_duration_ms', e.duration_ms, 'meal_kind', e.meal_kind,
+      'meal_caption', coalesce(p.caption, ''), 'meal_deleted', (p.id is null or p.deleted_at is not null),
+      'photo_id', case when p.deleted_at is null then (
+        select m.id from public.post_media m join public.shown_photos v on v.id = m.id
+        where m.post_id = p.id order by m.position, m.id limit 1) end
+    ) as entry
+    from page e
+    left join public.profiles pr on pr.id = e.user_id
+    left join public.posts p on p.id = e.post_id
+  )
+  select jsonb_build_object(
+    'down', coalesce(jsonb_agg(entry order by created_at desc, id desc nulls last, post_id) filter (where kind = 'down'), '[]'::jsonb),
+    'numbers', coalesce(jsonb_agg(entry order by created_at desc, id desc) filter (where kind = 'numbers'), '[]'::jsonb))
+  into result from shown;
+  return result;
+end $$;
+
+revoke all on function public.admin_report_lists(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.admin_report_lists(uuid, integer, integer) to service_role;
 
 create or replace function public.admin_read_reports(
   p_actor uuid,

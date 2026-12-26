@@ -33,7 +33,7 @@ const nodes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flat
 const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
 test('the thread owns one failure sentence and one Try again for an initial or later failure',async()=>{
  for(const initialized of [false,true]){const {pending,held,tree}=await renderFailed(initialized);assert.equal(pending.props['data-thread-loaded'],true);assert.equal(held.props['data-thread-loaded'],true,'SSR supplied comments/status are already loaded');assert.equal(text(held).includes('Try again'),true);assert.equal(tree.props['data-thread-loaded'],true);const statuses=nodes(tree).filter(n=>n.props?.role==='status'),buttons=nodes(tree).filter(n=>n.type==='button'&&text(n)==='Try again');
- assert.equal(statuses.length,1);assert.equal(buttons.length,1);assert.equal(text(statuses[0]),initialized?'The meal could not be updated.':'This meal could not be analysed. Please try again.');}
+ assert.equal(statuses.length,1);assert.equal(buttons.length,1);assert.equal(text(statuses[0]),initialized?'The meal could not be updated.':'This meal could not be analyzed. Please try again.');}
 });
 test('the overlay renders no competing failure sentence or key',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');assert.doesNotMatch(overlay,/failureMessageKey|nutritionUpdateFailed/);

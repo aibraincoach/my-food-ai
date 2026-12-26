@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/Button';
 import { dismissHint } from '@/lib/profile/hints';
 import { Icon } from '@/components/ui/Icon';
 import { markHintSeenLocally } from '@/lib/posts/wait-stats-client';
@@ -14,6 +13,7 @@ import {
   subscribeWaitTipSync,
 } from '@/lib/posts/wait-tips-sync';
 
+const link = 'min-h-tap text-[13px] font-semibold underline underline-offset-[3px]';
 const TIP_KEYS = ['waitTip1', 'waitTip2', 'waitTip3'] as const;
 
 function tipHidden(postId: string, hintsSeen: string[]) {
@@ -50,7 +50,7 @@ export default function WaitTips({ postId }: { postId: string }) {
   };
 
   return (
-      <aside className="relative mt-2 rounded-xl border border-hairline bg-surface px-3 py-3 text-[13px] text-text">
+      <aside className="relative mt-2 rounded-[12px] bg-card px-3 pb-1 pt-3 text-[13px] text-text">
         <button
           type="button"
           aria-label={t('waitTipCloseMeal')}
@@ -59,17 +59,17 @@ export default function WaitTips({ postId }: { postId: string }) {
         >
           <Icon name="close" size={16} />
         </button>
-        <p className="pr-11 text-meta text-muted">{t('waitTipHeading', { current: index + 1 })}</p>
+        <p className="pr-11 text-[12px] font-semibold text-accent-deep">{t('waitTipHeading', { current: index + 1 })}</p>
         <p data-wait-tip className="phrases mt-1 pr-11">{t(TIP_KEYS[index])}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-x-4">
           {index < TIP_KEYS.length - 1 ? (
-            <Button type="button" variant="secondary" onClick={() => setIndex((value) => value + 1)}>
+            <button type="button" className={`${link} text-text`} onClick={() => setIndex((value) => value + 1)}>
               {t('waitTipNext')}
-            </Button>
+            </button>
           ) : null}
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void dismissForever()}>
+          <button type="button" className={`${link} text-muted disabled:opacity-50`} disabled={busy} onClick={() => void dismissForever()}>
             {t('waitTipDismiss')}
-          </Button>
+          </button>
         </div>
       </aside>
   );
