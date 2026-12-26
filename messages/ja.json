@@ -44,7 +44,7 @@
     "requestLink": "新しいリンクをリクエスト",
     "savePassword": "パスワードを保存",
     "checkFailure": "確認を完了できませんでした。もう一度お試しください。",
-    "captchaLead": "このサイトは\u200bhCaptcha で\u200b保護されており、\u200bhCaptcha の\u200b",
+    "captchaLead": "このサイトは hCaptcha で\u200b保護されており、\u200bhCaptcha の\u200b",
     "privacy": "プライバシーポリシー",
     "captchaAnd": "と\u200b",
     "terms": "利用規約",
