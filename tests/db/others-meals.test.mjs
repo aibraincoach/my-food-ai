@@ -7,7 +7,9 @@ const run=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connec
 // They act on or return only the caller's own meals.
 const OWN=['ack_meal_group_auto_join','answer_meal_group_question','apply_my_meal_visibility','cancel_copy_operation','copy_owned_post','copy_owned_saved_meal','day_meal_group_suggestion','delete_post','dismiss_meal_group_suggestion','group_meals','join_meal_group','list_deleted_posts','map_my_places','meal_group_share_details','meal_venue','move_area_meals_to_venue','owner_meal_link_status','owner_remove_post_data','profile_meal_group_count_reduction','publish_copy_operation','read_meal_group_notifications','read_meal_statistics','record_meal_report','remove_meal_from_group','restore_post','save_revision_feedback','set_meal_visibility','set_post_show_on_map','shift_meal_eaten_at','split_meal_group','suggest_meal_group','unlink_meal_venue','unmark_not_eaten',
  // Likes and replies other people left on the caller's meals; taking back one's own reply.
- 'read_meal_activity','delete_meal_reply'];
+ 'read_meal_activity','delete_meal_reply',
+ // The caller's own photos that others don't see (#2019).
+ 'own_refused_photos'];
 const id=randomUUID(),member=randomUUID(),owner=randomUUID(),follower=randomUUID(),stranger=randomUUID(),neighbour=randomUUID(),near=randomUUID(),media=randomUUID(),group=randomUUID(),handle='others_'+owner.slice(0,8),code="current_setting('test.code')";
 const has=(call,text=id)=>`exists(select 1 from ${call} r where r::text like '%${text}%')`;
 const refused=call=>`(select public.others_meals_try($q$${call}$q$))`;
