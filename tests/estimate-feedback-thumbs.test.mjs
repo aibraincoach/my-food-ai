@@ -31,12 +31,14 @@ test('estimate sheet reuses request id on failed retry', () => {
   assert.match(sheet, /phase !== 'form' && phase !== 'failed'/);
 });
 
-test('estimate feedback row mounts on the feed card, opening frame and meal page', () => {
-  for (const file of ['PostCard.tsx', 'PostOpenFrame.tsx', 'OutlineOverlay.tsx']) {
+test('estimate feedback row mounts under the numbers on the feed card and the meal page', () => {
+  for (const file of ['PostCard.tsx', 'OutlineOverlay.tsx']) {
     const src = readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8');
     assert.match(src, /<EstimateFeedbackRow/);
     assert.doesNotMatch(src, /<ThumbsFeedback/);
   }
+  // The opening frame has no numbers yet, so it asks nothing.
+  assert.doesNotMatch(readFileSync(new URL('../src/components/PostOpenFrame.tsx', import.meta.url), 'utf8'), /<EstimateFeedbackRow|<ThumbsFeedback/);
   const actions = readFileSync(new URL('../src/components/PostActions.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(actions, /<ThumbsFeedback/);
 });
