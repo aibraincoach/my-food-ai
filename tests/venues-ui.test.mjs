@@ -663,6 +663,14 @@ test('remove confirm uses neutral title, muted body and filled destructive confi
   assert.match(title?.props?.className ?? '', /text-text/);
   const confirm = nodes(tree).find(node => node.type === 'button' && text(node).includes('Remove place') && node.props?.className?.includes('B02A2D') && !String(node.props?.className ?? '').includes('underline'));
   assert.ok(confirm);
+  const row = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('grid-cols-2'));
+  assert.ok(row, 'remove buttons share one equal-width row');
+});
+
+test('venue sheet panel skips desktop-post-dialog centering on nested sheet landmark', () => {
+  const globals = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(\[data-sheet-panel\]\)/);
+  assert.ok(sheetProps.last?.panelClassName?.includes('desktop:[&>:first-child]:hidden'));
 });
 
 test('Japanese place strings exist and the notices licence texts are present', () => {
