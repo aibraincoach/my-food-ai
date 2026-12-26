@@ -4,7 +4,7 @@ import Avatar from '@/components/Avatar';
 import {LocalTime} from '@/components/LocalTime';
 import type {MealActivity as Row} from '@/lib/social/activity';
 
-export default async function MealActivity({rows,images,reportLabels}:{rows:Row[]|null;images:Record<string,string>;reportLabels?:Record<string,string>}) {
+export default async function MealActivity({rows,images,reportLabels,reportablePostIds}:{rows:Row[]|null;images:Record<string,string>;reportLabels?:Record<string,string>;reportablePostIds?:ReadonlySet<string>}) {
   const t=await getTranslations('discover');
   if(rows===null)return <p role="alert" className="px-screen-x py-6 text-[14px] text-muted">{t('loadFailed')}</p>;
   if(!rows.length)return <p className="px-screen-x py-8 text-center text-[14px] text-muted">{t('emptyActivity')}</p>;
@@ -23,6 +23,6 @@ export default async function MealActivity({rows,images,reportLabels}:{rows:Row[
       </div>
       {images[row.post_id]&&<img className="size-11 rounded-[8px] object-cover" src={images[row.post_id]} width={44} height={44} alt="" loading="lazy"/>}
     </Link>
-    <Link href={'/posts/'+row.post_id+'?report=1'} aria-label={reportLabels?.[row.post_id]?t('reportWrongNumberAccessible',{meal:reportLabels[row.post_id]}):t('reportWrongNumber')} className="inline-flex min-h-tap items-center px-screen-x pb-2.5 text-[13px] underline">{t('reportWrongNumber')}</Link>
+    {reportablePostIds?.has(row.post_id)?<Link href={'/posts/'+row.post_id+'?report=1'} aria-label={reportLabels?.[row.post_id]?t('reportWrongNumberAccessible',{meal:reportLabels[row.post_id]}):t('reportWrongNumber')} className="inline-flex min-h-tap items-center px-screen-x pb-2.5 text-[13px] underline">{t('reportWrongNumber')}</Link>:null}
   </li>)}</ul>;
 }

@@ -35,6 +35,7 @@ import PostActions from "@/components/PostActions";
 import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
 import ReportWrongNumber from '@/components/ReportWrongNumber';
+import {wrongNumberReportEligible, wrongNumberReportPending} from '@/lib/reports/wrong-number-eligible';
 import {MealFailed,RefusedPhoto} from '@/components/OwnerMealNotices';
 import PostCaption from "@/components/PostCaption";
 import {usePostAuthor,type PostAuthorRow} from "@/components/PostHandle";
@@ -105,15 +106,16 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
   const commented=new Set([...commentedPhotoIds,...extraCommented]);
   useEffect(()=>{const on=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;mediaId:string}>).detail;if(detail.postId!==postId||!detail.mediaId)return;setExtraCommented(old=>old.includes(detail.mediaId)?old:[...old,detail.mediaId]);};window.addEventListener('meal-comment-media',on);return()=>window.removeEventListener('meal-comment-media',on);},[postId]);
   useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
-  const canReport=Boolean(owner)&&status==='ready'&&!readOnly;
+  const canReport=wrongNumberReportEligible(status,modelCommentId)&&Boolean(owner)&&!readOnly;
+  const reportPending=wrongNumberReportPending(Boolean(owner),readOnly,status);
   useEffect(()=>{
-    if(!initialized||canReport||typeof window==='undefined')return;
+    if(!initialized||canReport||reportPending||typeof window==='undefined')return;
     const params=new URLSearchParams(window.location.search);
     if(params.get('report')!=='1')return;
     const url=new URL(window.location.href);
     url.searchParams.delete('report');
     window.history.replaceState(null,'',url.pathname+url.search+url.hash);
-  },[initialized,canReport]);
+  },[initialized,canReport,reportPending]);
   const showTile=canReport;
   const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
@@ -278,7 +280,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
       </div>}
     </div>
     </>}
-    {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
+    {initialized&&owner&&!readOnly&&(canReport||reportPending)&&<div className="px-inset py-2"><ReportWrongNumber postId={postId} showEntry={canReport}/></div>}
     {redoing&&!showNutrition ? <div className="px-inset py-2"><MealWaiting failReason={failReason}/></div> : working&&!owner ? <div className="px-inset py-2"><SharedNumbersBox numbers={showNutrition?'updating':'coming'}>{null}</SharedNumbersBox></div> : null}
     </Container>
     {desktopModal&&desktopThread}

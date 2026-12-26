@@ -13,7 +13,7 @@ type ReportItem = {id: string; name: string};
 type Revision = ReportRevision;
 type Phase = ReportPhase;
 
-export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
+export default function ReportWrongNumber({postId, autoOpen = false, showEntry = true}: {postId: string; autoOpen?: boolean; showEntry?: boolean}) {
   const searchParams = useSearchParams();
   const reportDeepLink = searchParams?.get('report') === '1';
   const t = useTranslations('postMenu');
@@ -100,7 +100,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const checkMark = '\u2713';
   const editing = phase === 'form' || phase === 'sending' || phase === 'failed' || phase === 'stale';
   return <>
-    <button type="button" onClick={() => void openSheet()} className="min-h-tap text-detail underline">{t('reportWrongNumber')}</button>
+    {showEntry?<button type="button" onClick={() => void openSheet()} className="min-h-tap text-detail underline">{t('reportWrongNumber')}</button>:null}
     <Sheet open={open} modal onClose={close} label={t('reportWrongNumber')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
       <h2 className="text-sheet-head text-text">{t('reportWrongNumber')}</h2>
       {phase === 'loading' && <p role="status" className="text-detail text-muted">{t('loadingMeal')}</p>}
