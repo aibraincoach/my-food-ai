@@ -13,12 +13,13 @@ test('the typed email is offered in this tab for ten minutes and taken once',asy
  assert.equal(typedEmail(),'');keepTypedEmail('mika@example.com');assert.equal(typedEmail(),'mika@example.com');assert.equal(takeTypedEmail(),'mika@example.com');assert.equal(takeTypedEmail(),'');
  keepTypedEmail('mika@example.com');t.mock.timers.tick(600_001);assert.equal(typedEmail(),'');store.set('mfa-typed-email','junk');assert.equal(typedEmail(),'');
 });
-test('the answer cookie is gone after the page that shows it, and only then',async()=>{
+test('the answer cookie goes with the next page that is served, and a sent form keeps its own',async()=>{
  const name=read('src/lib/auth/entry-answer.ts').match(/const NAME='([^']+)'/)[1],exports={},code=ts.transpileModule(read('src/middleware.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(code,{exports,Headers,URL,process:{env:{}},require:from=>from==='next/server'?{NextResponse}:from==='@/i18n/locales'?{isLocale:()=>false}:{}});
- const served=async path=>(await exports.middleware(new NextRequest('https://app.invalid'+path,{headers:{cookie:name+'=x'}}))).headers;
- const headers=await served('/sign-in?answered=1');assert.match(headers.get('set-cookie'),new RegExp('^'+name+'=; Path=/; Max-Age=0'));assert.equal(headers.get('x-middleware-set-cookie'),null,'the page itself can still read it');
- assert.equal((await served('/sign-in')).get('set-cookie'),null);
+ vm.runInNewContext(code,{exports,Headers,URL,process:{env:{NODE_ENV:'production'}},require:from=>from==='next/server'?{NextResponse}:from==='@/i18n/locales'?{isLocale:()=>false}:{}});
+ const served=async(path,{method='GET',cookie=name+'=x'}={})=>(await exports.middleware(new NextRequest('https://app.invalid'+path,{method,headers:{cookie}}))).headers;
+ const headers=await served('/sign-in?answered=1');assert.match(headers.get('set-cookie'),new RegExp('^'+name+'=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure$'));assert.equal(headers.get('x-middleware-set-cookie'),null,'the page itself can still read it');
+ assert.match((await served('/welcome')).get('set-cookie'),/Max-Age=0/,'an answer nobody saw goes too');
+ assert.equal((await served('/sign-in',{cookie:'other=1'})).get('set-cookie'),null);assert.equal((await served('/sign-in?answered=1',{method:'POST'})).get('set-cookie'),null);
 });
 test('an address that is empty and one that is wrong are told apart, under the field',()=>{
  const action=read('src/lib/auth/password-reset.ts');assert.match(action,/if\(!email\)fail\('\/reset-password','enterEmail'\)/);assert.match(action,/fail\('\/reset-password','validEmail'\)/);

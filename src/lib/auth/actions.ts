@@ -7,7 +7,7 @@ import {headers} from 'next/headers';
 import {createEmailAccount,signInWithEmail} from '@/lib/auth/entry';
 import {validEmail} from '@/lib/auth/valid-email';
 import {entryMove,moveEntry,type EntryState} from '@/lib/auth/entry-steps';
-import {keepEntryAnswer} from '@/lib/auth/entry-answer';
+import {clearEntryAnswer,keepEntryAnswer} from '@/lib/auth/entry-answer';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {firstHandleFailureKey} from '@/lib/auth/first-profile';
 
@@ -23,6 +23,7 @@ function fail(path: string, error: AuthError, returnTo?:string|null): never {
 const text=(form:FormData,name:string)=>{const value=form.get(name);return typeof value==='string'?value:'';};
 /** One action for every step. The form posts to it by itself, so it also works before the page's scripts have loaded. */
 export async function enter(_previous:EntryState,form:FormData):Promise<EntryState>{
+  await clearEntryAnswer();
   const state=await entered(form);
   // The page's own scripts send this header and draw the answer. A form the browser sent by itself needs a page to land on.
   if((await headers()).has('next-action'))return state;
@@ -56,6 +57,7 @@ async function entered(form:FormData):Promise<EntryState>{
 export async function signOut() {
   const supabase = await createClient();
   await endCurrentSession(supabase.auth);
+  await clearEntryAnswer();
   redirect("/welcome");
 }
 

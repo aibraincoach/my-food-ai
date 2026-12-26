@@ -6,6 +6,8 @@ import { detachCurrentPushDevice, withPushLock } from "@/lib/push/lifecycle";
 import { blockMediaSession, connectMediaSession } from "@/lib/posts/media-session";
 import { clearFeedCache } from "@/lib/posts/feed-cache";
 import { leaveSession } from "@/lib/push/leave";
+import { takeTypedEmail } from "@/lib/auth/typed-email";
+import { forgetPasswordSaved } from "@/lib/auth/password-saved";
 
 export function SignOutButton({desktopButton=false}:{desktopButton?:boolean}={}) {
   const t=useTranslations("profile");
@@ -20,7 +22,7 @@ export function SignOutButton({desktopButton=false}:{desktopButton?:boolean}={})
     // A redirect from signOut leaves the page; reaching the next line means the sign-out itself failed.
     try {
       const mediaPrivacy = blockMediaSession();
-      clearFeedCache();
+      clearFeedCache(); takeTypedEmail(); forgetPasswordSaved();
       if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
         // Bound the acknowledgement so a stopped worker cannot block sign-out.
         // Waiting closes the old-cache window before another account signs in.

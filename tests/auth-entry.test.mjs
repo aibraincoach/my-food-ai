@@ -153,5 +153,8 @@ test('a form sent before the scripts loaded is answered by the page it came from
  assert.deepEqual(await early.press('password'),{url:'/sign-in?answered=1'});assert.deepEqual(kept(),{step:'password',next:'password',email:'person@example.com',error:'credentialsMismatch'});
  assert.deepEqual(await early.press('email',{next:'create'}),{url:'/sign-up?answered=1'});assert.equal(kept().step,'create');
  assert.doesNotMatch(JSON.stringify([...early.jar])+JSON.stringify(early.logs),/PRIVATE/);
+ assert.equal(await early.go(early.actions.signOut),'/welcome');assert.deepEqual([early.jar.get('mfa-entry-answer').value,early.jar.get('mfa-entry-answer').options.maxAge],['',0],'signing out leaves no email behind');
+ const later=authActions();later.jar.set('mfa-entry-answer',{value:'{}'});assert.equal((await later.press('password')).url,'/');assert.equal(later.jar.get('mfa-entry-answer').options.maxAge,0);
+ const clean=authActions();await clean.press('email');assert.equal(clean.jar.size,0,'no cookie is written when there is none');
  assert.equal((await authActions().press('email',{next:'create'})).state.step,'create','with scripts the answer goes to the page itself');
 });
