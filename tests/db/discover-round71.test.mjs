@@ -23,6 +23,7 @@ function setup() {
         ${extra.map((id,index)=>`('${id}','${owner}','ready','everyone',${publicFeedEatenAt(index+1)})`).join(',')};
       insert into public.post_media(post_id,storage_path,kind) values
         ${[...ownedPhotos.map(id=>[id,owner]),[own,follower],[neighbourMeal,neighbour]].map(([id,user])=>`('${id}','${user}/${id}/0.jpg','photo')`).join(',')};
+      update public.posts set eaten_at=${publicFeedEatenAt(40)} where id='${posts.processing}';
       update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
       where post_id in ('${[...ownedPhotos,own,neighbourMeal].join("','")}') and post_id<>'${extra[2]}';`,
   };
@@ -34,12 +35,12 @@ test('Discover Meals preserves chronological order, excludes own/private/held me
   run(sql+actor(follower)
     +check(`(select array_agg(id) from public.discover_meal_ids(null,null,3))=array['${extra[0]}'::uuid,'${extra[1]}'::uuid,'${posts.everyone}'::uuid]`, 'Newest public page was not in order')
     +check(`(select has_more and follow_state='accepted' from public.discover_meal_ids(null,null,3) where id=${third})`, 'Follow state or next page was missing')
-    +check(`(select array_agg(id) from public.discover_meal_ids((select eaten_at from public.discover_meal_ids(null,null,3) where id=${third}),${third},3))=array['${neighbourMeal}'::uuid]`, 'Cursor leaked own or ineligible posts')
+    +check(`(select array_agg(id) from public.discover_meal_ids((select eaten_at from public.discover_meal_ids(null,null,3) where id=${third}),${third},3))=array['${neighbourMeal}'::uuid,'${posts.processing}'::uuid]`, 'Cursor leaked own or ineligible posts, or missed one whose numbers are on their way')
     +'reset role;'+actor(follower)
     +check(`(select array_agg(id) from public.discover_meal_ids(null,null,12) where follow_state is distinct from 'accepted')=array['${neighbourMeal}'::uuid]`, 'Home continuation admitted an own or nonpublic meal, or a meal from an accepted follow')
     +'reset role;'+anon
     +check(`exists(select 1 from public.discover_meal_ids(null,null,12) where id='${own}' and follow_state is null)`, 'Anonymous could not see a public photo')
-    +check(`not exists(select 1 from public.discover_meal_ids(null,null,12) where id in ('${posts.only_me}','${posts.followers}','${posts.deleted}','${posts.processing}','${extra[2]}'))`, 'Anonymous saw an ineligible meal'));
+    +check(`not exists(select 1 from public.discover_meal_ids(null,null,12) where id in ('${posts.only_me}','${posts.followers}','${posts.deleted}','${extra[2]}'))`, 'Anonymous saw an ineligible meal'));
 });
 
 test('Discover People counts eligible meals, limits photo previews and excludes accepted follows and self', () => {
@@ -49,9 +50,9 @@ test('Discover People counts eligible meals, limits photo previews and excludes 
     +'reset role;'
     +`update public.follows set status='pending' where follower_id='${follower}' and followee_id='${owner}';`
     +actor(follower)
-    +check(`(select meal_count=3 and cardinality(photos)=3 and follow_state='pending' from public.discover_people(null,null,12) where handle='${ownerHandle}')`, 'People counted private or held meals or missed pending state')
+    +check(`(select meal_count=4 and cardinality(photos)=3 and follow_state='pending' from public.discover_people(null,null,12) where handle='${ownerHandle}')`, 'People counted private or held meals or missed pending state')
     +'reset role;'+anon
-    +check(`(select meal_count=3 and cardinality(photos)=3 and follow_state is null from public.discover_people(null,null,12) where handle='${ownerHandle}')`, 'Anonymous People projection was wrong'));
+    +check(`(select meal_count=4 and cardinality(photos)=3 and follow_state is null from public.discover_people(null,null,12) where handle='${ownerHandle}')`, 'Anonymous People projection was wrong'));
 });
 
 test('Discover marks credited examples without follow controls and pages People without repeats', () => {
