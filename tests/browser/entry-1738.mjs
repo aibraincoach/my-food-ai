@@ -41,14 +41,30 @@ for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800
  await by.password().fill('long-enough-1');await by.press(t.create);await by.bar(t.taken);assert.equal(await by.email().inputValue(),'mika@example.com');await by.shot('09-email-has-account');
  await by.email().fill(`new${++fresh}-${name}-${process.pid}@example.com`);await by.press(t.create);await page.waitForURL(/choose-handle/);await by.heading(t.handle);await page.getByText(t.ready).waitFor();await by.shot('10-handle');
 });
+for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800]])await part(`resetting ${locale} ${width}`,{locale,width,height},async({page,by})=>{
+ const button=()=>page.locator('main form button[type=submit]').first(),alert=()=>page.locator('main [role=alert]'),go=async path=>{await page.goto(APP+path);await page.locator('main h1').waitFor();};
+ await go('/reset-password');await by.shot('20-reset');
+ await by.email().fill('mika@example');await button().click();await alert().waitFor();await by.shot('21-reset-not-an-email');
+ await set('down=1');await by.email().fill('mika@example.com');await button().click();await page.waitForURL(/error=resetFailure/);await alert().waitFor();await by.shot('22-reset-not-sent');
+ await set('');await by.email().fill('mika@example.com');await button().click();await page.waitForURL(/sent=1/);await by.shot('23-reset-sent');
+ await go('/new-password');await alert().waitFor();assert.equal(await page.locator('main form').count(),0);await by.shot('24-new-password-old-link');
+ await by.at();await by.toPassword('mika@example.com');await by.password().fill('from-a-reset-link');await by.password().press('Enter');await page.waitForURL(url=>!url.pathname.startsWith('/sign-in'));await page.waitForLoadState('networkidle');
+ await go('/new-password');await by.password().waitFor();assert.equal(await alert().count(),0);await by.shot('25-new-password');
+ await go('/new-password?error=passwordLength');await alert().waitFor();await by.shot('26-new-password-short');
+ await go('/new-password?error=passwordFailure');await alert().waitFor();await by.shot('27-new-password-not-saved');
+});
+for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800]])await part(`a handle that can't be used ${locale} ${width}`,{locale,width,height},async({page,t,by})=>{
+ await by.at('/sign-up');await by.email().fill(`h${++fresh}-${name}-${process.pid}@example.com`);await by.press(t.go);await by.heading(t.newTitle);await by.password().fill('long-enough-1');await by.press(t.create);await page.waitForURL(/choose-handle/);await by.heading(t.handle);
+ await page.locator('input[name=handle]').fill('taken');await page.locator('main form button[type=submit]').first().click();await page.locator('main [role=alert]').waitFor();await by.shot('14-handle-taken');
+});
 await part('Reset keeps the email',{},async({page,t,by})=>{
  await by.at();await by.toPassword('mika@example.com');await page.getByRole('link',{name:t.forgot}).click();await page.waitForURL(/reset-password$/);
- await page.waitForFunction(()=>document.querySelector('input[name="email"]')?.value==='mika@example.com');await by.shot('11-reset');
+ await page.waitForFunction(()=>document.querySelector('input[name="email"]')?.value==='mika@example.com');await page.locator('input[name="email"]').waitFor();await by.shot('11-reset');
  assert.equal(await page.evaluate(()=>sessionStorage.length?JSON.stringify(sessionStorage):'').then(text=>text.includes('mika@')),false);
 });
 await part('sign in, come back, another email, sign out',{},async({page,context,t,by})=>{
  await by.at();await by.toPassword('mika@example.com');await by.password().fill('correct-horse');
- await by.password().press('Enter');await page.waitForURL(url=>!url.pathname.startsWith('/sign-in'));
+ await by.password().press('Enter');await page.waitForURL(url=>!url.pathname.startsWith('/sign-in'));await page.waitForLoadState('networkidle');
  const saved=(await context.cookies(APP+'/sign-in')).find(cookie=>cookie.name===LAST);assert.equal(decodeURIComponent(saved.value),'mika@example.com');assert.ok(saved.httpOnly);assert.equal(saved.path,'/sign-in');
  assert.equal((await context.cookies(APP+'/')).some(cookie=>cookie.name===LAST),false,'only the sign-in page is sent the email');
  await by.at();await by.heading(t.welcome);await page.getByText('mika@example.com').waitFor();await by.shot('12-returning');

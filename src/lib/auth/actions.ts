@@ -7,6 +7,7 @@ import {headers} from 'next/headers';
 import {createEmailAccount,signInWithEmail} from '@/lib/auth/entry';
 import {validEmail} from '@/lib/auth/valid-email';
 import {entryMove,moveEntry,type EntryState} from '@/lib/auth/entry-steps';
+import {keepEntryAnswer} from '@/lib/auth/entry-answer';
 import {forgetEmail,rememberEmail} from '@/lib/auth/remembered-email';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {firstHandleFailureKey} from '@/lib/auth/first-profile';
@@ -23,6 +24,15 @@ function fail(path: string, error: AuthError, returnTo?:string|null): never {
 const text=(form:FormData,name:string)=>{const value=form.get(name);return typeof value==='string'?value:'';};
 /** One action for every step. The form posts to it by itself, so it also works before the page's scripts have loaded. */
 export async function enter(_previous:EntryState,form:FormData):Promise<EntryState>{
+  const state=await entered(form);
+  // The page's own scripts send this header and draw the answer. A form the browser sent by itself needs a page to land on.
+  if((await headers()).has('next-action'))return state;
+  await keepEntryAnswer(state);
+  const page=new URL(withSharedReturn(state.next==='create'?'/sign-up':'/sign-in',sharedReturnTo(form.get('returnTo'))),'http://page');
+  page.searchParams.set('answered','1');
+  redirect(page.pathname+page.search);
+}
+async function entered(form:FormData):Promise<EntryState>{
   const intent=text(form,'intent'),email=text(form,'email').trim(),password=text(form,'password');
   const next=text(form,'next')==='create'?'create' as const:'password' as const;
   const returnTo=sharedReturnTo(form.get('returnTo')),captchaToken=text(form,'h-captcha-response').trim()||undefined;

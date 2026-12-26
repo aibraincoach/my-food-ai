@@ -145,10 +145,19 @@ test('the form stays locked through a redirect, however it settles, and only an 
 });
 for(const [file,next] of [['sign-in','password'],['sign-up','create']])test(`${file} opens the one page, with ${next} after the email`,async()=>{
  const load=(path,deps)=>{const exports={};vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(name in deps,name);return deps[name];}});return exports;};
- const run=async(query,remembered)=>{const {EntryPage}=load('src/app/(auth)/_components/EntryPage.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl/server':{getTranslations:async()=>key=>key},'next/server':{connection:async()=>{}},'@/lib/auth/shared-return':returns,'@/lib/auth/error-codes':errorCodes,'@/lib/auth/remembered-email':{rememberedEmail:async()=>remembered},'./AuthShell':{AuthShell:'shell'},'./AuthLegal':{AuthLegal:'legal'},'./EntryForm':{default:'entry'}});
+ const run=async(query,remembered,kept=null)=>{const {EntryPage}=load('src/app/(auth)/_components/EntryPage.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl/server':{getTranslations:async()=>key=>key},'next/server':{connection:async()=>{}},'@/lib/auth/shared-return':returns,'@/lib/auth/error-codes':errorCodes,'@/lib/auth/remembered-email':{rememberedEmail:async()=>remembered},'@/lib/auth/entry-answer':{keptEntryAnswer:async()=>kept},'./AuthShell':{AuthShell:'shell'},'./AuthLegal':{AuthLegal:'legal'},'./EntryForm':{default:'entry'}});
   const page=load(`src/app/(auth)/${file}/page.tsx`,{'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:'suspense'},'../_components/EntryPage':{EntryPage}}).default({searchParams:Promise.resolve(query)}),inner=page.props.children;
   return nodes(await inner.type(inner.props)).find(node=>node.type==='entry').props;};
  const plain=await run({returnTo:'//evil.invalid',error:'made up'},null);assert.deepEqual(JSON.parse(JSON.stringify(plain.initial)),{step:'email',next,email:'',error:null});assert.equal(plain.returnTo,null);
  assert.equal((await run({returnTo:'/first-meal'},null)).returnTo,'/first-meal');
  const known=await run({error:'signinFailure'},EMAIL);assert.equal(known.initial.step,next==='password'?'password':'email');assert.equal(known.initial.error,'signinFailure');
+ const kept={step:'create',next:'create',email:EMAIL,error:'weakPassword'};assert.equal((await run({answered:'1'},null,kept)).initial,kept);assert.equal((await run({},null,kept)).initial.step,'email','an old answer is not shown on a new visit');
+});
+test('a form sent before the scripts loaded is answered by the page it came from, and the password is kept nowhere',async()=>{
+ const early=authActions({scripts:false,error:{code:'invalid_credentials'}}),kept=()=>{const {value,options}=early.jar.get('mfa-entry-answer');assert.equal(options.httpOnly,true);assert.equal(options.secure,true);assert.ok(options.maxAge<=300);return JSON.parse(value);};
+ assert.deepEqual(await early.press('email',{email:'mika@',next:'password',returnTo:'/first-meal'}),{url:'/sign-in?returnTo=%2Ffirst-meal&answered=1'});assert.deepEqual(kept(),{step:'email',next:'password',email:'mika@',error:'validEmail'});
+ assert.deepEqual(await early.press('password'),{url:'/sign-in?answered=1'});assert.deepEqual(kept(),{step:'password',next:'password',email:'person@example.com',error:'credentialsMismatch'});
+ assert.deepEqual(await early.press('email',{next:'create'}),{url:'/sign-up?answered=1'});assert.equal(kept().step,'create');
+ assert.doesNotMatch(JSON.stringify([...early.jar])+JSON.stringify(early.logs),/PRIVATE/);
+ assert.equal((await authActions().press('email',{next:'create'})).state.step,'create','with scripts the answer goes to the page itself');
 });
