@@ -158,3 +158,12 @@ test('a form sent before the scripts loaded is answered by the page it came from
  const clean=authActions();await clean.press('email');assert.equal(clean.jar.size,0,'no cookie is written when there is none');
  assert.equal((await authActions().press('email',{next:'create'})).state.step,'create','with scripts the answer goes to the page itself');
 });
+
+test('someone who left before choosing a handle is led back to that step at the next sign-in',async()=>{
+ assert.equal((await authActions({profile:null}).press('password')).url,'/choose-handle');
+ assert.equal((await authActions({profile:null}).press('password',{returnTo:'/people/alice'})).url,withSharedReturn('/choose-handle','/people/alice'));
+ const f=authActions();assert.equal((await f.press('password')).url,'/');assert.deepEqual(f.called('profile'),[['profile','verified']]);
+ // Unsure is not no: a failed read never sends someone with a handle to choose one.
+ assert.equal((await authActions({profile:null,profileError:{code:'57014'}}).press('password')).url,'/');
+ assert.equal((await authActions({throws:'profile'}).press('password')).url,'/');
+});

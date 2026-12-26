@@ -10,6 +10,7 @@ import {entryMove,moveEntry,type EntryState} from '@/lib/auth/entry-steps';
 import {clearEntryAnswer,keepEntryAnswer} from '@/lib/auth/entry-answer';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {firstHandleFailureKey} from '@/lib/auth/first-profile';
+import {hasHandle} from '@/lib/auth/has-handle';
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -48,9 +49,10 @@ async function entered(form:FormData):Promise<EntryState>{
     // The account exists and its session is verified. Until a handle is chosen, every page leads back to this step.
     redirect(withSharedReturn('/choose-handle?new=1',returnTo));
   }
-  const result=await signInWithEmail((await createClient()).auth,{email,password,captchaToken});
+  const client=await createClient(),result=await signInWithEmail(client.auth,{email,password,captchaToken});
   if(!result.ok)return {step:'password',next:'password',email,error:result.error};
   await captureAuthAttribution(result.userId);
+  if(!await hasHandle(client,result.userId))redirect(withSharedReturn('/choose-handle',returnTo));
   redirect(withReturnNotice(returnTo)??'/');
 }
 
