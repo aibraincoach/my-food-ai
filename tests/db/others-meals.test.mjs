@@ -53,8 +53,16 @@ update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64)
 const as=viewer=>viewer==='visitor'?`set local role anon;select set_config('request.jwt.claims','{}',true);`:`set local role authenticated;select set_config('request.jwt.claims','{"sub":"${viewer==='follower'?follower:stranger}","role":"authenticated"}',true);`;
 const ask=(expected,message)=>Object.entries(OTHERS).flatMap(([name,[viewers,shown]])=>viewers.map(viewer=>`savepoint one;${as(viewer)}do $$begin if coalesce(${shown},false) is distinct from ${expected} then raise exception '${name} for a ${viewer}: ${message}';end if;end$$;rollback to savepoint one;`)).join('\n');
 test('a finished Everyone meal is there in every one of them',()=>{run(setup+ask(true,'finished meal missing'));});
+test('so is one whose numbers are still on their way (#2019)',()=>{run(setup+`update public.posts set status='processing' where id='${id}';`+ask(true,'unfinished meal missing'));});
+// A held photo takes only itself away (#2019): where a photo is what is shown, the meal waits for it.
+const NEEDS_PHOTO=['public_meal_ids','discover_meal_ids','discover_people','public_follow_suggestions'];
+test('a held photo is in no answer, and its meal stays where words are enough',()=>{
+ const held=`update public.post_photo_screens set verdict='unknown',released=false,decided_at=null where post_id='${id}';`;
+ run(setup+held+Object.entries(OTHERS).filter(([name])=>name!=='public_follow_suggestions').flatMap(([name,[viewers,shown]])=>viewers.map(viewer=>`savepoint one;${as(viewer)}do $$begin if coalesce(${shown},false) is distinct from ${!NEEDS_PHOTO.includes(name)} then raise exception '${name} for a ${viewer}: wrong for a held photo';end if;end$$;rollback to savepoint one;`)).join('\n')
+  +[`public.read_public_meals(array['${id}']::uuid[])`,`public.read_profile_cards('${handle}',null,null,20)`].map(call=>`do $$begin if ${has(call,media)} then raise exception 'held photo sent';end if;end$$;`).join(''));
+});
 for(const [state,change] of Object.entries({
  deleted:`update public.posts set deleted_at=now() where id='${id}'`,
  private:`update public.posts set visibility='only_me' where id='${id}'`,
- 'held by the photo check':`update public.post_photo_screens set verdict='unknown',released=false,decided_at=null where post_id='${id}'`,
+ 'taken down':`insert into public.photo_screen_decisions(actor_id,post_id,media_id,generation,source_sha256,action,verdict,inspection_id) values('${owner}','${id}','${media}',gen_random_uuid(),repeat('a',64),'remove','violence',gen_random_uuid())`,
 }))test(`a meal that is ${state} is in none of them`,()=>{run(setup+change+';\n'+ask(false,`meal shown while ${state}`));});
