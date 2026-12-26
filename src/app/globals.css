@@ -117,7 +117,7 @@ html[data-effects] nav[data-pill] {
  .desktop-camera-inner[data-round6-capture] .desktop-capture-header [data-slot="topbar-left"] { width:0; }
  .desktop-camera-inner[data-round6-capture] .desktop-capture-header [data-slot="topbar-right"] { display:none; }
  .desktop-camera-inner[data-round6-capture] .desktop-capture-header { gap:0; }
- .desktop-post-dialog [role="dialog"]:not([data-sheet-panel]) { top:50%; bottom:auto; transform:translateY(-50%); max-width:480px; max-height:calc(100dvh - 96px); border-radius:14px; padding-bottom:24px; }
+ .desktop-post-dialog [role="dialog"]:not(:has([data-venue-sheet])) { top:50%; bottom:auto; transform:translateY(-50%); max-width:480px; max-height:calc(100dvh - 96px); border-radius:14px; padding-bottom:24px; }
  [data-feed-client-ready] > section:first-of-type > .desktop-day-rule { display:none; }
  .desktop-composer > div:first-child > div { padding:0; height:100%; }
  .desktop-composer > div:first-child > div > div { width:100%; height:100%; border-radius:0; }

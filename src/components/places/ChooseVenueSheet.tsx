@@ -170,7 +170,7 @@ function ChooseVenueSheetBody({
   const searchOpen = Boolean(query.trim());
 
   return (
-    <div data-venue-sheet="" className={`flex min-h-0 flex-1 flex-col ${searchOpen ? 'min-h-[min(68dvh,580px)]' : ''}`}>
+    <div data-venue-sheet="" className={searchOpen ? 'flex min-h-[min(68dvh,580px)] flex-1 flex-col' : 'flex min-h-0 flex-1 flex-col'}>
       <div className="shrink-0">
         <div className="flex min-h-tap items-center justify-between gap-3">
           <h2 className="text-sheet-head">{t('choosePlace')}</h2>

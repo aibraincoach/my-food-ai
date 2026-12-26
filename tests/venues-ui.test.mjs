@@ -667,9 +667,14 @@ test('remove confirm uses neutral title, muted body and filled destructive confi
   assert.ok(row, 'remove buttons share one equal-width row');
 });
 
-test('venue sheet panel skips desktop-post-dialog centering on nested sheet landmark', () => {
+test('desktop-post-dialog centering does not apply to venue sheet panel', () => {
   const globals = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
-  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(\[data-sheet-panel\]\)/);
+  assert.match(globals, /\.desktop-post-dialog \[role="dialog"\]:not\(:has\(\[data-venue-sheet\]\)\)/);
+});
+
+test('venue sheet desktop panel hides drag handle', () => {
+  const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: []})});
+  chosen.render({open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}});
   assert.ok(sheetProps.last?.panelClassName?.includes('desktop:[&>:first-child]:hidden'));
 });
 

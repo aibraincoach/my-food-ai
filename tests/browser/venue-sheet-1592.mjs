@@ -125,11 +125,14 @@ const shot = async (page, name) => {
   await page.screenshot({path: `${shots}/${engine}-${name}.png`, fullPage: true});
 };
 
-const open = async (query, viewport) => {
-  nearbyHold = null;
-  nearbyPayload = many;
-  searchPayload = null;
-  searchDelay = 0;
+const open = async (query, viewport, fixtures = {}) => {
+  if ('nearbyHold' in fixtures) nearbyHold = fixtures.nearbyHold;
+  else nearbyHold = null;
+  if ('nearbyPayload' in fixtures) nearbyPayload = fixtures.nearbyPayload;
+  else nearbyPayload = many;
+  if ('searchPayload' in fixtures) searchPayload = fixtures.searchPayload;
+  else searchPayload = null;
+  searchDelay = fixtures.searchDelay ?? 0;
   const page = await browser.newPage({viewport});
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -150,9 +153,8 @@ const cancelBtn = (page, locale) => page.getByRole('button', {name: locale === '
 try {
   for (const locale of ['en', 'ja']) {
     const venues = locale === 'ja' ? jaVenues : many;
-    nearbyPayload = venues;
     for (const [width, height, queryExtra] of [[390, 844, ''], [375, 553, ''], [1280, 900, ''], [1280, 600, '']]) {
-      const {page, errors} = await open(`locale=${locale}${queryExtra}`, {width, height});
+      const {page, errors} = await open(`locale=${locale}${queryExtra}`, {width, height}, {nearbyPayload: venues});
       await page.locator('[data-venue-search]').waitFor();
       if (width >= 1024) {
         const panel = await panelBox(page);
@@ -209,8 +211,15 @@ try {
   }
 
   {// pinned header while list scrolls
-    nearbyPayload = many;
-    const {page, errors} = await open('locale=en', {width: 390, height: 844});
+    const {page, errors} = await open('locale=en', {width: 390, height: 844}, {nearbyPayload: many});
+    const list = page.locator('[data-venue-sheet] .overflow-y-auto');
+    await list.waitFor();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-venue-sheet] .overflow-y-auto');
+      return el && el.scrollHeight > el.clientHeight + 8;
+    });
+    await list.evaluate(el => { el.scrollTop = 8; });
+    assert.ok(await list.evaluate(el => el.scrollTop > 0), 'list scrolls');
     const before = await page.evaluate(() => {
       const field = document.querySelector('[data-venue-search]');
       const close = document.querySelector('[data-sheet-panel] button[aria-label]');
@@ -235,8 +244,9 @@ try {
   }
 
   for (const locale of ['en', 'ja']) {
-    nearbyPayload = locale === 'ja' ? jaVenues : many;
-    const {page, errors} = await open(`locale=${locale}`, {width: 390, height: 844});
+    const {page, errors} = await open(`locale=${locale}`, {width: 390, height: 844}, {
+      nearbyPayload: locale === 'ja' ? jaVenues : many,
+    });
     await page.locator('[data-venue-search]').fill(locale === 'ja' ? 'コメ' : 'coffee');
     await page.waitForTimeout(400);
     searchPayload = locale === 'ja' ? jaVenues.slice(0, 3) : many.slice(0, 3);
@@ -252,8 +262,7 @@ try {
   }
 
   {// remove confirm computed styles + outside safe area
-    nearbyPayload = many;
-    const {page, errors} = await open('locale=en', {width: 390, height: 844});
+    const {page, errors} = await open('locale=en', {width: 390, height: 844}, {nearbyPayload: many});
     await page.getByRole('button', {name: 'Remove place', exact: true}).first().click();
     const confirm = page.getByRole('button', {name: 'Remove place', exact: true}).last();
     const style = await confirm.evaluate(el => {
@@ -286,24 +295,25 @@ try {
   }
 
   if (engine === 'chromium') {
-    nearbyPayload = jaVenues;
-    const {page} = await open('locale=ja', {width: 390, height: 844});
+    const {page} = await open('locale=ja', {width: 390, height: 844}, {nearbyPayload: jaVenues});
     await page.waitForTimeout(300);
+    const jaNearby = await page.locator('[data-venue-sheet] [class*="text-balance"]').count();
+    assert.ok(jaNearby >= 1, `JA nearby rows before splitPhrases (${jaNearby})`);
     const bad = await splitPhrases(page, '[data-venue-sheet] [class*="text-balance"]');
     assert.deepEqual(bad, [], `lonely JA chars: ${bad.join(', ')}`);
+    searchPayload = jaVenues;
     await page.locator('[data-venue-search]').fill('渋谷');
     await page.waitForTimeout(500);
-    searchPayload = jaVenues;
-    await page.waitForTimeout(300);
+    const jaSearch = await page.locator('[data-venue-sheet] [class*="text-balance"]').count();
+    assert.ok(jaSearch >= 1, `JA search rows before splitPhrases (${jaSearch})`);
     const bad2 = await splitPhrases(page, '[data-venue-sheet] [class*="text-balance"]');
     assert.deepEqual(bad2, [], `lonely JA chars search: ${bad2.join(', ')}`);
     await page.close();
   }
 
   {// keyboard: field stays above y=508 with 0/1/20 results
-    nearbyPayload = many;
     for (const [label, results] of [['zero', []], ['one', [many[1]]], ['twenty', many]]) {
-      const {page, errors} = await open('locale=en', {width: 390, height: 844});
+      const {page, errors} = await open('locale=en', {width: 390, height: 844}, {nearbyPayload: many});
       await page.evaluate(() => {
         const vv = window.visualViewport;
         Object.defineProperty(window, 'visualViewport', {
@@ -348,9 +358,10 @@ try {
   }
 
   {// cancel during search
-    nearbyPayload = many;
-    searchPayload = many.slice(0, 2);
-    const {page, errors} = await open('locale=en', {width: 390, height: 844});
+    const {page, errors} = await open('locale=en', {width: 390, height: 844}, {
+      nearbyPayload: many,
+      searchPayload: many.slice(0, 2),
+    });
     await page.locator('[data-venue-search]').fill('coffee');
     await page.waitForTimeout(400);
     await cancelBtn(page, 'en').click();
@@ -362,14 +373,14 @@ try {
   }
 
   {// loading / none nearby shots
-    nearbyHold = new Promise(() => {});
-    nearbyPayload = [];
-    const loading = await open('locale=en', {width: 390, height: 844});
+    let releaseHold;
+    const hold = new Promise(resolve => { releaseHold = resolve; });
+    const loading = await open('locale=en', {width: 390, height: 844}, {nearbyHold: hold, nearbyPayload: []});
     await shot(loading.page, 'loading');
+    releaseHold();
+    server.closeAllConnections();
     await loading.page.close();
-    nearbyHold = null;
-    nearbyPayload = [];
-    const none = await open('locale=en', {width: 390, height: 844});
+    const none = await open('locale=en', {width: 390, height: 844}, {nearbyPayload: []});
     await none.page.waitForTimeout(500);
     await shot(none.page, 'none-nearby');
     await none.page.close();
@@ -377,6 +388,8 @@ try {
 
   console.log(`${engine}: ok`);
 } finally {
+  nearbyHold = null;
+  server.closeAllConnections();
   await browser.close();
   server.close();
 }
