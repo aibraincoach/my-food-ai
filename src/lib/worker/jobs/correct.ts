@@ -41,7 +41,7 @@ import { traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match'
 import { sumNutrition } from '@/lib/nutrition/totals';
 import {mealSummaryMessage} from '@/lib/posts/comment-message';
 import { correctionWindow } from '@/lib/pipeline/correction-state';
-import { markReady, photoCopies } from '@/lib/pipeline/persist';
+import { markReady } from '@/lib/pipeline/persist';
 import { boundedHistory } from '@/lib/pipeline/history-budget';
 
 type Correction = {name_ja?:string;name:string;portion_text:string|null;portion_grams:number|null;region_index:number|null;keep:string|null};
@@ -119,8 +119,6 @@ const correct:JobHandler=async(admin,job)=>{
  if(kept){rows.push(kept);result.needs_input=null;}
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
-  // A failed copy stops the job here, before a question is saved and sent, so the retry can't send it twice.
-  await photoCopies(admin,job.post_id);
   await flushJobTraces(admin);
  const {error,status}=await admin.rpc(photoAdded?(keptBase?'persist_photo_correction_with_base':'persist_photo_correction'):result.needs_input?'persist_correction_question':'persist_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(i=>i.id),...(!photoAdded?{p_through:latest!.id}:{}),p_items:rows,p_message:reply,...(photoAdded?{p_question:result.needs_input,...(keptBase?{p_base:keptBase}:{})}:result.needs_input?{p_question:result.needs_input}:{})});
  if(error)throw ioError('Correction transaction failed.',error,status);

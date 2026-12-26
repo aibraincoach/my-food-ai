@@ -33,12 +33,14 @@ test('when the analysis fails, its own error counts and the copies are not left 
  let ended=false;const run=runJob(admin,job('analyze'),{analyze:async()=>{throw Error('analysis failed');}}).catch(error=>{ended=true;return error;});
  await wait(30);assert.equal(ended,false);release();assert.equal((await run).message,'analysis failed');
 }));
-for(const copied of [true,false])test(`the save that makes a meal ready ${copied?'waits for the copies':'never happens when a copy fails'}`,()=>withCopies(async({admin,release,fail})=>{
+for(const [name,needsInput,copied,wanted] of [['a ready meal is saved only after its copies',null,true,['persist_analysis_with_facts']],
+ ['a failed copy still saves the paid analysis, unpublished',null,false,['persist_analysis_unpublished']]])test(name,()=>withCopies(async({admin,release,fail})=>{
  const saves=[],meal={select:()=>meal,eq:()=>meal,abortSignal:()=>meal,single:async()=>({data:{caption:'',author_locale:'en'},error:null,status:200})};
- const db={from:table=>table==='posts'?meal:admin.from(table),rpc(name,args){if(name==='write_pending_names')return Promise.resolve({data:true,error:null});if(name.startsWith('persist_'))saves.push(name);else return admin.rpc(name,args);return Promise.resolve({data:null,error:{message:'stop here'},status:400});}};
- const named={postId:post,regions:[],captionOnly:[],needsInput:{question:'What is it?',short:'No food found',options:[]},summary:'',captionScale:1};
+ const db={from:table=>table==='posts'?meal:admin.from(table),rpc(rpc,args){if(rpc==='write_pending_names')return Promise.resolve({data:true,error:null});if(!rpc.startsWith('persist_'))return admin.rpc(rpc,args);saves.push(rpc);
+  return Promise.resolve(copied?{data:null,error:{message:'stop here'},status:400}:{data:false,error:null,status:200});}};
+ const named={postId:post,regions:[],captionOnly:[],needsInput,summary:'',captionScale:1};
  const run=runJob(db,job('analyze'),{analyze:async()=>persistAnalysis(db,named,undefined,'job')}).then(()=>null,error=>error);
  await wait(30);assert.deepEqual(saves,[],'nothing is saved while the copies are being made');
  if(copied)release();else fail();
- const error=await run;assert.deepEqual(saves,copied?['persist_analysis_with_facts']:[]);if(!copied)assert.ok(isRetriable(error),'the job is tried again');
+ const error=await run;assert.deepEqual(saves,wanted);assert.ok(error);if(!copied)assert.ok(isRetriable(error),'the job is tried again');
 }));

@@ -153,15 +153,19 @@ export async function persistAnalysis(
     p_identify_host:named.labelNutrition?null:named.identification?.host??null,
     p_is_label:Boolean(named.labelNutrition),
   };
-  // Saving the foods already makes the meal ready, so its photo copies must be stored and checked first (#1903).
-  await photoCopies(admin,named.postId);
+  // Saving the foods makes the meal ready, so its photo copies must be stored and checked first (#1903). When a copy
+  // fails, the paid analysis is still saved, but the meal stays unpublished: the retry copies the photos and publishes
+  // it without asking a model again. A meal held at a question isn't published, so it needs no copies yet.
+  let copyFailure:{error:unknown}|null=null;
+  if(visibleQuestion||!named.needsInput)try{await photoCopies(admin,named.postId);}catch(error){copyFailure={error};}
   // Persist the fallback fact with the same fenced analysis transaction.
   await flushJobTraces(admin);
-  const published=await admin.rpc("persist_analysis_with_facts",{
+  const published=await admin.rpc(copyFailure?"persist_analysis_unpublished":"persist_analysis_with_facts",{
     ...identificationArgs,p_question:visibleQuestion?named.needsInput:null,
     p_open_identify_failed:!named.labelNutrition&&Boolean(named.identification?.openFailed),
   });
   if(published.error)throw ioError(`persist: analysis facts transaction failed: ${published.error.message}`,published.error,published.status);
+  if(copyFailure)throw copyFailure.error;
   if(visibleQuestion&&named.needsInput){
     named.questionShown=true;
     if(published.data!==true)return;
