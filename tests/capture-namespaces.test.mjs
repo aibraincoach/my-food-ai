@@ -17,8 +17,8 @@ test('a missing provider namespace fails before a client reaches strict runtime 
 
 test('root sibling consumers have their own namespace scope',()=>{
  assert.ok(checkRootSiblingNamespaces().files>1);
- const threeNamespaces=fs.readFileSync(new URL('../src/app/layout.tsx',import.meta.url),'utf8').replace(',hints:messages.hints','');
- assert.throws(()=>checkRootSiblingNamespaces(undefined,threeNamespaces),/Missing root-provider namespace hints/);
+ const threeNamespaces=fs.readFileSync(new URL('../src/app/layout.tsx',import.meta.url),'utf8').replace(',shortcuts:messages.shortcuts','');
+ assert.throws(()=>checkRootSiblingNamespaces(undefined,threeNamespaces),/Missing root-provider namespace shortcuts/);
  const unscoped=`import DeletePostSheet from '@/components/DeletePostSheet';
  import PostOpenTransition from '@/components/PostOpenTransition';
  export default function Root(){return <><DeletePostSheet/><PostOpenTransition/></>;}`;

@@ -37,11 +37,11 @@ export default function DeletePostSheet(){
  const calories=totals?.trace?.calories?.length?null:totals?.calories??null;
  const sheetLabel=groupedMeal?t('deleteTitleGrouped'):t('deleteTitle');
  return <><Sheet confirmation returnFocus={returnFocus} open={Boolean(id)} onClose={()=>{if(!lock.current)setId(null);}} label={sheetLabel}>
-  <h2 className="pt-2 text-sheet-head">{sheetLabel}</h2>
-  {groupedMeal?<p className="text-[15px] leading-[1.5] text-muted">{t('deleteDescriptionGrouped',{count:groupCount})}</p>:<p className="text-[15px] leading-[1.5] text-muted">{t('deleteDescription',{caption})}{post&&<> {calories===null?t('deleteTotalUpdated',{weekday}):t('deleteTotalReduced',{weekday,amount:formatEnergy(locale,calories)})}</>}</p>}
-  {post?.saved_meal_id&&<p className="text-[15px] leading-[1.5] text-muted">{t('savedUnaffected',{caption})}</p>}
+  <h2 className="phrases pt-2 text-sheet-head">{sheetLabel}</h2>
+  {groupedMeal?<p className="phrases text-[15px] leading-[1.5] text-muted">{t('deleteDescriptionGrouped',{count:groupCount})}</p>:<p className="phrases text-[15px] leading-[1.5] text-muted">{t('deleteDescription',{caption})}{post&&<>{locale==='ja'?'':' '}{calories===null?t('deleteTotalUpdated',{weekday}):t('deleteTotalReduced',{weekday,amount:formatEnergy(locale,calories)})}</>}</p>}
+  {post?.saved_meal_id&&<p className="phrases text-[15px] leading-[1.5] text-muted">{t('savedUnaffected',{caption})}</p>}
   {error&&<p role="alert" className="text-meta text-muted">{error}</p>}
-  <button type="button" disabled={busy} onClick={()=>void remove()} className="mt-2 h-12 rounded-field text-[15px] font-semibold text-white disabled:opacity-50" style={{background:'oklch(0.52 0.17 25)'}}>{busy?t('deleting'):t('deletePost')}</button>
+  <button type="button" disabled={busy} onClick={()=>void remove()} className="mt-2 h-12 rounded-field text-[15px] font-semibold text-white disabled:opacity-50" style={{background:'var(--color-accent-deep)'}}>{busy?t('deleting'):t('deletePost')}</button>
   <button type="button" disabled={busy} onClick={()=>setId(null)} className="h-12 rounded-field text-[15px] font-semibold">{t('cancel')}</button>
  </Sheet>{error&&!id&&<div role="alert" className="fixed inset-x-inset bottom-[100px] z-[80] rounded-card bg-text p-4 text-detail text-surface">{error}<button onClick={()=>setError('')} className="ml-3">{t('dismiss')}</button></div>}{toast&&<UndoToast key={toast.id} text={t('postDeleted')} onUndo={undo} ms={4000}/>}</>;
 }

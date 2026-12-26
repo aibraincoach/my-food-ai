@@ -10,7 +10,7 @@ function translators(locale,calls=[]){const messages=load(locale);return Object.
 // #1368 C1: the PM approved condition-specific copy after staged-only uploads
 // retired the postId request. #1350 adds the PM-adopted JA terminology overrides.
 // Keep the original move snapshot historical.
-const approvedCopy={en:{route_8752bd7a7233:'This photo upload could not be prepared. Try again.'},ja:{route_8752bd7a7233:'この写真のアップロードを準備できませんでした。もう一度お試しください。',route_b91d61a2bc90:'食事を読み込めませんでした。',route_a3e13a2f5f70:'修正内容を保存できませんでした。写真の下書きを再読み込みして、もう一度お試しください。'}};
+const approvedCopy={en:{route_8752bd7a7233:'This photo upload could not be prepared. Try again.'},ja:{route_8752bd7a7233:'この写真のアップロードを準備できませんでした。もう一度お試しください。',route_b91d61a2bc90:'食事を読み込めませんでした。',route_e3e80626edf3:'この食事の記録ができるまでお待ちください。',route_a3e13a2f5f70:'修正内容を保存できませんでした。写真の下書きを再読み込みして、もう一度お試しください。'}};
 for(const locale of['en','ja'])test(locale+': moved codes retain their approved copy and an old v3 draft renders in its one namespace',()=>{
  const messages=load(locale),ts=translators(locale);
  for(const[code,original]of Object.entries(before.messages[locale])){const value=Object.hasOwn(approvedCopy[locale],code)?approvedCopy[locale][code]:original;assert.equal(messages.api[code],value);assert.equal(Object.hasOwn(messages.capture,code),false);assert.equal(renderFailureMessage(code,undefined,ts),value);}

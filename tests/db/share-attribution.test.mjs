@@ -1,5 +1,5 @@
 // Authored native controls. Run only in an owned loopback stack; no provider call.
-import test from'node:test';import assert from'node:assert/strict';import{randomUUID,createHash}from'node:crypto';import{readFileSync}from'node:fs';import{run,check,actor,runCommitted}from'./sharing-helpers.mjs';
+import test from'node:test';import assert from'node:assert/strict';import{randomUUID,createHash}from'node:crypto';import{readFileSync}from'node:fs';import{run,check,actor}from'./sharing-helpers.mjs';
 const see=(who,post,visible)=>actor(who)+check(`${visible?'exists':'not exists'}(select 1 from public.read_social_cards('${post}'::uuid) c(card) where c.card->>'id'='${post}')`,'Visibility mismatch')+'reset role;';
 const stripTxn=sql=>sql.replace(/^begin;\s*/m,'').replace(/\s*commit;\s*$/m,'');
 const migration0200=stripTxn(readFileSync(new URL('../../supabase/migrations/0200_share_attribution_pending_follow.sql',import.meta.url),'utf8'));
@@ -91,5 +91,11 @@ test('0200 share-attribution migration replay keeps pending body and service-onl
  if position('values(p_viewer,token.sharer_id,''pending'')' in pg_get_functiondef('public.capture_share_attribution(uuid,text,text)'::regprocedure)::text)=0 then raise exception 'pending insert missing after replay';end if;
  if position('do update set status=''accepted''' in pg_get_functiondef('public.capture_share_attribution(uuid,text,text)'::regprocedure)::text)>0 then raise exception 'auto-accept rollback body still installed';end if;
  end$$;`;
- runCommitted(rollback0200+migration0200+rollback0200+migration0200+grantCheck);
+ // Rolled back: 0214 has a newer capture_share_attribution, and a committed replay left the old one for every later test.
+ run(rollback0200+migration0200+rollback0200+migration0200+grantCheck);
+});
+
+test('0214: an invite from a meal counts before its numbers are ready, and the current functions are the installed ones',()=>{
+ for(const status of ['queued','processing','failed']){const f=fixture(),hash=digest(f.owner+status);run(f.sql+`update public.posts set status='${status}' where user_id='${f.owner}';set local role service_role;`+check(issue(f,hash)+"='issued'",'An unfinished public meal could not be shared')+check(capture(f.viewer,hash)+"='captured'",'The invite was ignored because the numbers were not ready')+check(pending(f.viewer,f.owner),'No request was made'));}
+ run(check(`position('status=''ready''' in pg_get_functiondef('${captureGrantSig}'::regprocedure))=0`,'The older capture_share_attribution is installed'));
 });

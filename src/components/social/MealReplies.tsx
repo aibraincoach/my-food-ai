@@ -174,7 +174,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
       </p>}
       <div className="flex items-end gap-2">
         <textarea aria-label={t('addComment')} placeholder={t('addComment')} value={body} onChange={event => { if (!body) writer.current = storedSessionOwner(); setBody(event.target.value); }}
-          maxLength={1000} rows={1} className="min-h-11 min-w-0 flex-1 resize-y rounded-field bg-field px-3 py-2.5 text-[14px]"/>
+          maxLength={1000} rows={1} className="max-h-40 min-h-11 min-w-0 flex-1 resize-none [field-sizing:content] rounded-field bg-field px-3 py-2.5 text-[14px]"/>
         <button type="submit" disabled={!body.trim() || !viewerHandle || action !== null || loading}
           aria-label={t('sendComment')} className="flex size-11 shrink-0 items-center justify-center rounded-field bg-text text-surface disabled:opacity-40">
           <Icon name="arrow-up" size={18}/>

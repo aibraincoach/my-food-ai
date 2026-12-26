@@ -13,14 +13,14 @@ import {ConsoleFrame,ConsoleTime} from '../../console-presentation';
 
 const reasonLabel=(reason:string)=>reason==='high'?copy.reportReasonHigh:reason==='low'?copy.reportReasonLow:reason==='wrong_food'?copy.reportReasonWrongFood:reason==='whole_meal'?copy.reportReasonWholeMeal:copy.reportReasonOther;
 
-export default function Report({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{back?:string;stack?:string}>}){return <Suspense fallback={null}><ReportContent params={params} searchParams={searchParams}/></Suspense>;}
-async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{back?:string;stack?:string}>}){
+export default function Report({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{down?:string;numbers?:string}>}){return <Suspense fallback={null}><ReportContent params={params} searchParams={searchParams}/></Suspense>;}
+async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{down?:string;numbers?:string}>}){
  await connection();const scope=abortSignals.scope([],8000);
  try{
-  const[errors,{user},zone]=await Promise.all([getTranslations('errors'),requireOwner(scope.signal),getTimeZone()]);const{id}=await params;const{back,stack}=await searchParams;
+  const[errors,{user},zone]=await Promise.all([getTranslations('errors'),requireOwner(scope.signal),getTimeZone()]);const{id}=await params;const{down,numbers}=await searchParams;
   let report;let loadError=false;
   try{report=await readAdminReport(id,scope.signal);}catch(error){if(error instanceof Error&&error.message==='Report could not be read.'){loadError=true;}else{throw error;}}
-  const backHref='/admin/reports'+(back?'?before='+encodeURIComponent(back)+(stack?'&stack='+encodeURIComponent(stack):''):'');
+  const shown=[['down',down],['numbers',numbers]].filter(([,count])=>/^\d{2,4}$/.test(count??'')).map(pair=>pair.join('=')).join('&'),backHref='/admin/reports'+(shown?'?'+shown:'');
   if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link><p role="alert" className="mt-4 text-detail text-muted">{errors('pageFailure')}</p><p className="text-detail text-muted">{errors('tryAgain')}</p></ConsoleFrame>;
   if(!report)notFound();
   const totalKcal=reportedNutrition(report.snapshot).calories;
